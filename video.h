@@ -25,13 +25,10 @@ void update_screen();
 void init_video();
 void video_resolution_large();
 void video_resolution_small();
-void print_string(const char *str, u16 fg_color, u16 bg_color,
- u32 x, u32 y);
-void print_string_pad(const char *str, u16 fg_color, u16 bg_color,
- u32 x, u32 y, u32 pad);
-void print_string_ext(const char *str, u16 fg_color, u16 bg_color,
- u32 x, u32 y, void *_dest_ptr, u32 pitch, u32 pad,
- u32 h_offset, u32 height);
+void print_string(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y);
+void print_string_pad(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, u32 pad);
+void print_string_ext(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, void *_dest_ptr,
+                      u32 pitch, u32 pad, u32 h_offset, u32 height);
 void clear_screen(u16 color);
 void blit_to_screen(u16 *src, u32 w, u32 h, u32 x, u32 y);
 u16 *copy_screen();
@@ -54,54 +51,53 @@ extern u32 resolution_width, resolution_height;
 extern s32 affine_reference_x[2];
 extern s32 affine_reference_y[2];
 
-typedef void (* tile_render_function)(u32 layer_number, u32 start, u32 end,
- void *dest_ptr);
-typedef void (* bitmap_render_function)(u32 start, u32 end, void *dest_ptr);
+typedef void (*tile_render_function)(u32 layer_number, u32 start, u32 end, void *dest_ptr);
+typedef void (*bitmap_render_function)(u32 start, u32 end, void *dest_ptr);
 
 typedef struct
 {
-  tile_render_function normal_render_base;
-  tile_render_function normal_render_transparent;
-  tile_render_function alpha_render_base;
-  tile_render_function alpha_render_transparent;
-  tile_render_function color16_render_base;
-  tile_render_function color16_render_transparent;
-  tile_render_function color32_render_base;
-  tile_render_function color32_render_transparent;
+    tile_render_function normal_render_base;
+    tile_render_function normal_render_transparent;
+    tile_render_function alpha_render_base;
+    tile_render_function alpha_render_transparent;
+    tile_render_function color16_render_base;
+    tile_render_function color16_render_transparent;
+    tile_render_function color32_render_base;
+    tile_render_function color32_render_transparent;
 } tile_layer_render_struct;
 
 typedef struct
 {
-  bitmap_render_function normal_render;
+    bitmap_render_function normal_render;
 } bitmap_layer_render_struct;
 
 typedef enum
 {
-  unscaled,
-  scaled_aspect,
+    unscaled,
+    scaled_aspect,
 #ifdef POLLUX_BUILD
-  unscaled_rot,
-  scaled_aspect_rot,
+    unscaled_rot,
+    scaled_aspect_rot,
 #elif defined(GP2X_BUILD)
-  fullscreen,
-  scaled_aspect_sw,
+    fullscreen,
+    scaled_aspect_sw,
 #else
-  fullscreen,
+    fullscreen,
 #endif
 } video_scale_type;
 
 typedef enum
 {
-  filter_nearest,
-  filter_bilinear
+    filter_nearest,
+    filter_bilinear
 } video_filter_type;
 
 typedef enum
 {
-  filter2_none,
-  filter2_scale2x,
-  filter2_scale3x,
-  filter2_eagle2x,
+    filter2_none,
+    filter2_scale2x,
+    filter2_scale3x,
+    filter2_eagle2x,
 } video_filter_type2;
 
 extern video_scale_type screen_scale;

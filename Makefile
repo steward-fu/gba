@@ -1,11 +1,10 @@
 BIN    = gpsp
 
-VPATH  += ..
-VPATH  += ../arm
+VPATH  += .
 
+CFLAGS += #-O2
 CFLAGS += -DARM_ARCH
 CFLAGS += -DXT897_BUILD
-#CFLAGS += -O3
 CFLAGS += -mcpu=cortex-a9
 CFLAGS += -mtune=cortex-a9
 CFLAGS += -mfpu=neon
@@ -19,12 +18,11 @@ LIBS   += -ldl
 LIBS   += -lpthread
 LIBS   += `sdl-config --libs`
 
-OBJS   = xt897.o \
+OBJS   = main.o \
 		 zip.o \
 		 cpu.o \
 		 gui.o \
 		 warm.o \
-         main.o \
 		 input.o \
 		 video.o \
 		 sound.o \

@@ -24,85 +24,85 @@
 
 typedef enum
 {
-  MODE_USER,
-  MODE_IRQ,
-  MODE_FIQ,
-  MODE_SUPERVISOR,
-  MODE_ABORT,
-  MODE_UNDEFINED,
-  MODE_INVALID
+    MODE_USER,
+    MODE_IRQ,
+    MODE_FIQ,
+    MODE_SUPERVISOR,
+    MODE_ABORT,
+    MODE_UNDEFINED,
+    MODE_INVALID
 } cpu_mode_type;
 
 typedef enum
 {
-  CPU_ALERT_NONE,
-  CPU_ALERT_HALT,
-  CPU_ALERT_SMC,
-  CPU_ALERT_IRQ
+    CPU_ALERT_NONE,
+    CPU_ALERT_HALT,
+    CPU_ALERT_SMC,
+    CPU_ALERT_IRQ
 } cpu_alert_type;
 
 typedef enum
 {
-  CPU_ACTIVE,
-  CPU_HALT,
-  CPU_STOP
+    CPU_ACTIVE,
+    CPU_HALT,
+    CPU_STOP
 } cpu_halt_type;
 
 typedef enum
 {
-  IRQ_NONE = 0x0000,
-  IRQ_VBLANK = 0x0001,
-  IRQ_HBLANK = 0x0002,
-  IRQ_VCOUNT = 0x0004,
-  IRQ_TIMER0 = 0x0008,
-  IRQ_TIMER1 = 0x0010,
-  IRQ_TIMER2 = 0x0020,
-  IRQ_TIMER3 = 0x0040,
-  IRQ_SERIAL = 0x0080,
-  IRQ_DMA0 = 0x0100,
-  IRQ_DMA1 = 0x0200,
-  IRQ_DMA2 = 0x0400,
-  IRQ_DMA3 = 0x0800,
-  IRQ_KEYPAD = 0x1000,
-  IRQ_GAMEPAK = 0x2000,
+    IRQ_NONE = 0x0000,
+    IRQ_VBLANK = 0x0001,
+    IRQ_HBLANK = 0x0002,
+    IRQ_VCOUNT = 0x0004,
+    IRQ_TIMER0 = 0x0008,
+    IRQ_TIMER1 = 0x0010,
+    IRQ_TIMER2 = 0x0020,
+    IRQ_TIMER3 = 0x0040,
+    IRQ_SERIAL = 0x0080,
+    IRQ_DMA0 = 0x0100,
+    IRQ_DMA1 = 0x0200,
+    IRQ_DMA2 = 0x0400,
+    IRQ_DMA3 = 0x0800,
+    IRQ_KEYPAD = 0x1000,
+    IRQ_GAMEPAK = 0x2000,
 } irq_type;
 
 typedef enum
 {
-  REG_SP            = 13,
-  REG_LR            = 14,
-  REG_PC            = 15,
-  REG_N_FLAG        = 16,
-  REG_Z_FLAG        = 17,
-  REG_C_FLAG        = 18,
-  REG_V_FLAG        = 19,
-  REG_CPSR          = 20,
-  REG_SAVE          = 21,
-  REG_SAVE2         = 22,
-  REG_SAVE3         = 23,
-  CPU_MODE          = 29,
-  CPU_HALT_STATE    = 30,
-  CHANGED_PC_STATUS = 31
+    REG_SP = 13,
+    REG_LR = 14,
+    REG_PC = 15,
+    REG_N_FLAG = 16,
+    REG_Z_FLAG = 17,
+    REG_C_FLAG = 18,
+    REG_V_FLAG = 19,
+    REG_CPSR = 20,
+    REG_SAVE = 21,
+    REG_SAVE2 = 22,
+    REG_SAVE3 = 23,
+    CPU_MODE = 29,
+    CPU_HALT_STATE = 30,
+    CHANGED_PC_STATUS = 31
 } ext_reg_numbers;
 
 typedef enum
 {
-  STEP,
-  PC_BREAKPOINT,
-  VCOUNT_BREAKPOINT,
-  Z_BREAKPOINT,
-  COUNTDOWN_BREAKPOINT,
-  COUNTDOWN_BREAKPOINT_B,
-  COUNTDOWN_BREAKPOINT_C,
-  STEP_RUN,
-  RUN
+    STEP,
+    PC_BREAKPOINT,
+    VCOUNT_BREAKPOINT,
+    Z_BREAKPOINT,
+    COUNTDOWN_BREAKPOINT,
+    COUNTDOWN_BREAKPOINT_B,
+    COUNTDOWN_BREAKPOINT_C,
+    STEP_RUN,
+    RUN
 } debug_state;
 
 typedef enum
 {
-  TRANSLATION_REGION_RAM,
-  TRANSLATION_REGION_ROM,
-  TRANSLATION_REGION_BIOS
+    TRANSLATION_REGION_RAM,
+    TRANSLATION_REGION_ROM,
+    TRANSLATION_REGION_BIOS
 } translation_region_type;
 
 extern debug_state current_debug_state;
@@ -131,10 +131,8 @@ void cpu_read_savestate(file_tag_type savestate_file);
 
 u8 function_cc *block_lookup_address_arm(u32 pc);
 u8 function_cc *block_lookup_address_thumb(u32 pc);
-s32 translate_block_arm(u32 pc, translation_region_type translation_region,
- u32 smc_enable);
-s32 translate_block_thumb(u32 pc, translation_region_type translation_region,
- u32 smc_enable);
+s32 translate_block_arm(u32 pc, translation_region_type translation_region, u32 smc_enable);
+s32 translate_block_thumb(u32 pc, translation_region_type translation_region, u32 smc_enable);
 
 #ifdef PSP_BUILD
 

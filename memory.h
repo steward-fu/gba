@@ -22,135 +22,135 @@
 
 typedef enum
 {
-  DMA_START_IMMEDIATELY,
-  DMA_START_VBLANK,
-  DMA_START_HBLANK,
-  DMA_START_SPECIAL,
-  DMA_INACTIVE
+    DMA_START_IMMEDIATELY,
+    DMA_START_VBLANK,
+    DMA_START_HBLANK,
+    DMA_START_SPECIAL,
+    DMA_INACTIVE
 } dma_start_type;
 
 typedef enum
 {
-  DMA_16BIT,
-  DMA_32BIT
+    DMA_16BIT,
+    DMA_32BIT
 } dma_length_type;
 
 typedef enum
 {
-  DMA_NO_REPEAT,
-  DMA_REPEAT
+    DMA_NO_REPEAT,
+    DMA_REPEAT
 } dma_repeat_type;
 
 typedef enum
 {
-  DMA_INCREMENT,
-  DMA_DECREMENT,
-  DMA_FIXED,
-  DMA_RELOAD
+    DMA_INCREMENT,
+    DMA_DECREMENT,
+    DMA_FIXED,
+    DMA_RELOAD
 } dma_increment_type;
 
 typedef enum
 {
-  DMA_NO_IRQ,
-  DMA_TRIGGER_IRQ
+    DMA_NO_IRQ,
+    DMA_TRIGGER_IRQ
 } dma_irq_type;
 
 typedef enum
 {
-  DMA_DIRECT_SOUND_A,
-  DMA_DIRECT_SOUND_B,
-  DMA_NO_DIRECT_SOUND
+    DMA_DIRECT_SOUND_A,
+    DMA_DIRECT_SOUND_B,
+    DMA_NO_DIRECT_SOUND
 } dma_ds_type;
 
 typedef struct
 {
-  u32 dma_channel;
-  u32 source_address;
-  u32 dest_address;
-  u32 length;
-  dma_repeat_type repeat_type;
-  dma_ds_type direct_sound_channel;
-  dma_increment_type source_direction;
-  dma_increment_type dest_direction;
-  dma_length_type length_type;
-  dma_start_type start_type;
-  dma_irq_type irq;
+    u32 dma_channel;
+    u32 source_address;
+    u32 dest_address;
+    u32 length;
+    dma_repeat_type repeat_type;
+    dma_ds_type direct_sound_channel;
+    dma_increment_type source_direction;
+    dma_increment_type dest_direction;
+    dma_length_type length_type;
+    dma_start_type start_type;
+    dma_irq_type irq;
 } dma_transfer_type;
 
 typedef enum
 {
-  REG_DISPCNT = 0x000,
-  REG_DISPSTAT = 0x002,
-  REG_VCOUNT = 0x003,
-  REG_BG0CNT = 0x004,
-  REG_BG1CNT = 0x005,
-  REG_BG2CNT = 0x006,
-  REG_BG3CNT = 0x007,
-  REG_BG0HOFS = 0x08,
-  REG_BG0VOFS = 0x09,
-  REG_BG1HOFS = 0x0A,
-  REG_BG1VOFS = 0x0B,
-  REG_BG2HOFS = 0x0C,
-  REG_BG2VOFS = 0x0D,
-  REG_BG3HOFS = 0x0E,
-  REG_BG3VOFS = 0x0F,
-  REG_BG2PA = 0x10,
-  REG_BG2PB = 0x11,
-  REG_BG2PC = 0x12,
-  REG_BG2PD = 0x13,
-  REG_BG2X_L = 0x14,
-  REG_BG2X_H = 0x15,
-  REG_BG2Y_L = 0x16,
-  REG_BG2Y_H = 0x17,
-  REG_BG3PA = 0x18,
-  REG_BG3PB = 0x19,
-  REG_BG3PC = 0x1A,
-  REG_BG3PD = 0x1B,
-  REG_BG3X_L = 0x1C,
-  REG_BG3X_H = 0x1D,
-  REG_BG3Y_L = 0x1E,
-  REG_BG3Y_H = 0x1F,
-  REG_WIN0H = 0x20,
-  REG_WIN1H = 0x21,
-  REG_WIN0V = 0x22,
-  REG_WIN1V = 0x23,
-  REG_WININ = 0x24,
-  REG_WINOUT = 0x25,
-  REG_BLDCNT = 0x28,
-  REG_BLDALPHA = 0x29,
-  REG_BLDY = 0x2A,
-  REG_TM0D = 0x80,
-  REG_TM0CNT = 0x81,
-  REG_TM1D = 0x82,
-  REG_TM1CNT = 0x83,
-  REG_TM2D = 0x84,
-  REG_TM2CNT = 0x85,
-  REG_TM3D = 0x86,
-  REG_TM3CNT = 0x87,
-  REG_P1 = 0x098,
-  REG_P1CNT = 0x099,
-  REG_RCNT = 0x9A,
-  REG_IE = 0x100,
-  REG_IF = 0x101,
-  REG_IME = 0x104,
-  REG_HALTCNT = 0x180
+    REG_DISPCNT = 0x000,
+    REG_DISPSTAT = 0x002,
+    REG_VCOUNT = 0x003,
+    REG_BG0CNT = 0x004,
+    REG_BG1CNT = 0x005,
+    REG_BG2CNT = 0x006,
+    REG_BG3CNT = 0x007,
+    REG_BG0HOFS = 0x08,
+    REG_BG0VOFS = 0x09,
+    REG_BG1HOFS = 0x0A,
+    REG_BG1VOFS = 0x0B,
+    REG_BG2HOFS = 0x0C,
+    REG_BG2VOFS = 0x0D,
+    REG_BG3HOFS = 0x0E,
+    REG_BG3VOFS = 0x0F,
+    REG_BG2PA = 0x10,
+    REG_BG2PB = 0x11,
+    REG_BG2PC = 0x12,
+    REG_BG2PD = 0x13,
+    REG_BG2X_L = 0x14,
+    REG_BG2X_H = 0x15,
+    REG_BG2Y_L = 0x16,
+    REG_BG2Y_H = 0x17,
+    REG_BG3PA = 0x18,
+    REG_BG3PB = 0x19,
+    REG_BG3PC = 0x1A,
+    REG_BG3PD = 0x1B,
+    REG_BG3X_L = 0x1C,
+    REG_BG3X_H = 0x1D,
+    REG_BG3Y_L = 0x1E,
+    REG_BG3Y_H = 0x1F,
+    REG_WIN0H = 0x20,
+    REG_WIN1H = 0x21,
+    REG_WIN0V = 0x22,
+    REG_WIN1V = 0x23,
+    REG_WININ = 0x24,
+    REG_WINOUT = 0x25,
+    REG_BLDCNT = 0x28,
+    REG_BLDALPHA = 0x29,
+    REG_BLDY = 0x2A,
+    REG_TM0D = 0x80,
+    REG_TM0CNT = 0x81,
+    REG_TM1D = 0x82,
+    REG_TM1CNT = 0x83,
+    REG_TM2D = 0x84,
+    REG_TM2CNT = 0x85,
+    REG_TM3D = 0x86,
+    REG_TM3CNT = 0x87,
+    REG_P1 = 0x098,
+    REG_P1CNT = 0x099,
+    REG_RCNT = 0x9A,
+    REG_IE = 0x100,
+    REG_IF = 0x101,
+    REG_IME = 0x104,
+    REG_HALTCNT = 0x180
 } hardware_register;
 
 typedef enum
 {
-  FLASH_DEVICE_MACRONIX_64KB   = 0x1C,
-  FLASH_DEVICE_AMTEL_64KB      = 0x3D,
-  FLASH_DEVICE_SST_64K         = 0xD4,
-  FLASH_DEVICE_PANASONIC_64KB  = 0x1B,
-  FLASH_DEVICE_MACRONIX_128KB  = 0x09
+    FLASH_DEVICE_MACRONIX_64KB = 0x1C,
+    FLASH_DEVICE_AMTEL_64KB = 0x3D,
+    FLASH_DEVICE_SST_64K = 0xD4,
+    FLASH_DEVICE_PANASONIC_64KB = 0x1B,
+    FLASH_DEVICE_MACRONIX_128KB = 0x09
 } flash_device_id_type;
 
 typedef enum
 {
-  FLASH_MANUFACTURER_MACRONIX  = 0xC2,
-  FLASH_MANUFACTURER_AMTEL     = 0x1F,
-  FLASH_MANUFACTURER_PANASONIC = 0x32,
-  FLASH_MANUFACTURER_SST       = 0xBF
+    FLASH_MANUFACTURER_MACRONIX = 0xC2,
+    FLASH_MANUFACTURER_AMTEL = 0x1F,
+    FLASH_MANUFACTURER_PANASONIC = 0x32,
+    FLASH_MANUFACTURER_SST = 0xBF
 } flash_manufacturer_id_type;
 
 u8 function_cc read_memory8(u32 address);

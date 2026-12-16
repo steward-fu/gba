@@ -1,2 +1,5 @@
+**.o
+*.cfg
 .clang-format
 cscope.out
+gba_bios.bin

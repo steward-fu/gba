@@ -1,7 +1,4 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
+/*
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
  * published by the Free Software Foundation; either version 2 of
@@ -17,8 +14,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#ifndef GUI_H
-#define GUI_H
+#ifndef __GUI_H__
+#define __GUI_H__
 
 #define GPSP_CONFIG_FILENAME "gpsp.cfg"
 
@@ -36,13 +33,4 @@ void get_savestate_filename_noshot(u32 slot, char *name_buffer);
 void get_savestate_filename(u32 slot, char *name_buffer);
 void get_savestate_snapshot(char *savestate_filename);
 
-#ifdef POLLUX_BUILD
-  #define default_clock_speed 533
-#elif defined(GP2X_BUILD)
-  #define default_clock_speed 200
-#else
-  #define default_clock_speed 333
 #endif
-
-#endif
-

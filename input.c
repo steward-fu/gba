@@ -597,6 +597,48 @@ u32 key_map(SDLKey key_sym)
 }
 #endif
 
+#if defined(XT897_BUILD)
+
+u32 key_map(SDLKey key_sym)
+{
+  switch(key_sym)
+  {
+    case SDLK_q:
+      return BUTTON_L;
+
+    case SDLK_e:
+      return BUTTON_R;
+
+    case SDLK_s:
+      return BUTTON_DOWN;
+
+    case SDLK_w:
+      return BUTTON_UP;
+
+    case SDLK_a:
+      return BUTTON_LEFT;
+
+    case SDLK_d:
+      return BUTTON_RIGHT;
+
+    case SDLK_PERIOD:
+      return BUTTON_START;
+
+    case SDLK_COMMA:
+      return BUTTON_SELECT;
+
+    case SDLK_k:
+      return BUTTON_B;
+
+    case SDLK_l:
+      return BUTTON_A;
+
+    default:
+      return BUTTON_NONE;
+  }
+}
+#endif
+
 #if defined(PC_BUILD)
 
 u32 key_map(SDLKey key_sym)
@@ -638,7 +680,7 @@ u32 key_map(SDLKey key_sym)
   }
 }
 #endif
-#if defined(PC_BUILD) || defined(RPI_BUILD)
+#if defined(PC_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
 
 u32 joy_map(u32 button)
 {
@@ -717,7 +759,7 @@ gui_action_type get_gui_input()
       }
     }
     break;
-#ifdef RPI_BUILD
+#if defined(RPI_BUILD)
     case SDL_JOYBUTTONDOWN:
     {
       switch (event.jbutton.button)
@@ -875,7 +917,7 @@ u32 update_input()
         key &= ~(joy_map(event.jbutton.button));
         break;
       }
-#ifdef RPI_BUILD
+#if defined(RPI_BUILD) || defined(XT897_BUILD)
       case SDL_JOYAXISMOTION:
       {
          if (event.jaxis.axis==0) { //Left-Right

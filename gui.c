@@ -753,6 +753,13 @@ u32 gamepad_config_line_to_button[] =
 
 #endif
 
+#ifdef XT897_BUILD
+
+u32 gamepad_config_line_to_button[] =
+ { 0, 2, 1, 3, 8, 9, 10, 11, 6, 7, 4, 5, 12, 13, 14, 15 };
+
+#endif
+
 static const char *scale_options[] =
 {
 #ifdef PSP_BUILD
@@ -767,6 +774,8 @@ static const char *scale_options[] =
 #elif defined(GP2X_BUILD)
   "unscaled 3:2", "scaled 3:2", "fullscreen", "scaled 3:2 (software)"
 #elif defined(RPI_BUILD)
+  "fullscreen"
+#elif defined(XT897_BUILD)
   "fullscreen"
 #else
   "unscaled 3:2"
@@ -1585,7 +1594,7 @@ u32 menu(u16 *original_screen)
 
 #endif
 
-#if defined(PC_BUILD) || defined(RPI_BUILD)
+#if defined(PC_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
 
   menu_option_type gamepad_config_options[] =
   {

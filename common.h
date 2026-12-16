@@ -37,7 +37,6 @@
 #ifdef _WIN32_WCE
   #include <windows.h>
 #else
-  #define _BSD_SOURCE // sync
   #include <stdlib.h>
   #include <stdio.h>
   #include <string.h>
@@ -272,6 +271,10 @@ typedef u32 fixed8_24;
 
 #ifdef RPI_BUILD
   #include "raspberrypi/rpi.h"
+#endif
+
+#ifdef XT897_BUILD
+  #include "sfos/xt897.h"
 #endif
 
 #endif

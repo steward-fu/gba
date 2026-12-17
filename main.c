@@ -251,10 +251,11 @@ int main(int argc, char *argv[])
         current_debug_state = COUNTDOWN_BREAKPOINT;
         breakpoint_value = strtol(argv[2], NULL, 16);
     }
-    trigger_ext_event();
 
+    trigger_ext_event();
     execute_arm_translate(execute_cycles);
     execute_arm(execute_cycles);
+    quit_input();
 
     return 0;
 }

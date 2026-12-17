@@ -791,8 +791,6 @@ s32 load_config_file()
                 (sizeof(audio_buffer_options) / sizeof(audio_buffer_options[0]));
 
             update_backup_flag = file_options[fo_update_backup_flag] % 2;
-            global_enable_analog = file_options[fo_global_enable_analog] % 2;
-            analog_sensitivity_level = file_options[fo_analog_sensitivity_level] % 8;
 
 #ifndef PC_BUILD
             u32 i;
@@ -875,8 +873,6 @@ s32 save_config_file()
         file_options[fo_global_enable_audio] = global_enable_audio;
         file_options[fo_audio_buffer_size] = audio_buffer_size_number;
         file_options[fo_update_backup_flag] = update_backup_flag;
-        file_options[fo_global_enable_analog] = global_enable_analog;
-        file_options[fo_analog_sensitivity_level] = analog_sensitivity_level;
         file_options[fo_screen_filter2] = screen_filter2;
 
 #ifndef PC_BUILD
@@ -1307,12 +1303,6 @@ u32 menu(u16 *original_screen)
         analog_config_option("Analog down ", 1),
         analog_config_option("Analog left ", 2),
         analog_config_option("Analog right", 3),
-        string_selection_option(NULL, "Enable analog", yes_no_options, &global_enable_analog, 2,
-                                "Select 'no' to block analog input entirely.", 7),
-        numeric_selection_option(NULL, "Analog sensitivity", &analog_sensitivity_level, 10,
-                                 "Determine sensitivity/responsiveness of the analog input.\n"
-                                 "Lower numbers are less sensitive.",
-                                 8),
         submenu_option(NULL, "Back", "Return to the main menu.", 11)};
 
 #endif

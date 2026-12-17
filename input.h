@@ -1,7 +1,4 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
+/*
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
  * published by the Free Software Foundation; either version 2 of
@@ -17,26 +14,24 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#ifndef INPUT_H
-#define INPUT_H
+#ifndef __INPUT_H__
+#define __INPUT_H__
 
-typedef enum
-{
-    BUTTON_L = 0x200,
-    BUTTON_R = 0x100,
-    BUTTON_DOWN = 0x80,
-    BUTTON_UP = 0x40,
-    BUTTON_LEFT = 0x20,
-    BUTTON_RIGHT = 0x10,
-    BUTTON_START = 0x08,
-    BUTTON_SELECT = 0x04,
-    BUTTON_B = 0x02,
-    BUTTON_A = 0x01,
-    BUTTON_NONE = 0x00
+typedef enum {
+    BUTTON_A        = 0x01,
+    BUTTON_B        = 0x02,
+    BUTTON_SELECT   = 0x04,
+    BUTTON_START    = 0x08,
+    BUTTON_RIGHT    = 0x10,
+    BUTTON_LEFT     = 0x20,
+    BUTTON_UP       = 0x40,
+    BUTTON_DOWN     = 0x80,
+    BUTTON_R        = 0x100,
+    BUTTON_L        = 0x200,
+    BUTTON_NONE     = 0x00
 } input_buttons_type;
 
-typedef enum
-{
+typedef enum {
     BUTTON_ID_UP,
     BUTTON_ID_DOWN,
     BUTTON_ID_LEFT,
@@ -61,29 +56,43 @@ typedef enum
     BUTTON_ID_NONE
 } input_buttons_id_type;
 
-typedef enum
-{
-    CURSOR_UP,
-    CURSOR_DOWN,
-    CURSOR_LEFT,
-    CURSOR_RIGHT,
-    CURSOR_SELECT,
-    CURSOR_BACK,
-    CURSOR_EXIT,
-    CURSOR_L,
-    CURSOR_R,
-    CURSOR_NONE
+typedef enum {
+    CURSOR_UP     = 0x01,
+    CURSOR_DOWN   = 0x02,
+    CURSOR_LEFT   = 0x04,
+    CURSOR_RIGHT  = 0x08,
+    CURSOR_SELECT = 0x10,
+    CURSOR_BACK   = 0x20,
+    CURSOR_EXIT   = 0x40,
+    CURSOR_L      = 0x80,
+    CURSOR_R      = 0x100,
+    CURSOR_NONE   = 0
 } gui_action_type;
 
-void init_input();
-u32 update_input();
-gui_action_type get_gui_input();
-gui_action_type get_gui_input_fs_hold(u32 button_id);
-void input_write_mem_savestate(file_tag_type savestate_file);
-void input_read_savestate(file_tag_type savestate_file);
+#define MYKEY_UP        17
+#define MYKEY_DOWN      31
+#define MYKEY_LEFT      30
+#define MYKEY_RIGHT     32
+#define MYKEY_A         38
+#define MYKEY_B         37
+#define MYKEY_X         24
+#define MYKEY_Y         23
+#define MYKEY_SELECT    51
+#define MYKEY_START     52
+#define MYKEY_EXIT      28
+#define MYKEY_L1        16
+#define MYKEY_R1        18
+#define MYKEY_QSAVE     3
+#define MYKEY_QLOAD     11
+#define MYKEY_MENU      57
 
-extern u32 gamepad_config_map[];
-extern u32 global_enable_analog;
-extern u32 analog_sensitivity_level;
+int init_input(void);
+int quit_input(void);
+uint32_t update_input();
+gui_action_type get_gui_input(void);
+
+void input_read_savestate(file_tag_type savestate_file);
+void input_write_mem_savestate(file_tag_type savestate_file);
 
 #endif
+

@@ -1,5 +1,9 @@
 **.o
 *.cfg
+*.svs
 .clang-format
+
+gpsp
 cscope.out
 gba_bios.bin
+romdir.txt

@@ -21,6 +21,8 @@
 // - stm reglist writeback when base is in the list needs adjustment
 // - block memory needs psr swapping and user mode reg swapping
 
+#include <pthread.h>
+
 #include "common.h"
 
 u32 memory_region_access_read_u8[16];
@@ -4060,7 +4062,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
     {
         u32 key = 0;
 
-        SDL_LockMutex(sound_mutex);
+        pthread_mutex_lock(&snd_mutex);
         SDL_PauseAudio(1);
 
         if (output_field >= num_output_fields)
@@ -4194,7 +4196,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
         }
 
         SDL_PauseAudio(0);
-        SDL_UnlockMutex(sound_mutex);
+        pthread_mutex_unlock(&snd_mutex);
     }
 
     last_instruction = reg[REG_PC];

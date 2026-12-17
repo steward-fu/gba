@@ -14,10 +14,11 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#include <sys/stat.h>
-#include <unistd.h>
 #include <ctype.h>
+#include <unistd.h>
 #include <dirent.h>
+#include <pthread.h>
+#include <sys/stat.h>
 
 #include "common.h"
 #include "font.h"
@@ -1445,14 +1446,9 @@ u32 menu(u16 *original_screen)
 
     video_resolution_large();
 
-#ifndef GP2X_BUILD
-    SDL_LockMutex(sound_mutex);
-#endif
+    pthread_mutex_lock(&snd_mutex);
     SDL_PauseAudio(1);
-
-#ifndef GP2X_BUILD
-    SDL_UnlockMutex(sound_mutex);
-#endif
+    pthread_mutex_unlock(&snd_mutex);
 
     if (gamepak_filename[0] == 0)
     {

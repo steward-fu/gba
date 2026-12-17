@@ -255,7 +255,6 @@ int main(int argc, char *argv[])
     trigger_ext_event();
     execute_arm_translate(execute_cycles);
     execute_arm(execute_cycles);
-    quit_input();
 
     return 0;
 }
@@ -613,10 +612,12 @@ void quit(void)
 {
     save_romdir();
 
-    if (!update_backup_flag)
+    if (!update_backup_flag) {
         update_backup_force();
+    }
 
-    sound_exit();
+    quit_input();
+    quit_sound();
 
 #ifdef REGISTER_USAGE_ANALYZE
     print_register_usage();

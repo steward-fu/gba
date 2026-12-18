@@ -3991,6 +3991,7 @@ void debug_off(debug_state new_debug_state)
 
 void function_cc step_debug(u32 pc, u32 cycles)
 {
+/*
     u32 thumb = 0;
 
     reg[REG_PC] = pc;
@@ -4064,6 +4065,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
 
         pthread_mutex_lock(&snd_mutex);
         SDL_PauseAudio(1);
+    //audio_pause(1);
 
         if (output_field >= num_output_fields)
         {
@@ -4096,7 +4098,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
             gui_action_type next_input = CURSOR_NONE;
             while (next_input == CURSOR_NONE)
             {
-                next_input = get_gui_input();
+                //next_input = get_gui_input();
 
                 switch (next_input)
                 {
@@ -4183,11 +4185,11 @@ void function_cc step_debug(u32 pc, u32 cycles)
 
         case 'a':
         {
-            char current_savestate_filename[512];
-            u16 *current_screen = copy_screen();
-            get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
-            save_state(current_savestate_filename, current_screen);
-            free(current_screen);
+            //char current_savestate_filename[512];
+            //u16 *current_screen = copy_screen();
+            //get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
+            //save_state(current_savestate_filename, current_screen);
+            //free(current_screen);
             break;
         }
 
@@ -4196,6 +4198,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
         }
 
         SDL_PauseAudio(0);
+    //audio_pause(1);
         pthread_mutex_unlock(&snd_mutex);
     }
 
@@ -4205,6 +4208,8 @@ void function_cc step_debug(u32 pc, u32 cycles)
         reg[REG_PC] = pc + 2;
     else
         reg[REG_PC] = pc + 4;
+
+*/
 }
 
 void set_cpu_mode(cpu_mode_type new_mode)

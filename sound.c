@@ -1,4 +1,7 @@
-/*
+/* gameplaySP
+ *
+ * Copyright (C) 2006 Exophase <exophase@gmail.com>
+ *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
  * published by the Free Software Foundation; either version 2 of
@@ -14,11 +17,8 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#include <pthread.h>
-#include <SDL.h>
-
 #include "common.h"
-
+#include <SDL.h>
 u32 global_enable_audio = 1;
 
 direct_sound_struct direct_sound_channel[2];
@@ -26,8 +26,8 @@ gbc_sound_struct gbc_sound_channel[4];
 
 u32 sound_frequency = 48000; //44100;
 
-pthread_mutex_t snd_mutex = { 0 };
-static pthread_cond_t snd_cond = { 0 };
+SDL_mutex *sound_mutex;
+static SDL_cond *sound_cv;
 
 u32 audio_buffer_size_number = 4;
 
@@ -420,7 +420,7 @@ void update_gbc_sound(u32 cpu_ticks)
         gbc_sound_partial_ticks &= 0xFFFF;
     }
 
-    pthread_mutex_lock(&snd_mutex);
+    SDL_LockMutex(sound_mutex);
     if (synchronize_flag)
     {
         if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2))
@@ -428,7 +428,7 @@ void update_gbc_sound(u32 cpu_ticks)
             while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >
                    (audio_buffer_size * 3 / 2))
             {
-                pthread_cond_wait(&snd_cond, &snd_mutex);
+                SDL_CondWait(sound_cv, sound_mutex);
             }
 
 #ifdef PSP_BUILD
@@ -532,8 +532,9 @@ void update_gbc_sound(u32 cpu_ticks)
     gbc_sound_last_cpu_ticks = cpu_ticks;
     gbc_sound_buffer_index = (gbc_sound_buffer_index + (buffer_ticks * 2)) % BUFFER_SIZE;
 
-    pthread_mutex_unlock(&snd_mutex);
-    pthread_cond_signal(&snd_cond);
+    SDL_UnlockMutex(sound_mutex);
+
+    SDL_CondSignal(sound_cv);
 }
 
 #define sound_copy_normal() current_sample = source[i]
@@ -571,12 +572,12 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
     s16 *source;
     s32 current_sample;
 
-    pthread_mutex_lock(&snd_mutex);
+    SDL_LockMutex(sound_mutex);
 
     while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) < length &&
            !sound_exit_flag)
     {
-        pthread_cond_wait(&snd_cond, &snd_mutex);
+        SDL_CondWait(sound_cv, sound_mutex);
     }
 
     if (global_enable_audio)
@@ -612,9 +613,9 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
         }
     }
 
-    pthread_cond_signal(&snd_cond);
+    SDL_CondSignal(sound_cv);
 
-    pthread_mutex_unlock(&snd_mutex);
+    SDL_UnlockMutex(sound_mutex);
 }
 
 // Special thanks to blarrg for the LSFR frequency used in Meridian, as posted
@@ -649,13 +650,13 @@ void init_noise_table(u32 *table, u32 period, u32 bit_length)
     }
 }
 
-void reset_sound(void)
+void reset_sound()
 {
     direct_sound_struct *ds = direct_sound_channel;
     gbc_sound_struct *gs = gbc_sound_channel;
     u32 i;
 
-    pthread_mutex_lock(&snd_mutex);
+    SDL_LockMutex(sound_mutex);
 
     sound_on = 0;
     sound_buffer_base = 0;
@@ -689,19 +690,21 @@ void reset_sound(void)
         gs->active_flag = 0;
     }
 
-    pthread_mutex_unlock(&snd_mutex);
+    SDL_UnlockMutex(sound_mutex);
 }
 
-void quit_sound(void)
+void sound_exit()
 {
     gbc_sound_buffer_index = (sound_buffer_base + audio_buffer_size) % BUFFER_SIZE;
     SDL_PauseAudio(1);
     sound_exit_flag = 1;
-    pthread_cond_signal(&snd_cond);
+    SDL_CondSignal(sound_cv);
     SDL_CloseAudio();
     SDL_Delay(200);
-    pthread_mutex_destroy(&snd_mutex);
-    pthread_cond_destroy(&snd_cond);
+    SDL_DestroyMutex(sound_mutex);
+    sound_mutex = NULL;
+    SDL_DestroyCond(sound_cv);
+    sound_cv = NULL;
 }
 
 void init_sound(int need_reset)
@@ -714,8 +717,8 @@ void init_sound(int need_reset)
     SDL_AudioSpec desired_spec = {sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0,
                                   sound_callback,  NULL};
 
-    pthread_mutex_init(&snd_mutex, NULL);
-    pthread_cond_init(&snd_cond, NULL);
+    sound_mutex = SDL_CreateMutex();
+    sound_cv = SDL_CreateCond();
 
     SDL_OpenAudio(&desired_spec, &sound_settings);
     sound_frequency = sound_settings.freq;

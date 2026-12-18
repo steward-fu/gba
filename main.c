@@ -14,7 +14,22 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include <SDL.h>
+#include <SDL_ttf.h>
+#include <SDL_image.h>
+
 #include "common.h"
+
+#define FONT_FILE_SIZE      20
+#define FONT_INFO_SIZE      10
+
+#define RES_PATH            "res"
+#define THUMB_PATH          "thumbnails"
+
+TTF_Font *font_file = NULL;
+TTF_Font *font_info = NULL;
+SDL_Surface *dir_icon = NULL;
+SDL_Surface *rom_icon = NULL;
 
 SDL_Surface *screen = NULL;
 timer_type timer[4];
@@ -193,10 +208,27 @@ int main(int argc, char *argv[])
 
     SDL_Init(SDL_INIT_VIDEO);
 
+    TTF_Init();
+
+    font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
+    if (font_file == NULL) {
+        error("failed to open font for file\n");
+        return -1;
+    }
+
+    font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
+    if (font_info == NULL) {
+        error("failed to open font for info\n");
+        return -1;
+    }
+
+    dir_icon = IMG_Load(RES_PATH "/dir.png");
+    rom_icon = IMG_Load(RES_PATH "/rom.png");
+
     init_gamepak_buffer();
     ChangeWorkingDirectory(argv[0]);
     getcwd(main_path, 512);
-    load_config_file();
+    //load_config_file();
 
     gamepak_filename[0] = 0;
 
@@ -210,7 +242,6 @@ int main(int argc, char *argv[])
 
     init_main();
     init_sound(1);
-    init_input();
     video_resolution_large();
 
     if (argc > 1) {
@@ -229,12 +260,13 @@ int main(int argc, char *argv[])
         char load_filename[512] = { 0 };
         switch_to_romdir();
 
-        if (load_file(file_ext, load_filename) == -1) {
-            menu(copy_screen());
+        if (load_file(load_filename) == -1) {
+            error("Failed to load rom\n");
+            exit(-1);
         }
         else {
             if (load_gamepak(load_filename) == -1) {
-                printf("Failed to load gamepak %s, exiting.\n", load_filename);
+                error("Failed to load gamepak %s, exiting.\n", load_filename);
                 exit(-1);
             }
 
@@ -616,12 +648,23 @@ void quit(void)
         update_backup_force();
     }
 
-    quit_input();
-    quit_sound();
-
 #ifdef REGISTER_USAGE_ANALYZE
     print_register_usage();
 #endif
+
+if (dir_icon) {
+        SDL_FreeSurface(dir_icon);
+    }
+    if (rom_icon) {
+        SDL_FreeSurface(rom_icon);
+    }
+    if (font_file) {
+        TTF_CloseFont(font_file);
+    }
+    if (font_info) {
+        TTF_CloseFont(font_info);
+    }
+    TTF_Quit();
 
     SDL_Quit();
 

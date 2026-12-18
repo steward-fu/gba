@@ -1,4 +1,7 @@
-/*
+/* gameplaySP
+ *
+ * Copyright (C) 2006 Exophase <exophase@gmail.com>
+ *
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
  * published by the Free Software Foundation; either version 2 of
@@ -14,28 +17,37 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#ifndef __SOUND_H__
-#define __SOUND_H__
+#ifndef SOUND_H
+#define SOUND_H
 
 #define BUFFER_SIZE 65536
 
 #define GBA_XTAL 16777216.0f
 #define GBA_60HZ_RATE 16853760.0f /* 228*(272+960)*60 */
-#define GBC_BASE_RATE GBA_60HZ_RATE
 
-typedef enum {
+#if !defined(PSP_BUILD) && !defined(POLLUX_BUILD)
+// run GBA at 60Hz (~0.5% faster) to better match host display
+#define GBC_BASE_RATE GBA_60HZ_RATE
+#else
+#define GBC_BASE_RATE GBA_XTAL
+#endif
+
+typedef enum
+{
     DIRECT_SOUND_INACTIVE,
     DIRECT_SOUND_RIGHT,
     DIRECT_SOUND_LEFT,
     DIRECT_SOUND_LEFTRIGHT
 } direct_sound_status_type;
 
-typedef enum {
+typedef enum
+{
     DIRECT_SOUND_VOLUME_50,
     DIRECT_SOUND_VOLUME_100
 } direct_sound_volume_type;
 
-typedef struct {
+typedef struct
+{
     s8 fifo[32];
     u32 fifo_base;
     u32 fifo_top;
@@ -48,14 +60,16 @@ typedef struct {
     u32 last_cpu_ticks;
 } direct_sound_struct;
 
-typedef enum {
+typedef enum
+{
     GBC_SOUND_INACTIVE,
     GBC_SOUND_RIGHT,
     GBC_SOUND_LEFT,
     GBC_SOUND_LEFTRIGHT
 } gbc_sound_status_type;
 
-typedef struct {
+typedef struct
+{
     u32 rate;
     fixed16_16 frequency_step;
     fixed16_16 sample_index;
@@ -101,7 +115,7 @@ extern u32 global_enable_audio;
 extern u32 enable_low_pass_filter;
 extern u32 audio_buffer_size_number;
 
-extern pthread_mutex_t snd_mutex;
+extern SDL_mutex *sound_mutex;
 
 void sound_timer_queue8(u32 channel, u8 value);
 void sound_timer_queue16(u32 channel, u16 value);
@@ -301,7 +315,7 @@ static u32 gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
 
 #endif // IN_MEMORY_C
 
-void reset_sound(void);
-void quit_sound(void);
+void reset_sound();
+void sound_exit();
 
 #endif

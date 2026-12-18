@@ -3,6 +3,7 @@
 *.svs
 .clang-format
 
+run.sh
 gpsp
 cscope.out
 gba_bios.bin

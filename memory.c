@@ -2140,8 +2140,8 @@ u32 load_gamepak(char *name)
         gamepak_code[4] = 0;
         gamepak_maker[2] = 0;
 
-        load_game_config(gamepak_title, gamepak_code, gamepak_maker);
-        load_game_config_file();
+        //load_game_config(gamepak_title, gamepak_code, gamepak_maker);
+        //load_game_config_file();
 
         change_ext(gamepak_filename, cheats_filename, ".cht");
         add_cheats(cheats_filename);

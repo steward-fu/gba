@@ -17,16 +17,10 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
-#define DEBUG 1
-
-#if DEBUG
-    #define debug(...) { \
-        printf("[GBA] %s, ", __func__); \
-        printf("%s, ", __func__); printf(__VA_ARGS__); \
-    }
-#else
-    #define debug(...) (void)0
-#endif
+#define error(...) { \
+    printf("[ERROR] %s, ", __func__); \
+    printf("%s, ", __func__); printf(__VA_ARGS__); \
+}
 
 #define ror(dest, value, shift) dest = ((value) >> shift) | ((value) << (32 - shift))
 

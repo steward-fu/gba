@@ -3276,19 +3276,7 @@ void init_video() {}
 void init_video()
 {
     SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_NOPARACHUTE);
-
-#ifdef GP2X_BUILD
-    SDL_GP2X_AllowGfxMemory(NULL, 0);
-
-    hw_screen = SDL_SetVideoMode(320 * video_scale, 240 * video_scale, 16, SDL_HWSURFACE);
-
-    screen = SDL_CreateRGBSurface(SDL_HWSURFACE, 240 * video_scale, 160 * video_scale, 16, 0xFFFF,
-                                  0xFFFF, 0xFFFF, 0);
-
-    warm_change_cb_upper(WCB_C_BIT | WCB_B_BIT, 1);
-#else
     screen = SDL_SetVideoMode(240 * video_scale, 160 * video_scale, 16, 0);
-#endif
     SDL_ShowCursor(0);
 }
 

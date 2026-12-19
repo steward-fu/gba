@@ -652,7 +652,9 @@ void quit(void)
     print_register_usage();
 #endif
 
-if (dir_icon) {
+    sound_exit();
+
+    if (dir_icon) {
         SDL_FreeSurface(dir_icon);
     }
     if (rom_icon) {
@@ -665,7 +667,6 @@ if (dir_icon) {
         TTF_CloseFont(font_info);
     }
     TTF_Quit();
-
     SDL_Quit();
 
     exit(0);

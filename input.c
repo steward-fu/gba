@@ -27,6 +27,8 @@
 
 static uint32_t cur_keys = 0;
 
+int SDL_ChangeShaderCode(const char *n);
+
 #define COLOR_BG color16(0, 0, 0)
 
 #define color16(red, green, blue) (red << 11) | (green << 5) | blue
@@ -169,6 +171,13 @@ uint32_t update_input(void)
 
                 get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
                 load_state(current_savestate_filename);
+                return 1;
+            }
+            else if (e.key.keysym.sym == MYKEY_FILTER) {
+                static int filter = 1;
+
+                filter ^= 1;
+                SDL_ChangeShaderCode(filter ? "LCD3X" : NULL);
                 return 1;
             }
             else {

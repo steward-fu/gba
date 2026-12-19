@@ -3289,11 +3289,15 @@ video_filter_type2 screen_filter2 = filter2_none;
 
 void video_resolution_large()
 {
-    resolution_width = 400;
-    resolution_height = 272;
+    resolution_width = 240;
+    resolution_height = 160;
 
     //fb_set_mode(resolution_width, resolution_height, 1, 15, screen_filter, screen_filter2);
     screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
+    if (!screen) {
+        printf("failed to set video mode");
+        quit();
+    }
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
     SDL_ShowCursor(0);
     flip_screen();
@@ -3307,6 +3311,10 @@ void video_resolution_small()
 
     //fb_set_mode(resolution_width, resolution_height, 3, screen_scale, screen_filter, screen_filter2);
     screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
+    if (!screen) {
+        printf("failed to set video mode");
+        quit();
+    }
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
     SDL_ShowCursor(0);
     flip_screen();

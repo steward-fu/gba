@@ -47,6 +47,7 @@ typedef enum {
 #define MYKEY_ROM    32
 #define MYKEY_QSAVE  49
 #define MYKEY_QLOAD  48
+#define MYKEY_FILTER 96
 
 uint32_t update_input(void);
 void input_read_savestate(file_tag_type savestate_file);

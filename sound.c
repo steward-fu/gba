@@ -695,6 +695,7 @@ void reset_sound()
 
 void sound_exit()
 {
+#if 0
     gbc_sound_buffer_index = (sound_buffer_base + audio_buffer_size) % BUFFER_SIZE;
     SDL_PauseAudio(1);
     sound_exit_flag = 1;
@@ -705,6 +706,19 @@ void sound_exit()
     sound_mutex = NULL;
     SDL_DestroyCond(sound_cv);
     sound_cv = NULL;
+#else
+    SDL_PauseAudio(1);
+
+    SDL_LockMutex(sound_mutex);
+    gbc_sound_buffer_index = (sound_buffer_base + audio_buffer_size) % BUFFER_SIZE;
+    sound_exit_flag = 1;
+    SDL_CondBroadcast(sound_cv);
+    SDL_UnlockMutex(sound_mutex);
+     SDL_CloseAudio();
+     SDL_DestroyMutex(sound_mutex);
+     sound_mutex = NULL;
+     SDL_DestroyCond(sound_cv);
+#endif
 }
 
 void init_sound(int need_reset)

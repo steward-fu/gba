@@ -25,6 +25,9 @@
 #include "common.h"
 #include "font.h"
 
+extern int show_qsave_info;
+extern int show_qload_info;
+
 static uint32_t cur_keys = 0;
 
 int SDL_ChangeShaderCode(const char *n);
@@ -162,6 +165,7 @@ uint32_t update_input(void)
                 char current_savestate_filename[512] = { 0 };
                 uint16_t *current_screen = copy_screen();
 
+                show_qsave_info = 100;
                 get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
                 save_state(current_savestate_filename, current_screen);
                 free(current_screen);
@@ -169,6 +173,7 @@ uint32_t update_input(void)
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
                 char current_savestate_filename[512] = { 0 };
 
+                show_qload_info = 100;
                 get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
                 load_state(current_savestate_filename);
                 return 1;

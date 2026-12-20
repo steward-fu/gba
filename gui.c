@@ -34,46 +34,34 @@
 
 #include "common.h"
 
-
-
-#define SCREEN_W            960
-#define SCREEN_H            540
-
-#define MAX_PATH 255
-#define MAX_FILE_LIST       22
-#define FONT_FILE_SIZE      20
-#define FONT_INFO_SIZE      10
-#define THUMB_PATH          "thumbnails"
-
-int SDL_ChangeShaderCode(const char *n);
+#define SCREEN_W       960
+#define SCREEN_H       540
+#define THUMB_PATH     "thumbnails"
+#define MAX_FILE_LIST  22
+#define FONT_FILE_SIZE 20
+#define FONT_INFO_SIZE 10
 
 extern SDL_Surface *screen;
-extern TTF_Font *font_file;
-extern TTF_Font *font_info;
 extern SDL_Surface *dir_icon;
 extern SDL_Surface *rom_icon;
-extern char main_path[512];
+extern TTF_Font *font_file;
+extern TTF_Font *font_info;
+extern char main_path[255];
 
-static char rom_file[MAX_PATH] = { 0 };
 
-static int total_file = 0;
-int cur_sel;
-    char rom_folder[MAX_PATH];
-    char gb_internal_palette[MAX_PATH];
-    char gb_palette_twb64_1[MAX_PATH];
-    char gb_palette_twb64_2[MAX_PATH];
-    char gb_palette_twb64_3[MAX_PATH];
-    char gb_palette_pixelshift_1[MAX_PATH];
-
+struct {
+    int cur_sel;
     int cur_history;
+    int total_file;
     int last_history;
-    char history[MAX_FILE_LIST][MAX_PATH];
+    char rom_dir[255];
+    char rom_file[255];
+    char history[MAX_FILE_LIST][255];
+} mycfg = { 0 };
 
 static int skip_file(const struct dirent *entry)
 {
-    const char *ext = strrchr(entry->d_name, '.');
-
-    return !(strcmp(entry->d_name, "..") && (!ext || strcmp(ext, ".gba")));
+    return strcmp(entry->d_name, "..");
 }
 
 static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
@@ -86,13 +74,13 @@ static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
     struct dirent **namelist = NULL;
 
     if (!folder || !buf) {
-        error("invalid parameters\n");
+        error("Invalid args\n");
         return r;
     }
 
     cnt = scandir(folder, &namelist, skip_file, alphasort);
     if (cnt == -1) {
-        error("failed to scan dir \"%s\"\n", folder);
+        error("Failed to scan dir \"%s\"\n", folder);
         return r;
     }
 
@@ -124,13 +112,13 @@ static int get_file_cnt(const char *path, int type)
     struct dirent **namelist = NULL;
 
     if (!path) {
-        error("invalid path\n");
+        error("Invalid arg\n");
         return -1;
     }
 
     cnt = scandir(path, &namelist, skip_file, alphasort);
     if (cnt == -1) {
-        error("failed to scan dir \"%s\"\n", path);
+        error("Failed to scan dir \"%s\"\n", path);
         return -1;
     }
 
@@ -225,10 +213,10 @@ static int get_thumb_file(char *buf)
     int i = 0;
     int pos = 0;
     char ext[32] = { 0 };
-    char name[MAX_PATH] = { 0 };
-    int len = strlen(rom_file);
+    char name[255] = { 0 };
+    int len = strlen(mycfg.rom_file);
 
-    strcpy(name, rom_file);
+    strcpy(name, mycfg.rom_file);
 
     for (i = len - 1; i > 0; i--) {
         if ((ext[0] == 0) && (name[i] == '.')) {
@@ -236,8 +224,6 @@ static int get_thumb_file(char *buf)
             strcpy(ext, &name[i + 1]);
         }
         else if (name[i] == '/') {
-            strcpy(buf, main_path);
-            strcat(buf, "/");
             strcat(buf, THUMB_PATH);
             strcat(buf, "/");
             strcat(buf, ext);
@@ -257,8 +243,8 @@ static int draw_history_list(void)
     int s0 = 0;
     int s1 = 0;
     int cur_sel_type = 0;
-    char file[MAX_PATH] = { 0 };
-    char buf[MAX_PATH] = { 0 };
+    char buf[255] = { 0 };
+    char file[255] = { 0 };
     SDL_Surface *png = NULL;
 
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
@@ -267,11 +253,11 @@ static int draw_history_list(void)
         SDL_Rect rt = { 3, 8 + (i * (FONT_FILE_SIZE + 4)), 20, 20 };
         SDL_BlitSurface(rom_icon, NULL, screen, &rt);
 
-        sprintf(buf, "%s", basename(history[i]));
-        draw_file(buf, i == cur_history, 54, 8 + (i * (FONT_FILE_SIZE + 4)));
+        sprintf(buf, "%s", basename(mycfg.history[i]));
+        draw_file(buf, i == mycfg.cur_history, 54, 8 + (i * (FONT_FILE_SIZE + 4)));
 
-        if (i == cur_history) {
-            strcpy(rom_file, history[i]);
+        if (i == mycfg.cur_history) {
+            strcpy(mycfg.rom_file, mycfg.history[i]);
 
             memset(buf, 0, sizeof(buf));
             get_thumb_file(buf);
@@ -313,31 +299,31 @@ static int draw_file_list(const char *path, int start)
     int s0 = 0;
     int s1 = 0;
     int cur_sel_type = 0;
-    char file[MAX_PATH] = { 0 };
-    char buf[MAX_PATH] = { 0 };
+    char file[255] = { 0 };
+    char buf[255] = { 0 };
     SDL_Surface *png = NULL;
 
-    if (total_file > MAX_FILE_LIST) {
-        s0 = cur_sel - 11;
-        s1 = cur_sel + 11;
+    if (mycfg.total_file > MAX_FILE_LIST) {
+        s0 = mycfg.cur_sel - 11;
+        s1 = mycfg.cur_sel + 11;
         if (s0 < 0) {
             s1 -= s0;
             s0 = 0;
         }
-        if (s1 > total_file) {
-            s0 -= (s1 - total_file);
-            s1 = total_file;
+        if (s1 > mycfg.total_file) {
+            s0 -= (s1 - mycfg.total_file);
+            s1 = mycfg.total_file;
         }
     }
     else {
         s0 = 0;
-        s1 = total_file;
+        s1 = mycfg.total_file;
     }
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
 
     for (i = s0; i < s1; i++) {
         SDL_Rect rt = { 3, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)), 20, 20 };
-        int r = get_file_path(rom_folder, i, file, 0);
+        int r = get_file_path(mycfg.rom_dir, i, file, 0);
 
         if (r == DT_DIR) {
             strcat(file, "/");
@@ -348,10 +334,10 @@ static int draw_file_list(const char *path, int start)
         }
 
         sprintf(buf, "%s", file);
-        draw_file(buf, i == cur_sel, 54, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)));
-        if (i == cur_sel) {
+        draw_file(buf, i == mycfg.cur_sel, 54, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)));
+        if (i == mycfg.cur_sel) {
             cur_sel_type = r;
-            get_file_path(rom_folder, i, rom_file, 1);
+            get_file_path(mycfg.rom_dir, i, mycfg.rom_file, 1);
 
             memset(buf, 0, sizeof(buf));
             get_thumb_file(buf);
@@ -397,33 +383,49 @@ int load_file(char *result)
     int last_keysym = 0;
     int show_history = 0;
     int cur_sel_type = 0;
-    char buf[MAX_PATH] = { 0 };
-    char path[MAX_PATH] = { 0 };
+    char buf[255] = { 0 };
+    char path[255] = { 0 };
     SDL_Event event = { 0 };
+
+    memset(&mycfg, 0, sizeof(mycfg));
 
     SDL_ChangeShaderCode(NULL);
     screen = SDL_SetVideoMode(960, 540, 16, SDL_SWSURFACE);
-    strcpy(rom_folder, "/sdcard/ROM/GBA");
+    if (!screen) {
+        error("Failed to set video mode to 960x540\n");
+        quit(-1);
+        return -1;
+    }
+
+    if (access(GBA_CFG_FILE, F_OK) == 0) {
+        fd = open(GBA_CFG_FILE, O_RDONLY);
+
+        if (fd > 0) {
+            read(fd, &mycfg, sizeof(mycfg));
+            close(fd);
+        }
+    }
+
+    if (mycfg.rom_dir[0] == 0) {
+        strcpy(mycfg.rom_dir, "/");
+        strcpy(mycfg.rom_file, mycfg.rom_dir);
+    }
 
     update = 1;
-    total_file = get_file_cnt("/sdcard/ROM/GBA", 2);
+    mycfg.total_file = get_file_cnt(mycfg.rom_dir, 2);
 
     while (1) {
         if (SDL_PollEvent(&event)) {
             switch (event.type) {
             case SDL_KEYUP:
                 last_keysym = 0;
-                if ((show_history == 0) &&
-                    (event.key.keysym.sym == MYKEY_DEL))
-                {
-                    sprintf(buf, "rm -rf \"%s\"", rom_file);
-                    printf("cmd: \"%s\"\n", buf);
+                if ((show_history == 0) && (event.key.keysym.sym == MYKEY_DEL)) {
+                    sprintf(buf, "rm -rf \"%s\"", mycfg.rom_file);
                     system(buf);
 
                     update = 1;
-                    cur_sel = 0;
-                    total_file = get_file_cnt(rom_folder, 2);
-                    printf("total file count: %d\n", total_file);
+                    mycfg.cur_sel = 0;
+                    mycfg.total_file = get_file_cnt(mycfg.rom_dir, 2);
                 }
                 break;
             case SDL_KEYDOWN:
@@ -435,67 +437,67 @@ int load_file(char *result)
 
         if (last_keysym == MYKEY_UP) {
             if (show_history) {
-                if (cur_history > 0) {
+                if (mycfg.cur_history > 0) {
                     update = 1;
-                    cur_history -= 1;
+                    mycfg.cur_history -= 1;
                 }
             }
             else {
-                if (cur_sel > 0) {
+                if (mycfg.cur_sel > 0) {
                     update = 1;
-                    cur_sel -= 1;
+                    mycfg.cur_sel -= 1;
                 }
             }
         }
         else if (last_keysym == MYKEY_DOWN) {
             if (show_history) {
-                if (cur_history < (MAX_FILE_LIST - 1)) {
+                if (mycfg.cur_history < (MAX_FILE_LIST - 1)) {
                     update = 1;
-                    cur_history += 1;
+                    mycfg.cur_history += 1;
                 }
             }
             else {
-                if ((total_file > 0) && (cur_sel < (total_file - 1))) {
+                if ((mycfg.total_file > 0) && (mycfg.cur_sel < (mycfg.total_file - 1))) {
                     update = 1;
-                    cur_sel += 1;
+                    mycfg.cur_sel += 1;
                 }
             }
         }
         else if (last_keysym == MYKEY_L) {
             if (show_history) {
                 update = 1;
-                cur_history = 0;
+                mycfg.cur_history = 0;
             }
             else {
                 update = 1;
-                cur_sel -= MAX_FILE_LIST;
-                if (cur_sel < 0) {
-                    cur_sel = 0;
+                mycfg.cur_sel -= MAX_FILE_LIST;
+                if (mycfg.cur_sel < 0) {
+                    mycfg.cur_sel = 0;
                 }
             }
         }
         else if (last_keysym == MYKEY_R) {
             if (show_history) {
                 update = 1;
-                cur_history = MAX_FILE_LIST - 1;
+                mycfg.cur_history = MAX_FILE_LIST - 1;
             }
             else {
                 update = 1;
-                cur_sel += MAX_FILE_LIST;
-                if (cur_sel >= total_file) {
-                    cur_sel = total_file - 1;
+                mycfg.cur_sel += MAX_FILE_LIST;
+                if (mycfg.cur_sel >= mycfg.total_file) {
+                    mycfg.cur_sel = mycfg.total_file - 1;
                 }
             }
         }
         else if (last_keysym == MYKEY_A) {
             if (show_history) {
-                if (strlen(history[cur_history]) == 0) {
+                if (strlen(mycfg.history[mycfg.cur_history]) == 0) {
                     update = 1;
-                    cur_history = 0;
+                    mycfg.cur_history = 0;
                 }
                 else {
                     ret = 1;
-                    strcpy(rom_file, history[cur_history]);
+                    strcpy(mycfg.rom_file, mycfg.history[mycfg.cur_history]);
                     break;
                 }
             }
@@ -505,27 +507,29 @@ int load_file(char *result)
                     int found = 0;
 
                     for (i = 0; i < MAX_FILE_LIST; i++) {
-                        if (!strcmp(rom_file, history[i])) {
+                        if (!strcmp(mycfg.rom_file, mycfg.history[i])) {
                             found = 1;
                             break;
                         }
                     }
 
-                    ret = 1;
-                    if (found == 0) {
-                        strcpy(history[last_history++], rom_file);
-                        last_history %= MAX_FILE_LIST;
+                    if (strcasestr(mycfg.rom_file, ".gba")) {
+                        ret = 1;
+                        if (found == 0) {
+                            strcpy(mycfg.history[mycfg.last_history++], mycfg.rom_file);
+                            mycfg.last_history %= MAX_FILE_LIST;
+                        }
+                        break;
                     }
-                    break;
                 }
                 else {
                     int i = 0;
                     int cnt = 2;
-                    int len = strlen(rom_file);
+                    int len = strlen(mycfg.rom_file);
 
                     if ((len >= 2) && 
-                        (rom_file[len - 1] != '.') &&
-                        (rom_file[len - 2] != '.'))
+                        (mycfg.rom_file[len - 1] != '.') &&
+                        (mycfg.rom_file[len - 2] != '.'))
                     {
                         // next dir
                         update = 1;
@@ -533,11 +537,11 @@ int load_file(char *result)
                     else {
                         // previous dir
                         for(i = len - 1; i > 0; i--) {
-                            if (rom_file[i] == '/') {
+                            if (mycfg.rom_file[i] == '/') {
                                 cnt -= 1;
                                 if (cnt == 0) {
                                     update = 1;
-                                    rom_file[i] = 0;
+                                    mycfg.rom_file[i] = 0;
                                     break;
                                 }
                             }
@@ -545,9 +549,9 @@ int load_file(char *result)
                     }
 
                     if (update) {
-                        cur_sel = 0;
-                        strcpy(rom_folder, rom_file);
-                        total_file = get_file_cnt(rom_folder, 2);
+                        mycfg.cur_sel = 0;
+                        strcpy(mycfg.rom_dir, mycfg.rom_file);
+                        mycfg.total_file = get_file_cnt(mycfg.rom_dir, 2);
                     }
                 }
             }
@@ -556,23 +560,23 @@ int load_file(char *result)
             if (show_history == 0) {
                 int i = 0;
                 int cnt = 2;
-                int len = strlen(rom_file);
+                int len = strlen(mycfg.rom_file);
 
                 for(i = len - 1; i > 0; i--) {
-                    if (rom_file[i] == '/') {
+                    if (mycfg.rom_file[i] == '/') {
                         cnt -= 1;
                         if (cnt == 0) {
                             update = 1;
-                            rom_file[i] = 0;
+                            mycfg.rom_file[i] = 0;
                             break;
                         }
                     }
                 }
 
                 if (update) {
-                    cur_sel = 0;
-                    strcpy(rom_folder, rom_file);
-                    total_file = get_file_cnt(rom_folder, 2);
+                    mycfg.cur_sel = 0;
+                    strcpy(mycfg.rom_dir, mycfg.rom_file);
+                    mycfg.total_file = get_file_cnt(mycfg.rom_dir, 2);
                 }
             }
         }
@@ -594,7 +598,7 @@ int load_file(char *result)
                 draw_history_list();
             }
             else {
-                cur_sel_type = draw_file_list(rom_folder, cur_sel);
+                cur_sel_type = draw_file_list(mycfg.rom_dir, mycfg.cur_sel);
             }
             SDL_Flip(screen);
         }
@@ -605,11 +609,23 @@ int load_file(char *result)
         }
     }
 
+    if (ret > 0) {
+        strcpy(result, mycfg.rom_file);
+    }
+
+    fd = open(GBA_CFG_FILE, O_WRONLY | O_CREAT, 0644);
+    if (fd > 0) {
+        write(fd, &mycfg, sizeof(mycfg));
+        close(fd);
+    }
+
     SDL_ChangeShaderCode("LCD3X");
     screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE);
-
-    if (ret > 0) {
-        strcpy(result, rom_file);
+    if (!screen) {
+        error("Failed to set video mode to 240x160\n");
+        quit(-1);
+        return -1;
     }
+
     return ret;
 }

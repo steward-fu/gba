@@ -218,4 +218,6 @@ typedef u32 fixed8_24;
 #include "warm.h"
 #endif
 
+int SDL_ChangeShaderCode(const char *n);
+
 #endif

@@ -1,7 +1,4 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
+/*
  * This program is free software; you can redistribute it and/or
  * modify it under the terms of the GNU General Public License as
  * published by the Free Software Foundation; either version 2 of
@@ -17,32 +14,28 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#ifndef MAIN_H
-#define MAIN_H
+#ifndef __MAIN_H__
+#define __MAIN_H__
 
-typedef enum
-{
+typedef enum {
     TIMER_INACTIVE,
     TIMER_PRESCALE,
     TIMER_CASCADE
 } timer_status_type;
 
-typedef enum
-{
+typedef enum {
     TIMER_NO_IRQ,
     TIMER_TRIGGER_IRQ
 } timer_irq_type;
 
-typedef enum
-{
+typedef enum {
     TIMER_DS_CHANNEL_NONE,
     TIMER_DS_CHANNEL_A,
     TIMER_DS_CHANNEL_B,
     TIMER_DS_CHANNEL_BOTH
 } timer_ds_channel_type;
 
-typedef struct
-{
+typedef struct {
     s32 count;
     u32 reload;
     u32 prescale;
@@ -53,8 +46,7 @@ typedef struct
     timer_status_type status;
 } timer_type;
 
-typedef enum
-{
+typedef enum {
     auto_frameskip,
     manual_frameskip,
     no_frameskip
@@ -82,7 +74,7 @@ extern u32 flush_ram_count;
 
 extern u64 base_timestamp;
 
-extern char main_path[512];
+extern char main_path[255];
 
 extern u32 update_backup_flag;
 extern u32 clock_speed;

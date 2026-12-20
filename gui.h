@@ -17,7 +17,7 @@
 #ifndef __GUI_H__
 #define __GUI_H__
 
-#define GPSP_CFG "gpsp.cfg"
+#define GBA_CFG_FILE "gpsp.cfg"
 
 extern u32 savestate_slot;
 

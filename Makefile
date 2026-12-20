@@ -42,4 +42,4 @@ $(BIN): $(OBJS)
 	$(CC) $(OBJS) $(LIBS) -o $(BIN)
 
 clean:
-	rm -f *.o $(BIN) *.cfg *.svs
+	rm -f *.o $(BIN)

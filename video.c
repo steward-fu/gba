@@ -17,11 +17,15 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include <SDL.h>
+#include <SDL_ttf.h>
+
 #include "common.h"
 #define WANT_FONT_BITS
 #include "font.h"
 
 extern SDL_Surface *screen;
+extern TTF_Font *font_info;
 
 static u16 *screen_pixels = NULL;
 
@@ -3057,7 +3061,47 @@ no_clean:
 
 #elif defined(PND_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
 
+int show_qsave_info = 0;
+int show_qload_info = 0;
+
 void flip_screen() {
+    if (show_qsave_info || show_qload_info) {
+        int w = 0;
+        int h = 0;
+        SDL_Color col = { 0 };
+        const char *pinfo = NULL;
+
+        if (show_qsave_info > 0) {
+            pinfo = "SAVED";
+            show_qsave_info -= 1;
+        }
+        if (show_qload_info > 0) {
+            pinfo = "LOADED";
+            show_qload_info -= 1;
+        }
+   
+        col.r = 255;
+        col.g = 255;
+        col.b = 0;
+        TTF_SizeUTF8(font_info, pinfo, &w, &h);
+        SDL_Surface *t = TTF_RenderUTF8_Solid(font_info, pinfo, col);
+        if (t) {
+            SDL_Rect rt = { 0 };
+
+            rt.x = 0;
+            rt.y = 160 - (h + 2);
+            rt.w = w + 3;
+            rt.h = h + 2;
+            SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 0, 0, 0));
+
+            rt.x = 2;
+            rt.y = 160 - (h + 2 - 1);
+            rt.w = w;
+            rt.h = h;
+            SDL_BlitSurface(t, NULL, screen, &rt);
+            SDL_FreeSurface(t);
+        }
+    }
     SDL_Flip(screen);
     screen_pixels = screen->pixels;
 }

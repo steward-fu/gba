@@ -77,7 +77,7 @@ u32 oam_update_count = 0;
 u32 synchronize_flag = 1;
 
 u32 update_backup_flag = 1;
-char main_path[512];
+char main_path[255];
 
 void trigger_ext_event();
 
@@ -138,41 +138,6 @@ static void ChangeWorkingDirectory(char *exe)
     }
 }
 
-static void switch_to_romdir(void)
-{
-    int r = 0;
-    char buff[256] = { 0 };
-
-    file_open(romdir_file, "romdir.txt", read);
-
-    if (file_check_valid(romdir_file)) {
-        r = file_read(romdir_file, buff, sizeof(buff) - 1);
-        if (r > 0) {
-            buff[r] = 0;
-            while (r > 0 && isspace(buff[r - 1])) {
-                buff[--r] = 0;
-            }
-            chdir(buff);
-        }
-        file_close(romdir_file);
-    }
-}
-
-static void save_romdir(void)
-{
-    char buff[512] = { 0 };
-
-    snprintf(buff, sizeof(buff), "%s" PATH_SEPARATOR "romdir.txt", main_path);
-    file_open(romdir_file, buff, write);
-
-    if (file_check_valid(romdir_file)) {
-        if (getcwd(buff, sizeof(buff))) {
-            file_write(romdir_file, buff, strlen(buff));
-        }
-        file_close(romdir_file);
-    }
-}
-
 void init_main(void)
 {
     u32 i = 0;
@@ -227,7 +192,7 @@ int main(int argc, char *argv[])
 
     init_gamepak_buffer();
     ChangeWorkingDirectory(argv[0]);
-    getcwd(main_path, 512);
+    getcwd(main_path, sizeof(main_path));
     //load_config_file();
 
     gamepak_filename[0] = 0;
@@ -258,7 +223,6 @@ int main(int argc, char *argv[])
     }
     else {
         char load_filename[512] = { 0 };
-        switch_to_romdir();
 
         if (load_file(load_filename) == -1) {
             error("Failed to load rom\n");
@@ -642,8 +606,6 @@ void synchronize()
 
 void quit(void)
 {
-    save_romdir();
-
     if (!update_backup_flag) {
         update_backup_force();
     }
@@ -652,7 +614,7 @@ void quit(void)
     print_register_usage();
 #endif
 
-    sound_exit();
+    quit_sound();
 
     if (dir_icon) {
         SDL_FreeSurface(dir_icon);

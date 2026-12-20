@@ -5,6 +5,7 @@
 
 run.sh
 gpsp
+gpsp.cfg
 cscope.out
 gba_bios.bin
 romdir.txt

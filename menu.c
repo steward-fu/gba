@@ -393,7 +393,7 @@ int load_file(char *result)
     screen = SDL_SetVideoMode(960, 540, 16, SDL_SWSURFACE);
     if (!screen) {
         error("Failed to set video mode to 960x540\n");
-        quit(-1);
+        quit_main();
         return -1;
     }
 
@@ -589,7 +589,7 @@ int load_file(char *result)
             update = 1;
         }
         else if (last_keysym == MYKEY_EXIT) {
-            quit(-1);
+            quit_main();
         }
 
         if (update) {
@@ -623,7 +623,7 @@ int load_file(char *result)
     screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE);
     if (!screen) {
         error("Failed to set video mode to 240x160\n");
-        quit(-1);
+        quit_main();
         return -1;
     }
 

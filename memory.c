@@ -3023,7 +3023,7 @@ void load_state(char *savestate_filename)
                 }
                 else
                 {
-                    quit();
+                    quit_main();
                 }
 
                 return;

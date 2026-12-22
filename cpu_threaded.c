@@ -2800,7 +2800,7 @@ uint32_t translation_flush_count = 0;
                 char buffer[256];                                                                  \
                 sprintf(buffer, "bad jump %x (%x) (%x)\n", pc, reg[REG_PC], last_instruction);     \
                 printf("%s", buffer);                                                              \
-                quit();                                                                            \
+                quit_main();                                                                            \
             }                                                                                      \
             block_address = (uint8_t *)(-1);                                                            \
             break;                                                                                 \

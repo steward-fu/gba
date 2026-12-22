@@ -23,9 +23,6 @@
 #include "cheat.h"
 #include "memory.h"
 
-#define WANT_FONT_BITS
-#include "font.h"
-
 TTF_Font *font_file = NULL;
 TTF_Font *font_info = NULL;
 SDL_Surface *screen = NULL;
@@ -2950,28 +2947,6 @@ void update_scanline()
     if (skip_next_frame)
         return;
 
-#ifdef WIZ_BUILD
-    if (screen_scale == unscaled_rot || screen_scale == scaled_aspect_rot)
-    {
-        if (rot_line_count == rot_lines_total)
-        {
-            rot_line_count = 0;
-            if (vcount - rot_lines_total < FONT_HEIGHT && rot_msg_buff[0])
-            {
-                print_string_ext(rot_msg_buff, 0xFFFF, 0x0000, 0, 0, rot_buffer, 240, 0,
-                                 vcount - rot_lines_total, rot_lines_total);
-                if (vcount >= FONT_HEIGHT)
-                    rot_msg_buff[0] = 0;
-            }
-            if (screen_scale == unscaled_rot)
-                do_rotated_blit(gpsp_gp2x_screen, rot_buffer, vcount);
-            else
-                upscale_aspect_row(gpsp_gp2x_screen, rot_buffer, vcount / 3);
-        }
-        screen_offset = &rot_buffer[rot_line_count++ * 240];
-    }
-#endif
-
     // If the screen is in in forced blank draw pure white.
     if (dispcnt & 0x80)
     {
@@ -3286,7 +3261,7 @@ void video_resolution_large()
     screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
     if (!screen) {
         printf("failed to set video mode");
-        quit();
+        quit_main();
     }
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
     SDL_ShowCursor(0);
@@ -3303,7 +3278,7 @@ void video_resolution_small()
     screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
     if (!screen) {
         printf("failed to set video mode");
-        quit();
+        quit_main();
     }
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
     SDL_ShowCursor(0);
@@ -3329,190 +3304,8 @@ uint16_t *copy_screen()
     return copy;
 }
 
-void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t dest_x, uint32_t dest_y)
-{
-    uint32_t pitch = get_screen_pitch();
-    uint16_t *dest_ptr = get_screen_pixels() + dest_x + (dest_y * pitch);
-
-    int32_t w1 = dest_x + w > pitch ? pitch - dest_x : w;
-    uint16_t *src_ptr = src;
-    int32_t x, y;
-
-    for (y = 0; y < h; y++)
-    {
-        for (x = 0; x < w1; x++)
-        {
-            dest_ptr[x] = src_ptr[x];
-        }
-        src_ptr += w;
-        dest_ptr += pitch;
-    }
-}
-
-void print_string_ext(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, void *_dest_ptr,
-                      uint32_t pitch, uint32_t pad, uint32_t h_offset, uint32_t height)
-{
-    uint16_t *dest_ptr = (uint16_t *)_dest_ptr + (y * pitch) + x;
-    uint8_t current_char = str[0];
-    uint32_t current_row;
-    uint32_t glyph_offset;
-    uint32_t i = 0, i2, i3, h;
-    uint32_t str_index = 1;
-    uint32_t current_x = x;
-
-    if (y + height > resolution_height)
-        return;
-
-    while (current_char)
-    {
-        if (current_char == '\n')
-        {
-            y += FONT_HEIGHT;
-            current_x = x;
-            dest_ptr = get_screen_pixels() + (y * pitch) + x;
-        }
-        else
-        {
-            glyph_offset = _font_offset[current_char];
-            current_x += FONT_WIDTH;
-            glyph_offset += h_offset;
-            for (i2 = h_offset, h = 0; i2 < FONT_HEIGHT && h < height; i2++, h++, glyph_offset++)
-            {
-                current_row = _font_bits[glyph_offset];
-                for (i3 = 0; i3 < FONT_WIDTH; i3++)
-                {
-                    if ((current_row >> (15 - i3)) & 0x01)
-                        *dest_ptr = fg_color;
-                    else
-                        *dest_ptr = bg_color;
-                    dest_ptr++;
-                }
-                dest_ptr += (pitch - FONT_WIDTH);
-            }
-            dest_ptr = dest_ptr - (pitch * h) + FONT_WIDTH;
-        }
-
-        i++;
-
-        current_char = str[str_index];
-
-        if ((i < pad) && (current_char == 0))
-        {
-            current_char = ' ';
-        }
-        else
-        {
-            str_index++;
-        }
-
-        if (current_x + FONT_WIDTH > resolution_width /* EDIT */)
-        {
-            while (current_char && current_char != '\n')
-            {
-                current_char = str[str_index++];
-            }
-        }
-    }
-}
-
-void print_string(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y)
-{
-#ifdef WIZ_BUILD
-    if ((screen_scale == unscaled_rot || screen_scale == scaled_aspect_rot) &&
-        (resolution_width == small_resolution_width) &&
-        (resolution_height == small_resolution_height))
-    {
-        snprintf(rot_msg_buff, sizeof(rot_msg_buff), "%s", str);
-        return;
-    }
-#endif
-    print_string_ext(str, fg_color, bg_color, x, y, get_screen_pixels(), get_screen_pitch(), 0, 0,
-                     FONT_HEIGHT);
-}
-
-void print_string_pad(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, uint32_t pad)
-{
-    print_string_ext(str, fg_color, bg_color, x, y, get_screen_pixels(), get_screen_pitch(), pad, 0,
-                     FONT_HEIGHT);
-}
-
 uint32_t debug_cursor_x = 0;
 uint32_t debug_cursor_y = 0;
-
-#ifdef STDIO_DEBUG
-
-void debug_screen_clear() {}
-
-void debug_screen_start() {}
-
-void debug_screen_end() {}
-
-void debug_screen_update() {}
-
-void debug_screen_printf(const char *format, ...)
-{
-    va_list ap;
-
-    va_start(ap, format);
-    vprintf(format, ap);
-    va_end(ap);
-}
-
-void debug_screen_newline(uint32_t count) { printf("\n"); }
-
-#else
-
-void debug_screen_clear()
-{
-    debug_cursor_x = 0;
-    debug_cursor_y = 0;
-    clear_screen(0x0000);
-}
-
-void debug_screen_start()
-{
-    video_resolution_large();
-    debug_screen_clear();
-}
-
-void debug_screen_end() { video_resolution_small(); }
-
-void debug_screen_update() { flip_screen(); }
-
-void debug_screen_printf(const char *format, ...)
-{
-    char str_buffer[512];
-    uint32_t str_buffer_length;
-    va_list ap;
-
-    va_start(ap, format);
-    str_buffer_length = vsnprintf(str_buffer, 512, format, ap);
-    va_end(ap);
-
-    printf("printing debug string %s at %d %d\n", str_buffer, debug_cursor_x, debug_cursor_y);
-
-    print_string(str_buffer, 0xFFFF, 0x0000, debug_cursor_x, debug_cursor_y);
-    debug_cursor_x += FONT_WIDTH * str_buffer_length;
-}
-
-void debug_screen_newline(uint32_t count)
-{
-    debug_cursor_x = 0;
-    debug_cursor_y += FONT_HEIGHT * count;
-}
-
-#endif
-
-void debug_screen_printl(const char *format, ...)
-{
-    va_list ap;
-
-    va_start(ap, format);
-    debug_screen_printf(format, ap);
-    debug_screen_newline(1);
-    //  debug_screen_printf("\n");
-    va_end(ap);
-}
 
 #define video_savestate_builder(type)                                                              \
     void video_##type##_savestate(FILE *savestate_file)                                    \

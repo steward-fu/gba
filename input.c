@@ -23,7 +23,6 @@
 #include <linux/input.h>
 
 #include "common.h"
-#include "font.h"
 
 extern int show_qsave_info;
 extern int show_qload_info;
@@ -44,44 +43,6 @@ int SDL_ChangeShaderCode(const char *n);
 #define COLOR_HELP_TEXT color16(16, 40, 24)
 
 uint32_t savestate_slot = 0;
-
-void get_savestate_snapshot(char *savestate_filename)
-{
-    uint16_t snapshot_buffer[240 * 160];
-    char savestate_timestamp_string[80];
-
-    file_open(savestate_file, savestate_filename, read);
-
-    if (file_check_valid(savestate_file))
-    {
-        const char weekday_strings[7][11] = {"Sunday",   "Monday", "Tuesday", "Wednesday",
-                                             "Thursday", "Friday", "Saturday"};
-        time_t savestate_time_flat;
-        struct tm *current_time;
-        file_read_array(savestate_file, snapshot_buffer);
-        file_read_variable(savestate_file, savestate_time_flat);
-
-        file_close(savestate_file);
-
-        current_time = localtime(&savestate_time_flat);
-        sprintf(savestate_timestamp_string, "%s  %02d/%02d/%04d  %02d:%02d:%02d                ",
-                weekday_strings[current_time->tm_wday], current_time->tm_mon + 1,
-                current_time->tm_mday, current_time->tm_year + 1900, current_time->tm_hour,
-                current_time->tm_min, current_time->tm_sec);
-
-        savestate_timestamp_string[40] = 0;
-        print_string(savestate_timestamp_string, COLOR_HELP_TEXT, COLOR_BG, 10, 40);
-    }
-    else
-    {
-        memset(snapshot_buffer, 0, 240 * 160 * 2);
-        print_string_ext("No savestate in this slot.", 0xFFFF, 0x0000, 15, 75, snapshot_buffer, 240,
-                         0, 0, FONT_HEIGHT);
-        print_string("---------- --/--/---- --:--:--          ", COLOR_HELP_TEXT, COLOR_BG, 10, 40);
-    }
-
-    blit_to_screen(snapshot_buffer, 240, 160, 230, 40);
-}
 
 void get_savestate_filename(uint32_t slot, char *name_buffer)
 {
@@ -139,12 +100,12 @@ uint32_t update_input(void)
         switch (e.type) {
         case SDL_KEYDOWN:
             if (e.key.keysym.sym == MYKEY_EXIT) {
-                quit();
+                quit_main();
             }
             else if (e.key.keysym.sym == MYKEY_ROM) {
                 if (load_file(buf) != -1) {
                     if (load_gamepak(buf) == -1) {
-                        quit();
+                        quit_main();
                     }
                     reset_gba();
                     reg[CHANGED_PC_STATUS] = 1;

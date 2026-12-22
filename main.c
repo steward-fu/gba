@@ -25,32 +25,34 @@
 
 extern dma_transfer_type dma[4];
 
-
-timer_type timer[4];
-
+timer_type timer[4] = { 0 };
 uint32_t breakpoint_value = 0x7c5000;
-debug_state current_debug_state = RUN;
 
-frameskip_type current_frameskip_type = auto_frameskip;
-uint32_t global_cycles_per_instruction = 1;
-
-uint32_t random_skip = 0;
 uint32_t fps_debug = 0;
 
+
+
+debug_state current_debug_state = RUN;
+
+uint32_t global_cycles_per_instruction = 1;
+
+
+frameskip_type current_frameskip_type = auto_frameskip;
+uint32_t random_skip = 0;
 uint32_t frameskip_value = 2;
+uint32_t frameskip_counter = 0;
 
 uint64_t last_frame_interval_timestamp;
 
 uint32_t skip_next_frame = 0;
 
-uint32_t frameskip_counter = 0;
 
 uint32_t cpu_ticks = 0;
 uint32_t frame_ticks = 0;
 
 uint32_t execute_cycles = 960;
 int32_t video_count = 960;
-uint32_t ticks;
+uint32_t ticks = 0;
 
 uint32_t arm_frame = 0;
 uint32_t thumb_frame = 0;
@@ -70,8 +72,15 @@ uint32_t oam_update_count = 0;
 
 uint32_t synchronize_flag = 1;
 
-uint32_t update_backup_flag = 1;
 char main_path[255];
+uint32_t event_cycles = 0;
+const uint32_t event_cycles_trigger = 60 * 5;
+
+static uint32_t fps = 60;
+static uint32_t frames_drawn = 60;
+
+
+
 
 void flush_cache(void *start, uint32_t size)
 {
@@ -94,8 +103,6 @@ void flush_cache(void *start, uint32_t size)
         : "r0", "r1", "r2", "r3");
 #endif
 }
-
-void trigger_ext_event();
 
 #define check_count(count_var)                                                                     \
     if (count_var < execute_cycles)                                                                \
@@ -141,8 +148,6 @@ void trigger_ext_event();
         }                                                                                          \
     }
 
-static const char *file_ext[] = {".gba", ".bin", ".zip", NULL};
-
 static void ChangeWorkingDirectory(char *exe)
 {
     char *s = strrchr(exe, '/');
@@ -154,7 +159,7 @@ static void ChangeWorkingDirectory(char *exe)
     }
 }
 
-void init_main(void)
+int init_main(void)
 {
     uint32_t i = 0;
 
@@ -180,6 +185,8 @@ void init_main(void)
     flush_translation_cache_rom();
     flush_translation_cache_ram();
     flush_translation_cache_bios();
+
+    return 0;
 }
 
 int main(int argc, char *argv[])
@@ -199,7 +206,7 @@ int main(int argc, char *argv[])
     sprintf(bios_filename, "%s" PATH_SEPARATOR "%s", main_path, "gba_bios.bin");
     ret = load_bios(bios_filename);
     if (ret != 0) {
-        quit();
+        quit_main();
     }
 
     init_main();
@@ -245,7 +252,6 @@ int main(int argc, char *argv[])
         breakpoint_value = strtol(argv[2], NULL, 16);
     }
 
-    trigger_ext_event();
     execute_arm_translate(execute_cycles);
     execute_arm(execute_cycles);
 
@@ -271,98 +277,6 @@ void print_memory_stats(uint32_t *counter, uint32_t *region_stats, char *stats_s
     *counter = 0;
     memset(region_stats, 0, sizeof(uint32_t) * 16);
 }
-
-uint32_t event_cycles = 0;
-const uint32_t event_cycles_trigger = 60 * 5;
-uint32_t no_alpha = 0;
-
-void trigger_ext_event()
-{
-    static uint32_t event_number = 0;
-    static uint64_t benchmark_ticks[16];
-    uint64_t new_ticks;
-    char current_savestate_filename[512];
-
-    return;
-
-    if (event_number)
-    {
-        get_ticks_us(&new_ticks);
-        benchmark_ticks[event_number - 1] = new_ticks - benchmark_ticks[event_number - 1];
-    }
-
-    current_frameskip_type = no_frameskip;
-    no_alpha = 0;
-    synchronize_flag = 0;
-
-    get_savestate_filename(savestate_slot, current_savestate_filename);
-    load_state(current_savestate_filename);
-
-    switch (event_number)
-    {
-    case 0:
-        // Full benchmark, run normally
-        break;
-
-    case 1:
-        // No alpha blending
-        no_alpha = 1;
-        break;
-
-    case 2:
-        // No video benchmark
-        // Set frameskip really high + manual
-        current_frameskip_type = manual_frameskip;
-        frameskip_value = 1000000;
-        break;
-
-    case 3:
-        // No CPU benchmark
-        // Put CPU in halt mode, put it in IRQ mode with interrupts off
-        reg[CPU_HALT_STATE] = CPU_HALT;
-        reg[REG_CPSR] = 0xD2;
-        break;
-
-    case 4:
-        // No CPU or video benchmark
-        reg[CPU_HALT_STATE] = CPU_HALT;
-        reg[REG_CPSR] = 0xD2;
-        current_frameskip_type = manual_frameskip;
-        frameskip_value = 1000000;
-        break;
-
-    case 5:
-    {
-        // Done
-        char *print_strings[] = {"Full test   ", "No blending ", "No video    ", "No CPU      ",
-                                 "No CPU/video", "CPU speed   ", "Video speed ", "Alpha cost  "};
-        uint32_t i;
-
-        benchmark_ticks[6] = benchmark_ticks[0] - benchmark_ticks[2];
-        benchmark_ticks[5] = benchmark_ticks[0] - benchmark_ticks[4] - benchmark_ticks[6];
-        benchmark_ticks[7] = benchmark_ticks[0] - benchmark_ticks[1];
-
-        printf("Benchmark results (%d frames): \n", event_cycles_trigger);
-        for (i = 0; i < 8; i++)
-        {
-            printf("   %s: %d ms (%f ms per frame)\n", print_strings[i],
-                   (uint32_t)benchmark_ticks[i] / 1000,
-                   (float)(benchmark_ticks[i] / (1000.0 * event_cycles_trigger)));
-            if (i == 4)
-                printf("\n");
-        }
-        quit();
-    }
-    }
-
-    event_cycles = 0;
-
-    get_ticks_us(benchmark_ticks + event_number);
-    event_number++;
-}
-
-static uint32_t fps = 60;
-static uint32_t frames_drawn = 60;
 
 uint32_t update_gba()
 {
@@ -405,8 +319,9 @@ uint32_t update_gba()
                     if (oam_update)
                         oam_update_count++;
 
-                    if (no_alpha)
-                        io_registers[REG_BLDCNT] = 0;
+                    //if (no_alpha) {
+                        //io_registers[REG_BLDCNT] = 0;
+                    //}
                     update_scanline();
 
                     // If in visible area also fire HDMA
@@ -467,16 +382,16 @@ uint32_t update_gba()
                     {
                         char print_buffer[32];
                         sprintf(print_buffer, "%2d (%2d)", fps, frames_drawn);
-                        print_string(print_buffer, 0xFFFF, 0x000, 0, 0);
+                        //print_string(print_buffer, 0xFFFF, 0x000, 0, 0);
                     }
-                    if (!synchronize_flag)
-                        print_string("-FF-", 0xFFFF, 0x000, 216, 0);
+                    if (!synchronize_flag) {
+                        //print_string("-FF-", 0xFFFF, 0x000, 216, 0);
+                     }
 
                     update_screen();
 
                     synchronize();
 
-                    if (update_backup_flag)
                         update_backup();
 
                     process_cheats();
@@ -484,7 +399,6 @@ uint32_t update_gba()
                     event_cycles++;
                     if (event_cycles == event_cycles_trigger)
                     {
-                        trigger_ext_event();
                         continue;
                     }
 
@@ -601,15 +515,10 @@ void synchronize()
     interval_skipped_frames += skip_next_frame;
 }
 
-void quit(void)
+int quit_main(void)
 {
-    if (!update_backup_flag) {
-        update_backup_force();
-    }
-
     quit_sound();
     quit_video();
-    system("sync");
     system("sync");
     exit(0);
 }
@@ -653,21 +562,25 @@ void change_ext(const char *src, char *buffer, const char *extension)
     strcpy(buffer, src);
     dot_position = strrchr(buffer, '.');
 
-    if (dot_position)
+    if (dot_position) {
         strcpy(dot_position, extension);
+    }
 }
 
 void make_rpath(char *buff, size_t size, const char *ext)
 {
-    char *p;
+    char *p = NULL;
+
     p = strrchr(gamepak_filename, PATH_SEPARATOR_CHAR);
-    if (p == NULL)
+    if (p == NULL) {
         p = gamepak_filename;
+    }
 
     snprintf(buff, size, "%s/%s/%s", main_path, QSAVE_PATH, p);
     p = strrchr(buff, '.');
-    if (p != NULL)
+    if (p != NULL) {
         strcpy(p, ext);
+    }
 }
 
 #define main_savestate_builder(type)                                                               \
@@ -682,4 +595,3 @@ void make_rpath(char *buff, size_t size, const char *ext)
 main_savestate_builder(read);
 main_savestate_builder(write_mem);
 
-void printout(void *str, uint32_t val) { printf(str, val); }

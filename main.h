@@ -101,13 +101,13 @@ extern uint64_t base_timestamp;
 
 extern char main_path[255];
 
-extern uint32_t update_backup_flag;
 extern uint32_t clock_speed;
 
 uint32_t update_gba();
 void reset_gba();
 void synchronize();
-void quit();
+int init_main(void);
+int quit_main(void);
 void delay_us(uint32_t us_count);
 void get_ticks_us(uint64_t *tick_return);
 void game_name_ext(char *src, char *buffer, char *extension);

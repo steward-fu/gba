@@ -950,7 +950,7 @@ step_debug_arm:
   scratch_regs_thumb(save)
 
   store_registers_thumb()                 @ write back Thumb regs
-  call_c_function(step_debug)             @ call debug step
+  @@@@ call_c_function(step_debug)             @ call debug step
   scratch_regs_thumb(restore)
   restore_flags()
   add pc, lr, #4                          @ return
@@ -958,7 +958,7 @@ step_debug_arm:
 1:
   scratch_regs_arm(save)
   store_registers_arm()                   @ write back ARM regs
-  call_c_function(step_debug)             @ call debug step
+  @@@@ call_c_function(step_debug)             @ call debug step
   scratch_regs_arm(restore)
   restore_flags()
   add pc, lr, #4                          @ return, skipping PC

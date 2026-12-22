@@ -27,22 +27,12 @@ extern dma_transfer_type dma[4];
 
 timer_type timer[4] = { 0 };
 uint32_t breakpoint_value = 0x7c5000;
-
-uint32_t fps_debug = 0;
-
-
-
-debug_state current_debug_state = RUN;
-
 uint32_t global_cycles_per_instruction = 1;
 
-
 frameskip_type current_frameskip_type = auto_frameskip;
-uint32_t random_skip = 0;
 uint32_t frameskip_value = 2;
 uint32_t frameskip_counter = 0;
 
-uint64_t last_frame_interval_timestamp;
 
 uint32_t skip_next_frame = 0;
 
@@ -211,16 +201,12 @@ int main(int argc, char *argv[])
 
     init_main();
     init_sound(1);
-    video_resolution_large();
 
     if (argc > 1) {
         if (load_gamepak(argv[1]) == -1) {
             printf("Failed to load gamepak %s, exiting.\n", argv[1]);
             exit(-1);
         }
-
-        set_gba_resolution(screen_scale);
-        video_resolution_small();
 
         init_cpu();
         init_memory();
@@ -238,9 +224,6 @@ int main(int argc, char *argv[])
                 exit(-1);
             }
 
-            set_gba_resolution(screen_scale);
-            video_resolution_small();
-
             init_cpu();
             init_memory();
         }
@@ -248,7 +231,7 @@ int main(int argc, char *argv[])
 
     last_frame = 0;
     if (argc > 2) {
-        current_debug_state = COUNTDOWN_BREAKPOINT;
+        //current_debug_state = COUNTDOWN_BREAKPOINT;
         breakpoint_value = strtol(argv[2], NULL, 16);
     }
 
@@ -378,12 +361,6 @@ uint32_t update_gba()
 
                     update_gbc_sound(cpu_ticks);
 
-                    if (fps_debug)
-                    {
-                        char print_buffer[32];
-                        sprintf(print_buffer, "%2d (%2d)", fps, frames_drawn);
-                        //print_string(print_buffer, 0xFFFF, 0x000, 0, 0);
-                    }
                     if (!synchronize_flag) {
                         //print_string("-FF-", 0xFFFF, 0x000, 216, 0);
                      }
@@ -483,6 +460,7 @@ void synchronize()
     {
         uint32_t new_fps;
         uint32_t new_frames_drawn;
+        static uint64_t last_frame_interval_timestamp = 0;
 
         time_delta = new_ticks - last_frame_interval_timestamp;
         new_fps = (uint64_t)((uint64_t)1000000 * (uint64_t)frame_interval) / time_delta;
@@ -500,15 +478,8 @@ void synchronize()
     if (current_frameskip_type == manual_frameskip)
     {
         frameskip_counter = (frameskip_counter + 1) % (frameskip_value + 1);
-        if (random_skip)
-        {
-            if (frameskip_counter != (rand() % (frameskip_value + 1)))
-                skip_next_frame = 1;
-        }
-        else
-        {
-            if (frameskip_counter)
-                skip_next_frame = 1;
+        if (frameskip_counter) {
+            skip_next_frame = 1;
         }
     }
 

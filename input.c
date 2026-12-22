@@ -117,20 +117,20 @@ uint32_t update_input(void)
                 reg[CHANGED_PC_STATUS] = 1;
             }
             else if (e.key.keysym.sym == MYKEY_QSAVE) {
-                char current_savestate_filename[512] = { 0 };
-                uint16_t *current_screen = copy_screen();
+                char f[255] = { 0 };
+                uint16_t *s = copy_screen();
 
                 show_qsave_info = 100;
-                get_savestate_filename(savestate_slot, current_savestate_filename);
-                save_state(current_savestate_filename, current_screen);
-                free(current_screen);
+                get_savestate_filename(savestate_slot, f);
+                save_state(f, s);
+                free(s);
             }
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
-                char current_savestate_filename[512] = { 0 };
+                char f[255] = { 0 };
 
                 show_qload_info = 100;
-                get_savestate_filename(savestate_slot, current_savestate_filename);
-                load_state(current_savestate_filename);
+                get_savestate_filename(savestate_slot, f);
+                load_state(f);
                 return 1;
             }
             else if (e.key.keysym.sym == MYKEY_FILTER) {

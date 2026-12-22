@@ -176,19 +176,7 @@ extern uint8_t bit_count[256];
 
 #define thumb_decode_branch() uint32_t offset = opcode & 0x07FF
 
-#ifdef PSP_BUILD
-
-#include "psp/mips_emit.h"
-
-#elif defined(ARM_ARCH)
-
 #include "arm_emit.h"
-
-#else
-
-#include "x86/x86_emit.h"
-
-#endif
 
 #define check_pc_region(pc)                                                                        \
     new_pc_region = (pc >> 15);                                                                    \
@@ -3339,13 +3327,9 @@ void flush_translation_cache_ram()
        flush_ram_count, reg[REG_PC], iwram_code_min, iwram_code_max,
        ewram_code_min, ewram_code_max); */
 
-#ifndef PC_BUILD
     invalidate_icache_region(ram_translation_cache,
                              (ram_translation_ptr - ram_translation_cache) + 0x100);
-#endif
-#ifdef ARM_ARCH
     last_ram_translation_ptr = ram_translation_cache;
-#endif
     ram_translation_ptr = ram_translation_cache;
     ram_block_tag_top = 0x0101;
     if (iwram_code_min != 0xFFFFFFFF)
@@ -3395,13 +3379,9 @@ void flush_translation_cache_ram()
 
 void flush_translation_cache_rom()
 {
-#ifndef PC_BUILD
     invalidate_icache_region(rom_translation_cache,
                              rom_translation_ptr - rom_translation_cache + 0x100);
-#endif
-#ifdef ARM_ARCH
     last_rom_translation_ptr = rom_translation_cache;
-#endif
 
     rom_translation_ptr = rom_translation_cache;
     memset(rom_branch_hash, 0, sizeof(rom_branch_hash));
@@ -3409,13 +3389,9 @@ void flush_translation_cache_rom()
 
 void flush_translation_cache_bios()
 {
-#ifndef PC_BUILD
     invalidate_icache_region(bios_translation_cache,
                              bios_translation_ptr - bios_translation_cache + 0x100);
-#endif
-#ifdef ARM_ARCH
     last_bios_translation_ptr = bios_translation_cache;
-#endif
 
     bios_block_tag_top = 0x0101;
     bios_translation_ptr = bios_translation_cache;

@@ -29,12 +29,6 @@ SDL_Surface *screen = NULL;
 SDL_Surface *dir_icon = NULL;
 SDL_Surface *rom_icon = NULL;
 
-static uint16_t *screen_pixels = NULL;
-
-#define get_screen_pixels() screen_pixels
-
-#define get_screen_pitch() resolution_width
-
 static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags,
                                              uint32_t dispcnt, uint32_t bldcnt,
                                              const tile_layer_render_struct *layer_renderers);
@@ -54,17 +48,9 @@ static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uin
 
 #define tile_lookup_palette(palette, source) current_pixel = palette[source];
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#define tile_expand_base_normal(index) tile_expand_base_color16(index)
-
-#else
-
 #define tile_expand_base_normal(index)                                                             \
     tile_lookup_palette(palette, current_pixel);                                                   \
     dest_ptr[index] = current_pixel
-
-#endif
 
 #define tile_expand_transparent_normal(index) tile_expand_base_normal(index)
 
@@ -457,19 +443,9 @@ static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uin
 // Draws eight background pixels for the normal renderer, just a bunch of
 // zeros.
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#define tile_4bpp_draw_eight_base_zero_normal()                                                    \
-    current_pixel = 0;                                                                             \
-    tile_4bpp_draw_eight_base_zero(current_pixel)
-
-#else
-
 #define tile_4bpp_draw_eight_base_zero_normal()                                                    \
     current_pixel = palette[0];                                                                    \
     tile_4bpp_draw_eight_base_zero(current_pixel)
-
-#endif
 
 // Draws eight 4bpp pixels.
 
@@ -780,15 +756,7 @@ static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uin
         return;                                                                                    \
     }
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#define render_scanline_extra_variables_base_normal(bg_type) const uint32_t pixel_combine = 0
-
-#else
-
 #define render_scanline_extra_variables_base_normal(bg_type) uint16_t *palette = palette_ram_converted
-
-#endif
 
 #define render_scanline_extra_variables_base_alpha(bg_type)                                        \
     uint32_t bg_combine = color_combine_mask(5);                                                        \
@@ -1231,18 +1199,6 @@ render_scanline_affine_builder(transparent, alpha);
     else                                                                                           \
         src_ptr = (uint16_t *)vram
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#define render_scanline_vram_setup_mode4()                                                         \
-    const uint32_t pixel_combine = 0;                                                                   \
-    uint8_t *src_ptr;                                                                                   \
-    if (io_registers[REG_DISPCNT] & 0x10)                                                          \
-        src_ptr = vram + 0xA000;                                                                   \
-    else                                                                                           \
-        src_ptr = vram
-
-#else
-
 #define render_scanline_vram_setup_mode4()                                                         \
     uint16_t *palette = palette_ram_converted;                                                          \
     uint8_t *src_ptr;                                                                                   \
@@ -1250,8 +1206,6 @@ render_scanline_affine_builder(transparent, alpha);
         src_ptr = vram + 0xA000;                                                                   \
     else                                                                                           \
         src_ptr = vram
-
-#endif
 
 // Build bitmap scanline rendering functions.
 
@@ -1660,16 +1614,8 @@ static uint32_t obj_alpha_count[160];
 
 // Build obj rendering functions
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#define render_scanline_obj_extra_variables_normal(bg_type) const uint32_t pixel_combine = (1 << 8)
-
-#else
-
 #define render_scanline_obj_extra_variables_normal(bg_type)                                        \
     uint16_t *palette = palette_ram_converted + 256
-
-#endif
 
 #define render_scanline_obj_extra_variables_color()                                                \
     uint32_t pixel_combine = color_combine_mask(4) | (1 << 8)
@@ -2119,68 +2065,10 @@ fill_line_builder(color32);
 
 // Blend top two pixels of scanline with each other.
 
-#ifdef RENDER_COLOR16_NORMAL
-
-#ifndef ARM_ARCH
-
-void expand_normal(uint16_t *screen_ptr, uint32_t start, uint32_t end)
-{
-    uint32_t i, pixel_source;
-    screen_ptr += start;
-
-    return;
-
-    end -= start;
-
-    for (i = 0; i < end; i++)
-    {
-        pixel_source = *screen_ptr;
-        *screen_ptr = palette_ram_converted[pixel_source];
-
-        screen_ptr++;
-    }
-}
-
-#endif
-
-#else
-
 #define expand_normal(screen_ptr, start, end)
-
-#endif
 
 void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
 
-#ifndef ARM_ARCH
-
-void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end)
-{
-    uint32_t pixel_pair;
-    uint32_t pixel_top, pixel_bottom;
-    uint32_t bldalpha = io_registers[REG_BLDALPHA];
-    uint32_t blend_a = bldalpha & 0x1F;
-    uint32_t blend_b = (bldalpha >> 8) & 0x1F;
-    uint32_t i;
-
-    if (blend_a > 16)
-        blend_a = 16;
-
-    if (blend_b > 16)
-        blend_b = 16;
-
-    // The individual colors can saturate over 31, this should be taken
-    // care of in an alternate pass as it incurs a huge additional speedhit.
-    if ((blend_a + blend_b) > 16)
-    {
-        expand_loop(blend_saturate, effect_condition_alpha, pixel_pair);
-    }
-    else
-    {
-        expand_loop(blend, effect_condition_alpha, pixel_pair);
-    }
-}
-
-#endif
 
 // Blend scanline with white.
 
@@ -2922,16 +2810,12 @@ render_scanline_window_builder(bitmap);
 
 static const uint32_t active_layers[6] = {0x1F, 0x17, 0x1C, 0x14, 0x14, 0x14};
 
-uint32_t small_resolution_width = 240;
-uint32_t small_resolution_height = 160;
-uint32_t resolution_width, resolution_height;
-
 void update_scanline()
 {
-    uint32_t pitch = get_screen_pitch();
+    uint32_t pitch = 240;
     uint32_t dispcnt = io_registers[REG_DISPCNT];
     uint32_t vcount = io_registers[REG_VCOUNT];
-    uint16_t *screen_offset = get_screen_pixels() + (vcount * pitch);
+    uint16_t *screen_offset = screen->pixels + (vcount * pitch);
     uint32_t video_mode = dispcnt & 0x07;
 
     // If OAM has been modified since the last scanline has been updated then
@@ -2980,67 +2864,6 @@ void update_scanline()
     affine_reference_y[1] += (int16_t)io_registers[REG_BG3PD];
 }
 
-#ifdef PSP_BUILD
-
-uint32_t screen_flip = 0;
-
-void flip_screen()
-{
-    if (video_direct == 0)
-    {
-        uint32_t *old_ge_cmd_ptr = ge_cmd_ptr;
-        sceKernelDcacheWritebackAll();
-
-        // Render the current screen
-        ge_cmd_ptr = ge_cmd + 2;
-        GE_CMD(TBP0, ((uint32_t)screen_pixels & 0x00FFFFFF));
-        GE_CMD(TBW0, (((uint32_t)screen_pixels & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
-        ge_cmd_ptr = old_ge_cmd_ptr;
-
-        sceGeListEnQueue(ge_cmd, ge_cmd_ptr, gecbid, NULL);
-
-        // Flip to the next screen
-        screen_flip ^= 1;
-
-        if (screen_flip)
-            screen_pixels = screen_texture + (240 * 160 * 2);
-        else
-            screen_pixels = screen_texture;
-    }
-}
-
-#elif defined(POLLUX_BUILD)
-
-void flip_screen()
-{
-    if ((resolution_width == small_resolution_width) &&
-        (resolution_height == small_resolution_height))
-    {
-        switch (screen_scale)
-        {
-        case unscaled:
-            break;
-        case scaled_aspect:
-            upscale_aspect(gpsp_gp2x_screen, screen_pixels);
-            break;
-        case unscaled_rot:
-            do_rotated_blit(gpsp_gp2x_screen, rot_buffer, 160);
-            rot_line_count = 0;
-            goto no_clean;
-        case scaled_aspect_rot:
-            rot_line_count = 0;
-            goto no_clean;
-        }
-    }
-    warm_cache_op_all(WOP_D_CLEAN);
-
-no_clean:
-    pollux_video_flip();
-    screen_pixels = (uint16_t *)gpsp_gp2x_screen + screen_offset;
-}
-
-#elif defined(PND_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
-
 int show_qsave_info = 0;
 int show_qload_info = 0;
 
@@ -3083,120 +2906,7 @@ void flip_screen() {
         }
     }
     SDL_Flip(screen);
-    screen_pixels = screen->pixels;
 }
-
-#else
-
-#define integer_scale_copy_2()                                                                     \
-    current_scanline_ptr[x2] = current_pixel;                                                      \
-    current_scanline_ptr[x2 - 1] = current_pixel;                                                  \
-    x2 -= 2
-
-#define integer_scale_copy_3()                                                                     \
-    current_scanline_ptr[x2] = current_pixel;                                                      \
-    current_scanline_ptr[x2 - 1] = current_pixel;                                                  \
-    current_scanline_ptr[x2 - 2] = current_pixel;                                                  \
-    x2 -= 3
-
-#define integer_scale_copy_4()                                                                     \
-    current_scanline_ptr[x2] = current_pixel;                                                      \
-    current_scanline_ptr[x2 - 1] = current_pixel;                                                  \
-    current_scanline_ptr[x2 - 2] = current_pixel;                                                  \
-    current_scanline_ptr[x2 - 3] = current_pixel;                                                  \
-    x2 -= 4
-
-#define integer_scale_horizontal(scale_factor)                                                     \
-    for (y = 0; y < 160; y++)                                                                      \
-    {                                                                                              \
-        for (x = 239, x2 = (240 * video_scale) - 1; x >= 0; x--)                                   \
-        {                                                                                          \
-            current_pixel = current_scanline_ptr[x];                                               \
-            integer_scale_copy_##scale_factor();                                                   \
-            current_scanline_ptr[x2] = current_scanline_ptr[x];                                    \
-            current_scanline_ptr[x2 - 1] = current_scanline_ptr[x];                                \
-            current_scanline_ptr[x2 - 2] = current_scanline_ptr[x];                                \
-        }                                                                                          \
-        current_scanline_ptr += pitch;                                                             \
-    }
-
-void flip_screen()
-{
-    if ((video_scale != 1) && (current_scale != unscaled))
-    {
-        int32_t x, y;
-        int32_t x2, y2;
-        uint16_t *screen_ptr = get_screen_pixels();
-        uint16_t *current_scanline_ptr = screen_ptr;
-        uint32_t pitch = get_screen_pitch();
-        uint16_t current_pixel;
-        uint32_t i;
-
-        switch (video_scale)
-        {
-        case 2:
-            integer_scale_horizontal(2);
-            break;
-
-        case 3:
-            integer_scale_horizontal(3);
-            break;
-
-        default:
-        case 4:
-            integer_scale_horizontal(4);
-            break;
-        }
-
-        for (y = 159, y2 = (160 * video_scale) - 1; y >= 0; y--)
-        {
-            for (i = 0; i < video_scale; i++)
-            {
-                memcpy(screen_ptr + (y2 * pitch), screen_ptr + (y * pitch), 480 * video_scale);
-                y2--;
-            }
-        }
-    }
-#ifdef GP2X_BUILD
-    {
-        if ((resolution_width == small_resolution_width) &&
-            (resolution_height == small_resolution_height))
-        {
-            switch (screen_scale)
-            {
-            case unscaled:
-            {
-                SDL_Rect srect = {0, 0, 240, 160};
-                SDL_Rect drect = {40, 40, 240, 160};
-                warm_cache_op_all(WOP_D_CLEAN);
-                SDL_BlitSurface(screen, &srect, hw_screen, &drect);
-                return;
-            }
-            case scaled_aspect:
-            {
-                SDL_Rect drect = {0, 10, 0, 0};
-                warm_cache_op_all(WOP_D_CLEAN);
-                SDL_BlitSurface(screen, NULL, hw_screen, &drect);
-                return;
-            }
-            case scaled_aspect_sw:
-            {
-                upscale_aspect(hw_screen->pixels, get_screen_pixels());
-                return;
-            }
-            case fullscreen:
-                break;
-            }
-        }
-        warm_cache_op_all(WOP_D_CLEAN);
-        SDL_BlitSurface(screen, NULL, hw_screen, NULL);
-    }
-#else
-    SDL_Flip(screen);
-#endif
-}
-
-#endif
 
 uint32_t frame_to_render;
 
@@ -3209,6 +2919,16 @@ void update_screen()
 int init_video(void)
 {
     SDL_Init(SDL_INIT_VIDEO);
+
+    screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
+    if (!screen) {
+        printf("failed to set video mode");
+        quit_main();
+    }
+    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
+    SDL_ShowCursor(0);
+    flip_screen();
+    clear_screen(0);
 
     TTF_Init();
 
@@ -3247,65 +2967,24 @@ int quit_video(void)
     SDL_Quit();
 }
 
-video_scale_type screen_scale = scaled_aspect;
-video_scale_type current_scale = scaled_aspect;
-video_filter_type screen_filter = filter_bilinear;
-video_filter_type2 screen_filter2 = filter2_none;
-
-void video_resolution_large()
-{
-    resolution_width = 240;
-    resolution_height = 160;
-
-    //fb_set_mode(resolution_width, resolution_height, 1, 15, screen_filter, screen_filter2);
-    screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
-    if (!screen) {
-        printf("failed to set video mode");
-        quit_main();
-    }
-    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
-    SDL_ShowCursor(0);
-    flip_screen();
-    clear_screen(0);
-}
-
-void video_resolution_small()
-{
-    resolution_width = 240;
-    resolution_height = 160;
-
-    //fb_set_mode(resolution_width, resolution_height, 3, screen_scale, screen_filter, screen_filter2);
-    screen = SDL_SetVideoMode(resolution_width, resolution_height, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
-    if (!screen) {
-        printf("failed to set video mode");
-        quit_main();
-    }
-    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
-    SDL_ShowCursor(0);
-    flip_screen();
-    clear_screen(0);
-}
-
-void set_gba_resolution(video_scale_type scale) { screen_scale = scale; }
-
 void clear_screen(uint16_t color)
 {
+    int c = (240 * 160) / 2;
     uint32_t col = ((uint32_t)color << 16) | color;
-    uint32_t *p = (uint32_t *)get_screen_pixels();
-    int c = resolution_width * resolution_height / 2;
-    while (c-- > 0)
+    uint32_t *p = (uint32_t *)screen->pixels;
+
+    while (c-- > 0) {
         *p++ = col;
+    }
 }
 
-uint16_t *copy_screen()
+uint16_t *copy_screen(void)
 {
-    uint16_t *copy = malloc(240 * 160 * 2);
-    memcpy(copy, get_screen_pixels(), 240 * 160 * 2);
-    return copy;
-}
+    uint16_t *r = malloc(240 * 160 * 2);
 
-uint32_t debug_cursor_x = 0;
-uint32_t debug_cursor_y = 0;
+    memcpy(r, screen->pixels, 240 * 160 * 2);
+    return r;
+}
 
 #define video_savestate_builder(type)                                                              \
     void video_##type##_savestate(FILE *savestate_file)                                    \

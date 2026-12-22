@@ -105,7 +105,7 @@ typedef enum
     TRANSLATION_REGION_BIOS
 } translation_region_type;
 
-extern debug_state current_debug_state;
+//extern debug_state current_debug_state;
 extern uint32_t instruction_count;
 extern uint32_t last_instruction;
 
@@ -134,21 +134,10 @@ uint8_t *block_lookup_address_thumb(uint32_t pc);
 int32_t translate_block_arm(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 int32_t translate_block_thumb(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 
-#ifdef PSP_BUILD
-
-#define ROM_TRANSLATION_CACHE_SIZE (1024 * 512 * 4)
-#define RAM_TRANSLATION_CACHE_SIZE (1024 * 384)
-#define BIOS_TRANSLATION_CACHE_SIZE (1024 * 128)
-#define TRANSLATION_CACHE_LIMIT_THRESHOLD (1024)
-
-#else
-
 #define ROM_TRANSLATION_CACHE_SIZE (1024 * 512 * 4 * 5)
 #define RAM_TRANSLATION_CACHE_SIZE (1024 * 384 * 2)
 #define BIOS_TRANSLATION_CACHE_SIZE (1024 * 128 * 2)
 #define TRANSLATION_CACHE_LIMIT_THRESHOLD (1024 * 32)
-
-#endif
 
 extern uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
 extern uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
@@ -187,7 +176,7 @@ extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
 
-extern uint32_t breakpoint_value;
+//extern uint32_t breakpoint_value;
 
 extern uint32_t memory_region_access_read_u8[16];
 extern uint32_t memory_region_access_read_s8[16];

@@ -81,15 +81,7 @@ gamepak_swap_entry_type *gamepak_memory_map;
 // This is global so that it can be kept open for large ROMs to swap
 // pages from, so there's no slowdown with opening and closing the file
 // a lot.
-#ifdef PSP_BUILD
-
-FILE *gamepak_file_large = -1;
-
-#else
-
 FILE *gamepak_file_large = NULL;
-
-#endif
 
 uint32_t direct_map_vram = 0;
 
@@ -2048,9 +2040,7 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
         fclose(config_file);
     }
 
-#ifndef PSP_BUILD
     printf("game config missing\n");
-#endif
     return -1;
 }
 
@@ -2075,11 +2065,7 @@ int32_t load_gamepak_raw(char *name)
 
             file_close(gamepak_file);
 
-#ifdef PSP_BUILD
-            gamepak_file_large = -1;
-#else
             gamepak_file_large = NULL;
-#endif
         }
         else
         {
@@ -2105,14 +2091,10 @@ uint32_t load_gamepak(char *name)
     int32_t file_size;
     char cheats_filename[256];
 
-#ifdef WIZ_BUILD
-    file_size = wiz_load_gamepak(name);
-#else
     if (!strcmp(dot_position, ".zip"))
         file_size = load_file_zip(name);
     else
         file_size = load_gamepak_raw(name);
-#endif
 
     // A dumb April fool's joke was here once :o
 
@@ -3041,7 +3023,7 @@ void load_state(char *savestate_filename)
         {
             gbc_sound_channel[i].sample_data = square_pattern_duty[2];
         }
-        current_debug_state = STEP;
+        //current_debug_state = STEP;
         instruction_count = 0;
 
         reg[CHANGED_PC_STATUS] = 1;

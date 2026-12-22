@@ -3,8 +3,6 @@ BIN    = gpsp
 VPATH  += .
 
 #CFLAGS += -O2
-CFLAGS += -DARM_ARCH
-CFLAGS += -DXT897_BUILD
 CFLAGS += -mcpu=cortex-a9
 CFLAGS += -mtune=cortex-a15
 CFLAGS += -mfpu=neon-vfpv4

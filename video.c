@@ -1,31 +1,36 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include <time.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <stdarg.h>
+#include <sys/time.h>
+#include <sys/syscall.h>
 
 #include <SDL.h>
 #include <SDL_ttf.h>
+#include <SDL_image.h>
 
-#include "common.h"
+#include "cpu.h"
+#include "main.h"
+#include "menu.h"
+#include "video.h"
+#include "input.h"
+#include "sound.h"
+#include "cheat.h"
+#include "memory.h"
+
 #define WANT_FONT_BITS
 #include "font.h"
 
-extern SDL_Surface *screen;
-extern TTF_Font *font_info;
+TTF_Font *font_file = NULL;
+TTF_Font *font_info = NULL;
+SDL_Surface *screen = NULL;
+SDL_Surface *dir_icon = NULL;
+SDL_Surface *rom_icon = NULL;
 
 static uint16_t *screen_pixels = NULL;
 
@@ -3226,105 +3231,46 @@ void update_screen()
         flip_screen();
 }
 
-#ifdef PSP_BUILD
-
-void init_video()
+int init_video(void)
 {
-    sceDisplaySetMode(0, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
+    SDL_Init(SDL_INIT_VIDEO);
 
-    sceDisplayWaitVblankStart();
-    sceDisplaySetFrameBuf((void *)psp_gu_vram_base, PSP_LINE_SIZE, PSP_DISPLAY_PIXEL_FORMAT_565,
-                          PSP_DISPLAY_SETBUF_NEXTFRAME);
+    TTF_Init();
 
-    sceGuInit();
+    font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
+    if (font_file == NULL) {
+        error("failed to open font for file\n");
+        return -1;
+    }
 
-    sceGuStart(GU_DIRECT, display_list);
-    sceGuDrawBuffer(GU_PSM_5650, (void *)0, PSP_LINE_SIZE);
-    sceGuDispBuffer(PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT, (void *)0, PSP_LINE_SIZE);
-    sceGuClear(GU_COLOR_BUFFER_BIT);
+    font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
+    if (font_info == NULL) {
+        error("failed to open font for info\n");
+        return -1;
+    }
 
-    sceGuOffset(2048 - (PSP_SCREEN_WIDTH / 2), 2048 - (PSP_SCREEN_HEIGHT / 2));
-    sceGuViewport(2048, 2048, PSP_SCREEN_WIDTH, PSP_SCREEN_HEIGHT);
-
-    sceGuScissor(0, 0, PSP_SCREEN_WIDTH + 1, PSP_SCREEN_HEIGHT + 1);
-    sceGuEnable(GU_SCISSOR_TEST);
-    sceGuTexMode(GU_PSM_5650, 0, 0, GU_FALSE);
-    sceGuTexFunc(GU_TFX_REPLACE, GU_TCC_RGBA);
-    sceGuTexFilter(GU_LINEAR, GU_LINEAR);
-    sceGuEnable(GU_TEXTURE_2D);
-
-    sceGuFrontFace(GU_CW);
-    sceGuDisable(GU_BLEND);
-
-    sceGuFinish();
-    sceGuSync(0, 0);
-
-    sceDisplayWaitVblankStart();
-    sceGuDisplay(GU_TRUE);
-
-    PspGeCallbackData gecb;
-    gecb.signal_func = NULL;
-    gecb.signal_arg = NULL;
-    gecb.finish_func = Ge_Finish_Callback;
-    gecb.finish_arg = NULL;
-    gecbid = sceGeSetCallback(&gecb);
-
-    screen_vertex[0] = 0 + 0.5;
-    screen_vertex[1] = 0 + 0.5;
-    screen_vertex[2] = 0 + 0.5;
-    screen_vertex[3] = 0 + 0.5;
-    screen_vertex[4] = 0;
-    screen_vertex[5] = GBA_SCREEN_WIDTH - 0.5;
-    screen_vertex[6] = GBA_SCREEN_HEIGHT - 0.5;
-    screen_vertex[7] = PSP_SCREEN_WIDTH - 0.5;
-    screen_vertex[8] = PSP_SCREEN_HEIGHT - 0.5;
-    screen_vertex[9] = 0;
-
-    // Set framebuffer to PSP VRAM
-    GE_CMD(FBP, ((uint32_t)psp_gu_vram_base & 0x00FFFFFF));
-    GE_CMD(FBW, (((uint32_t)psp_gu_vram_base & 0xFF000000) >> 8) | PSP_LINE_SIZE);
-    // Set texture 0 to the screen texture
-    GE_CMD(TBP0, ((uint32_t)screen_texture & 0x00FFFFFF));
-    GE_CMD(TBW0, (((uint32_t)screen_texture & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
-    // Set the texture size to 256 by 256 (2^8 by 2^8)
-    GE_CMD(TSIZE0, (8 << 8) | 8);
-    // Flush the texture cache
-    GE_CMD(TFLUSH, 0);
-    // Use 2D coordinates, no indeces, no weights, 32bit float positions,
-    // 32bit float texture coordinates
-    GE_CMD(VTYPE, (1 << 23) | (0 << 11) | (0 << 9) | (3 << 7) | (0 << 5) | (0 << 2) | 3);
-    // Set the base of the index list pointer to 0
-    GE_CMD(BASE, 0);
-    // Set the rest of index list pointer to 0 (not being used)
-    GE_CMD(IADDR, 0);
-    // Set the base of the screen vertex list pointer
-    GE_CMD(BASE, ((uint32_t)screen_vertex & 0xFF000000) >> 8);
-    // Set the rest of the screen vertex list pointer
-    GE_CMD(VADDR, ((uint32_t)screen_vertex & 0x00FFFFFF));
-    // Primitive kick: render sprite (primitive 6), 2 vertices
-    GE_CMD(PRIM, (6 << 16) | 2);
-    // Done with commands
-    GE_CMD(FINISH, 0);
-    // Raise signal interrupt
-    GE_CMD(SIGNAL, 0);
-    GE_CMD(NOP, 0);
-    GE_CMD(NOP, 0);
+    dir_icon = IMG_Load(RES_PATH "/dir.png");
+    rom_icon = IMG_Load(RES_PATH "/rom.png");
+    return 0;
 }
 
-#elif defined(WIZ_BUILD) || defined(PND_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
-
-void init_video() {}
-
-#else
-
-void init_video()
+int quit_video(void)
 {
-    SDL_Init(SDL_INIT_VIDEO | SDL_INIT_JOYSTICK | SDL_INIT_NOPARACHUTE);
-    screen = SDL_SetVideoMode(240 * video_scale, 160 * video_scale, 16, 0);
-    SDL_ShowCursor(0);
+    if (dir_icon) {
+        SDL_FreeSurface(dir_icon);
+    }
+    if (rom_icon) {
+        SDL_FreeSurface(rom_icon);
+    }
+    if (font_file) {
+        TTF_CloseFont(font_file);
+    }
+    if (font_info) {
+        TTF_CloseFont(font_info);
+    }
+    TTF_Quit();
+    SDL_Quit();
 }
-
-#endif
 
 video_scale_type screen_scale = scaled_aspect;
 video_scale_type current_scale = scaled_aspect;
@@ -3569,7 +3515,7 @@ void debug_screen_printl(const char *format, ...)
 }
 
 #define video_savestate_builder(type)                                                              \
-    void video_##type##_savestate(file_tag_type savestate_file)                                    \
+    void video_##type##_savestate(FILE *savestate_file)                                    \
     {                                                                                              \
         file_##type##_array(savestate_file, affine_reference_x);                                   \
         file_##type##_array(savestate_file, affine_reference_y);                                   \

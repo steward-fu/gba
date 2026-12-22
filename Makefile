@@ -26,7 +26,7 @@ OBJS   = main.o \
 		 input.o \
 		 video.o \
 		 sound.o \
-         cheats.o \
+         cheat.o \
 		 memory.o \
 		 arm_stub.o \
 		 video_blend.o \

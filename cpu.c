@@ -4387,7 +4387,7 @@ void move_reg(uint32_t *new_reg)
 }
 
 #define cpu_savestate_builder(type)                                                                \
-    void cpu_##type##_savestate(file_tag_type savestate_file)                                      \
+    void cpu_##type##_savestate(FILE *savestate_file)                                      \
     {                                                                                              \
         file_##type(savestate_file, reg, 0x100);                                                   \
         file_##type##_array(savestate_file, spsr);                                                 \

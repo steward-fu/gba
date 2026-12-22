@@ -1,38 +1,31 @@
-/*
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <time.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <stdarg.h>
+#include <sys/time.h>
 #include <sys/syscall.h>
+
 #include <SDL.h>
 #include <SDL_ttf.h>
 #include <SDL_image.h>
 
-#include "common.h"
+#include "cpu.h"
+#include "main.h"
+#include "menu.h"
+#include "video.h"
+#include "input.h"
+#include "sound.h"
+#include "cheat.h"
+#include "memory.h"
 
-#define FONT_FILE_SIZE      20
-#define FONT_INFO_SIZE      10
+extern dma_transfer_type dma[4];
 
-#define RES_PATH            "res"
-#define THUMB_PATH          "thumbnails"
 
-TTF_Font *font_file = NULL;
-TTF_Font *font_info = NULL;
-SDL_Surface *dir_icon = NULL;
-SDL_Surface *rom_icon = NULL;
-
-SDL_Surface *screen = NULL;
 timer_type timer[4];
 
 uint32_t breakpoint_value = 0x7c5000;
@@ -46,7 +39,7 @@ uint32_t fps_debug = 0;
 
 uint32_t frameskip_value = 2;
 
-u64 last_frame_interval_timestamp;
+uint64_t last_frame_interval_timestamp;
 
 uint32_t skip_next_frame = 0;
 
@@ -83,24 +76,22 @@ char main_path[255];
 void flush_cache(void *start, uint32_t size)
 {
 #ifdef __ARM_EABI__
-    int num = __ARM_NR_cacheflush;
     __asm__("mov  r0, %0 ;"
-            "mov  r1, %1 ;"
-            "mov  r2, #0 ;"
-            "mov  r7, %2 ;"
-            "swi  0"
-            :
-            : "r"(start), "r"(start + size), "r"(num)
-            : "r0", "r1", "r2", "r3", "r7");
+        "mov  r1, %1 ;"
+        "mov  r2, #0 ;"
+        "mov  r7, %2 ;"
+        "swi  0"
+        :
+        : "r"(start), "r"(start + size), "r"(__ARM_NR_cacheflush)
+        : "r0", "r1", "r2", "r3", "r7");
 #else
-    /* OABI */
     __asm__("mov  r0, %0 ;"
-            "mov  r1, %1 ;"
-            "mov  r2, #0 ;"
-            "swi  %2"
-            :
-            : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
-            : "r0", "r1", "r2", "r3");
+        "mov  r1, %1 ;"
+        "mov  r2, #0 ;"
+        "swi  %2"
+        :
+        : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
+        : "r0", "r1", "r2", "r3");
 #endif
 }
 
@@ -196,25 +187,6 @@ int main(int argc, char *argv[])
     int ret = 0;
     char bios_filename[512] = { 0 };
 
-    SDL_Init(SDL_INIT_VIDEO);
-
-    TTF_Init();
-
-    font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
-    if (font_file == NULL) {
-        error("failed to open font for file\n");
-        return -1;
-    }
-
-    font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
-    if (font_info == NULL) {
-        error("failed to open font for info\n");
-        return -1;
-    }
-
-    dir_icon = IMG_Load(RES_PATH "/dir.png");
-    rom_icon = IMG_Load(RES_PATH "/rom.png");
-
     init_gamepak_buffer();
     ChangeWorkingDirectory(argv[0]);
     getcwd(main_path, sizeof(main_path));
@@ -307,8 +279,8 @@ uint32_t no_alpha = 0;
 void trigger_ext_event()
 {
     static uint32_t event_number = 0;
-    static u64 benchmark_ticks[16];
-    u64 new_ticks;
+    static uint64_t benchmark_ticks[16];
+    uint64_t new_ticks;
     char current_savestate_filename[512];
 
     return;
@@ -562,8 +534,8 @@ const uint32_t frame_interval = 60;
 
 void synchronize()
 {
-    u64 new_ticks;
-    u64 time_delta;
+    uint64_t new_ticks;
+    uint64_t time_delta;
 
     get_ticks_us(&new_ticks);
 
@@ -599,7 +571,7 @@ void synchronize()
         uint32_t new_frames_drawn;
 
         time_delta = new_ticks - last_frame_interval_timestamp;
-        new_fps = (u64)((u64)1000000 * (u64)frame_interval) / time_delta;
+        new_fps = (uint64_t)((uint64_t)1000000 * (uint64_t)frame_interval) / time_delta;
         new_frames_drawn = (frame_interval - interval_skipped_frames) * (60 / frame_interval);
 
         // Left open for rolling averages
@@ -635,27 +607,10 @@ void quit(void)
         update_backup_force();
     }
 
-#ifdef REGISTER_USAGE_ANALYZE
-    print_register_usage();
-#endif
-
     quit_sound();
-
-    if (dir_icon) {
-        SDL_FreeSurface(dir_icon);
-    }
-    if (rom_icon) {
-        SDL_FreeSurface(rom_icon);
-    }
-    if (font_file) {
-        TTF_CloseFont(font_file);
-    }
-    if (font_info) {
-        TTF_CloseFont(font_info);
-    }
-    TTF_Quit();
-    SDL_Quit();
-
+    quit_video();
+    system("sync");
+    system("sync");
     exit(0);
 }
 
@@ -684,12 +639,12 @@ void delay_us(uint32_t us_count)
     SDL_Delay(us_count / 1000);
 }
 
-void get_ticks_us(u64 *ticks_return)
+void get_ticks_us(uint64_t *ticks_return)
 {
     struct timeval current_time;
     gettimeofday(&current_time, NULL);
 
-    *ticks_return = (u64)current_time.tv_sec * 1000000 + current_time.tv_usec;
+    *ticks_return = (uint64_t)current_time.tv_sec * 1000000 + current_time.tv_usec;
 }
 
 void change_ext(const char *src, char *buffer, const char *extension)
@@ -716,7 +671,7 @@ void make_rpath(char *buff, size_t size, const char *ext)
 }
 
 #define main_savestate_builder(type)                                                               \
-    void main_##type##_savestate(file_tag_type savestate_file)                                     \
+    void main_##type##_savestate(FILE* savestate_file)                                     \
     {                                                                                              \
         file_##type##_variable(savestate_file, cpu_ticks);                                         \
         file_##type##_variable(savestate_file, execute_cycles);                                    \

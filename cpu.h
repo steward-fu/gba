@@ -116,21 +116,21 @@ void set_cpu_mode(cpu_mode_type new_mode);
 void debug_on();
 void debug_off(debug_state new_debug_state);
 
-uint32_t function_cc execute_load_u8(uint32_t address);
-uint32_t function_cc execute_load_u16(uint32_t address);
-uint32_t function_cc execute_load_u32(uint32_t address);
-uint32_t function_cc execute_load_s8(uint32_t address);
-uint32_t function_cc execute_load_s16(uint32_t address);
-void function_cc execute_store_u8(uint32_t address, uint32_t source);
-void function_cc execute_store_u16(uint32_t address, uint32_t source);
-void function_cc execute_store_u32(uint32_t address, uint32_t source);
-uint32_t function_cc execute_arm_translate(uint32_t cycles);
+uint32_t execute_load_u8(uint32_t address);
+uint32_t execute_load_u16(uint32_t address);
+uint32_t execute_load_u32(uint32_t address);
+uint32_t execute_load_s8(uint32_t address);
+uint32_t execute_load_s16(uint32_t address);
+void execute_store_u8(uint32_t address, uint32_t source);
+void execute_store_u16(uint32_t address, uint32_t source);
+void execute_store_u32(uint32_t address, uint32_t source);
+uint32_t execute_arm_translate(uint32_t cycles);
 void init_translater();
-void cpu_write_mem_savestate(file_tag_type savestate_file);
-void cpu_read_savestate(file_tag_type savestate_file);
+void cpu_write_mem_savestate(FILE *savestate_file);
+void cpu_read_savestate(FILE *savestate_file);
 
-uint8_t function_cc *block_lookup_address_arm(uint32_t pc);
-uint8_t function_cc *block_lookup_address_thumb(uint32_t pc);
+uint8_t *block_lookup_address_arm(uint32_t pc);
+uint8_t *block_lookup_address_thumb(uint32_t pc);
 int32_t translate_block_arm(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 int32_t translate_block_thumb(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 

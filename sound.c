@@ -1,24 +1,9 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#include <SDL.h>
 
 #include "common.h"
-#include <SDL.h>
+
 uint32_t global_enable_audio = 1;
 
 direct_sound_struct direct_sound_channel[2];
@@ -37,7 +22,7 @@ static int16_t sound_buffer[BUFFER_SIZE];
 static uint32_t sound_buffer_base;
 
 static uint32_t sound_last_cpu_ticks;
-static fixed16_16 gbc_sound_tick_step;
+static uint32_t gbc_sound_tick_step;
 
 static uint32_t sound_exit_flag;
 
@@ -99,11 +84,11 @@ void sound_timer_queue32(uint32_t channel, uint32_t value)
         buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                           \
     }
 
-void sound_timer(fixed8_24 frequency_step, uint32_t channel)
+void sound_timer(uint32_t frequency_step, uint32_t channel)
 {
     direct_sound_struct *ds = direct_sound_channel + channel;
 
-    fixed8_24 fifo_fractional = ds->fifo_fractional;
+    uint32_t fifo_fractional = ds->fifo_fractional;
     uint32_t buffer_index = ds->buffer_index;
     int16_t current_sample, next_sample, dest_sample;
 
@@ -396,12 +381,12 @@ uint32_t gbc_sound_master_volume;
 
 void update_gbc_sound(uint32_t cpu_ticks)
 {
-    fixed16_16 buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) *
+    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) *
                                                sound_frequency / GBC_BASE_RATE);
     uint32_t i, i2;
     gbc_sound_struct *gs = gbc_sound_channel;
-    fixed16_16 sample_index, frequency_step;
-    fixed16_16 tick_counter;
+    uint32_t sample_index, frequency_step;
+    uint32_t tick_counter;
     uint32_t buffer_index;
     int32_t volume_left, volume_right;
     uint32_t envelope_volume;
@@ -431,14 +416,6 @@ void update_gbc_sound(uint32_t cpu_ticks)
                 SDL_CondWait(sound_cv, sound_mutex);
             }
 
-#ifdef PSP_BUILD
-            if (current_frameskip_type == auto_frameskip)
-            {
-                sceDisplayWaitVblankStart();
-                real_frame_count = 0;
-                virtual_frame_count = 0;
-            }
-#else
             if (current_frameskip_type == auto_frameskip)
             {
                 /*
@@ -455,7 +432,6 @@ void update_gbc_sound(uint32_t cpu_ticks)
                  * then more waiting here, then frame skip again, ... */
                 num_skipped_frames = 100;
             }
-#endif
         }
     }
     if (sound_on == 1)
@@ -695,18 +671,6 @@ void reset_sound()
 
 void quit_sound()
 {
-#if 0
-    gbc_sound_buffer_index = (sound_buffer_base + audio_buffer_size) % BUFFER_SIZE;
-    SDL_PauseAudio(1);
-    sound_exit_flag = 1;
-    SDL_CondSignal(sound_cv);
-    SDL_CloseAudio();
-    SDL_Delay(200);
-    SDL_DestroyMutex(sound_mutex);
-    sound_mutex = NULL;
-    SDL_DestroyCond(sound_cv);
-    sound_cv = NULL;
-#else
     SDL_PauseAudio(1);
 
     SDL_LockMutex(sound_mutex);
@@ -718,7 +682,6 @@ void quit_sound()
      SDL_DestroyMutex(sound_mutex);
      sound_mutex = NULL;
      SDL_DestroyCond(sound_cv);
-#endif
 }
 
 void init_sound(int need_reset)
@@ -751,7 +714,7 @@ void init_sound(int need_reset)
 }
 
 #define sound_savestate_builder(type)                                                              \
-    void sound_##type##_savestate(file_tag_type savestate_file)                                    \
+    void sound_##type##_savestate(FILE* savestate_file)                                    \
     {                                                                                              \
         file_##type##_variable(savestate_file, sound_on);                                          \
         file_##type##_variable(savestate_file, sound_buffer_base);                                 \

@@ -1,28 +1,15 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
-#ifndef VIDEO_H
-#define VIDEO_H
+#ifndef __VIDEO_H__
+#define __VIDEO_H__
+
+#define FONT_FILE_SIZE 20
+#define FONT_INFO_SIZE 10
 
 void update_scanline();
 void update_screen();
-void init_video();
+int init_video(void);
+int quit_video(void);
 void video_resolution_large();
 void video_resolution_small();
 void print_string(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y);
@@ -33,8 +20,8 @@ void clear_screen(uint16_t color);
 void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
 uint16_t *copy_screen();
 void flip_screen();
-void video_write_mem_savestate(file_tag_type savestate_file);
-void video_read_savestate(file_tag_type savestate_file);
+void video_write_mem_savestate(FILE *savestate_file);
+void video_read_savestate(FILE *savestate_file);
 
 void debug_screen_clear();
 void debug_screen_start();

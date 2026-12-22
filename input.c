@@ -196,12 +196,12 @@ uint32_t update_input(void)
     return 0;
 }
 
-void input_read_savestate(file_tag_type savestate_file)
+void input_read_savestate(FILE *savestate_file)
 {
     file_read_variable(savestate_file, cur_keys);
 }
 
-void input_write_mem_savestate(file_tag_type savestate_file)
+void input_write_mem_savestate(FILE *savestate_file)
 {
     file_write_mem_variable(savestate_file, cur_keys);
 }

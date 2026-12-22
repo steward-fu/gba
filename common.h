@@ -17,27 +17,8 @@
 #ifndef __COMMON_H__
 #define __COMMON_H__
 
-#define error(...) { \
-    printf("[ERROR] %s, ", __func__); \
-    printf("%s, ", __func__); printf(__VA_ARGS__); \
-}
-
 #define ror(dest, value, shift) dest = ((value) >> shift) | ((value) << (32 - shift))
 
-#if defined(_WIN32) || defined(_WIN32_WCE)
-#define PATH_SEPARATOR "\\"
-#define PATH_SEPARATOR_CHAR '\\'
-#else
-#define PATH_SEPARATOR "/"
-#define PATH_SEPARATOR_CHAR '/'
-#endif
-
-// These includes must be used before SDL is included.
-#ifdef ARM_ARCH
-
-#ifdef _WIN32_WCE
-#include <windows.h>
-#else
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -47,129 +28,23 @@
 #include <stdarg.h>
 #include <time.h>
 #include <sys/time.h>
-#endif /* _WIN32_WCE */
-
-#ifdef GIZ_BUILD
-#include "giz/giz.h"
-#endif
-#endif /* ARM_ARCH */
 
 // Huge thanks to pollux for the heads up on using native file I/O
 // functions on PSP for vastly improved memstick performance.
 
-#define file_write_mem(filename_tag, buffer, size)                                                 \
-    {                                                                                              \
-        memcpy(write_mem_ptr, buffer, size);                                                       \
-        write_mem_ptr += size;                                                                     \
-    }
+    #include "SDL.h"
 
-#define file_write_mem_array(filename_tag, array) file_write_mem(filename_tag, array, sizeof(array))
+    #define function_cc
 
-#define file_write_mem_variable(filename_tag, variable)                                            \
-    file_write_mem(filename_tag, &variable, sizeof(variable))
+    #include <stdint.h>
+    typedef unsigned long long int u64;
+    typedef signed long long int s64;
 
-#ifdef PSP_BUILD
-#define fastcall
 
-#include <pspkernel.h>
-#include <pspdebug.h>
-#include <pspctrl.h>
-#include <pspgu.h>
-#include <pspaudio.h>
-#include <pspaudiolib.h>
-#include <psprtc.h>
+    #define stdio_file_open_read "rb"
+    #define stdio_file_open_write "wb"
 
-#define function_cc
-
-#define convert_palette(value) value = ((value & 0x7FE0) << 1) | (value & 0x1F)
-
-#define psp_file_open_read PSP_O_RDONLY
-#define psp_file_open_write (PSP_O_CREAT | PSP_O_WRONLY | PSP_O_TRUNC)
-
-#define file_open(filename_tag, filename, mode)                                                    \
-    int32_t filename_tag = sceIoOpen(filename, psp_file_open_##mode, 0777)
-
-#define file_check_valid(filename_tag) (filename_tag >= 0)
-
-#define file_close(filename_tag) sceIoClose(filename_tag)
-
-#define file_read(filename_tag, buffer, size) sceIoRead(filename_tag, buffer, size)
-
-#define file_write(filename_tag, buffer, size) sceIoWrite(filename_tag, buffer, size)
-
-#define file_seek(filename_tag, offset, type) sceIoLseek(filename_tag, offset, PSP_##type)
-
-#define file_tag_type int32_t
-
-#include <time.h>
-#include <stdio.h>
-#else
-#include "SDL.h"
-
-#ifdef ARM_ARCH
-#define function_cc
-#else
-#define function_cc __attribute__((regparm(2)))
-#endif
-
-#include <stdint.h>
-typedef unsigned long long int u64;
-typedef signed long long int s64;
-
-#define convert_palette(value)                                                                     \
-    value = ((value & 0x1F) << 11) | ((value & 0x03E0) << 1) | (value >> 10)
-
-#define stdio_file_open_read "rb"
-#define stdio_file_open_write "wb"
-
-#define file_open(filename_tag, filename, mode)                                                    \
-    FILE *filename_tag = fopen(filename, stdio_file_open_##mode)
-
-#define file_check_valid(filename_tag) (filename_tag)
-
-#ifdef GP2X_BUILD
-
-#define file_close(filename_tag)                                                                   \
-    {                                                                                              \
-        fclose(filename_tag);                                                                      \
-        sync();                                                                                    \
-    }
-
-#else
-
-#define file_close(filename_tag) fclose(filename_tag)
-
-#endif
-
-#define file_read(filename_tag, buffer, size) fread(buffer, 1, size, filename_tag)
-
-#define file_write(filename_tag, buffer, size) fwrite(buffer, 1, size, filename_tag)
-
-#define file_seek(filename_tag, offset, type) fseek(filename_tag, offset, type)
-
-#define file_tag_type FILE *
-
-#endif
-
-// These must be variables, not constants.
-
-#define file_read_variable(filename_tag, variable)                                                 \
-    file_read(filename_tag, &variable, sizeof(variable))
-
-#define file_write_variable(filename_tag, variable)                                                \
-    file_write(filename_tag, &variable, sizeof(variable))
-
-// These must be statically declared arrays (ie, global or on the stack,
-// not dynamically allocated on the heap)
-
-#define file_read_array(filename_tag, array) file_read(filename_tag, array, sizeof(array))
-
-#define file_write_array(filename_tag, array) file_write(filename_tag, array, sizeof(array))
-
-typedef uint32_t fixed16_16;
-typedef uint32_t fixed8_24;
-
-#define float_to_fp16_16(value) (fixed16_16)((value)*65536.0)
+#define float_to_fp16_16(value) (uint32_t)((value)*65536.0)
 
 #define fp16_16_to_float(value) (float)((value) / 65536.0)
 
@@ -179,18 +54,11 @@ typedef uint32_t fixed8_24;
 
 #define fp16_16_fractional_part(value) ((value)&0xFFFF)
 
-#define float_to_fp8_24(value) (fixed8_24)((value)*16777216.0)
+#define float_to_fp8_24(value) (uint32_t)((value)*16777216.0)
 
 #define fp8_24_fractional_part(value) ((value)&0xFFFFFF)
 
-#define fixed_div(numerator, denominator, bits)                                                    \
-    (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
-
-#define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
-
-#define address16(base, offset) *((uint16_t *)((uint8_t *)base + (offset)))
-
-#define address32(base, offset) *((uint32_t *)((uint8_t *)base + (offset)))
+#define fixed_div(numerator, denominator, bits) (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
 
 #include <unistd.h>
 #include <time.h>
@@ -207,7 +75,7 @@ typedef uint32_t fixed8_24;
 #include "main.h"
 #include "menu.h"
 #include "zip.h"
-#include "cheats.h"
+#include "cheat.h"
 
 int SDL_ChangeShaderCode(const char *n);
 

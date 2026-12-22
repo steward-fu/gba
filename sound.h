@@ -1,57 +1,33 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
-#ifndef SOUND_H
-#define SOUND_H
+#ifndef __SOUND_H__
+#define __SOUND_H__
 
-#define BUFFER_SIZE 65536
-
-#define GBA_XTAL 16777216.0f
+#define BUFFER_SIZE   65536
+#define GBA_XTAL      16777216.0f
 #define GBA_60HZ_RATE 16853760.0f /* 228*(272+960)*60 */
 
-//#if !defined(PSP_BUILD) && !defined(POLLUX_BUILD)
 // run GBA at 60Hz (~0.5% faster) to better match host display
-//#define GBC_BASE_RATE GBA_60HZ_RATE
-//#else
-#define GBC_BASE_RATE GBA_XTAL
-//#endif
+#define GBC_BASE_RATE GBA_60HZ_RATE
+//#define GBC_BASE_RATE GBA_XTAL
 
-typedef enum
-{
+typedef enum {
     DIRECT_SOUND_INACTIVE,
     DIRECT_SOUND_RIGHT,
     DIRECT_SOUND_LEFT,
     DIRECT_SOUND_LEFTRIGHT
 } direct_sound_status_type;
 
-typedef enum
-{
+typedef enum {
     DIRECT_SOUND_VOLUME_50,
     DIRECT_SOUND_VOLUME_100
 } direct_sound_volume_type;
 
-typedef struct
-{
+typedef struct {
     int8_t fifo[32];
     uint32_t fifo_base;
     uint32_t fifo_top;
-    fixed8_24 fifo_fractional;
+    uint32_t fifo_fractional;
     // The + 1 is to give some extra room for linear interpolation
     // when wrapping around.
     uint32_t buffer_index;
@@ -60,20 +36,18 @@ typedef struct
     uint32_t last_cpu_ticks;
 } direct_sound_struct;
 
-typedef enum
-{
+typedef enum {
     GBC_SOUND_INACTIVE,
     GBC_SOUND_RIGHT,
     GBC_SOUND_LEFT,
     GBC_SOUND_LEFTRIGHT
 } gbc_sound_status_type;
 
-typedef struct
-{
+typedef struct {
     uint32_t rate;
-    fixed16_16 frequency_step;
-    fixed16_16 sample_index;
-    fixed16_16 tick_counter;
+    uint32_t frequency_step;
+    uint32_t sample_index;
+    uint32_t tick_counter;
     uint32_t total_volume;
     uint32_t envelope_initial_volume;
     uint32_t envelope_volume;
@@ -120,14 +94,12 @@ extern SDL_mutex *sound_mutex;
 void sound_timer_queue8(uint32_t channel, uint8_t value);
 void sound_timer_queue16(uint32_t channel, uint16_t value);
 void sound_timer_queue32(uint32_t channel, uint32_t value);
-void sound_timer(fixed8_24 frequency_step, uint32_t channel);
+void sound_timer(uint32_t frequency_step, uint32_t channel);
 void sound_reset_fifo(uint32_t channel);
 void update_gbc_sound(uint32_t cpu_ticks);
 void init_sound(int need_reset);
-void sound_write_mem_savestate(file_tag_type savestate_file);
-void sound_read_savestate(file_tag_type savestate_file);
-
-#ifdef IN_MEMORY_C
+void sound_write_mem_savestate(FILE* savestate_file);
+void sound_read_savestate(FILE* savestate_file);
 
 #define gbc_sound_tone_control_low(channel, address)                                               \
     {                                                                                              \
@@ -309,11 +281,7 @@ static uint32_t gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
     }                                                                                              \
     address16(io_registers, 0x84) = (address16(io_registers, 0x84) & 0x000F) | (value & 0xFFF0);
 
-#define sound_update_frequency_step(timer_number)                                                  \
-    timer[timer_number].frequency_step =                                                           \
-        float_to_fp8_24(GBC_BASE_RATE / (timer_reload * sound_frequency))
-
-#endif // IN_MEMORY_C
+#define sound_update_frequency_step(timer_number) timer[timer_number].frequency_step = float_to_fp8_24(GBC_BASE_RATE / (timer_reload * sound_frequency))
 
 void reset_sound();
 void quit_sound();

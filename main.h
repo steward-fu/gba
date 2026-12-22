@@ -1,23 +1,46 @@
-/*
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
+#define RES_PATH   "res"
 #define QSAVE_PATH "qsave"
+#define THUMB_PATH "thumbnails"
+
+#define error(...) { \
+    printf("[ERROR] %s, ", __func__); \
+    printf("%s, ", __func__); printf(__VA_ARGS__); \
+}
+
+#define PATH_SEPARATOR "/"
+#define PATH_SEPARATOR_CHAR '/'
+
+#define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
+#define address16(base, offset) *((uint16_t *)((uint8_t *)base + (offset)))
+#define address32(base, offset) *((uint32_t *)((uint8_t *)base + (offset)))
+
+
+#define file_open(filename_tag, filename, mode) FILE *filename_tag = fopen(filename, stdio_file_open_##mode)
+#define file_check_valid(filename_tag) (filename_tag)
+#define file_close(filename_tag) fclose(filename_tag)
+#define file_read(filename_tag, buffer, size) fread(buffer, 1, size, filename_tag)
+#define file_write(filename_tag, buffer, size) fwrite(buffer, 1, size, filename_tag)
+#define file_seek(filename_tag, offset, type) fseek(filename_tag, offset, type)
+#define file_read_variable(filename_tag, variable) file_read(filename_tag, &variable, sizeof(variable))
+#define file_write_variable(filename_tag, variable) file_write(filename_tag, &variable, sizeof(variable))
+#define file_read_array(filename_tag, array) file_read(filename_tag, array, sizeof(array))
+#define file_write_array(filename_tag, array) file_write(filename_tag, array, sizeof(array))
+
+#define file_write_mem(filename_tag, buffer, size)                                                 \
+    {                                                                                              \
+        memcpy(write_mem_ptr, buffer, size);                                                       \
+        write_mem_ptr += size;                                                                     \
+    }
+
+#define file_write_mem_array(filename_tag, array) file_write_mem(filename_tag, array, sizeof(array))
+#define file_write_mem_variable(filename_tag, variable) file_write_mem(filename_tag, &variable, sizeof(variable))
+
+    #define convert_palette(value) value = ((value & 0x1F) << 11) | ((value & 0x03E0) << 1) | (value >> 10)
 
 typedef enum {
     TIMER_INACTIVE,
@@ -42,7 +65,7 @@ typedef struct {
     uint32_t reload;
     uint32_t prescale;
     uint32_t stop_cpu_ticks;
-    fixed8_24 frequency_step;
+    uint32_t frequency_step;
     timer_ds_channel_type direct_sound_channels;
     timer_irq_type irq;
     timer_status_type status;
@@ -74,7 +97,7 @@ extern uint32_t cycle_dma16_words;
 extern uint32_t cycle_dma32_words;
 extern uint32_t flush_ram_count;
 
-extern u64 base_timestamp;
+extern uint64_t base_timestamp;
 
 extern char main_path[255];
 
@@ -86,27 +109,17 @@ void reset_gba();
 void synchronize();
 void quit();
 void delay_us(uint32_t us_count);
-void get_ticks_us(u64 *tick_return);
+void get_ticks_us(uint64_t *tick_return);
 void game_name_ext(char *src, char *buffer, char *extension);
-void main_write_mem_savestate(file_tag_type savestate_file);
-void main_read_savestate(file_tag_type savestate_file);
-
-#ifdef PSP_BUILD
-
-uint32_t file_length(char *filename, int32_t dummy);
-
-#else
+void main_write_mem_savestate(FILE *savestate_file);
+void main_read_savestate(FILE *savestate_file);
 
 uint32_t file_length(char *dummy, FILE *fp);
-
-#endif
 
 extern uint32_t real_frame_count;
 extern uint32_t virtual_frame_count;
 extern uint32_t max_frameskip;
 extern uint32_t num_skipped_frames;
-
-#ifdef IN_MEMORY_C
 
 extern timer_type timer[4];
 static uint32_t prescale_table[] = {0, 6, 8, 10};
@@ -172,8 +185,6 @@ static uint32_t prescale_table[] = {0, 6, 8, 10};
         }                                                                                          \
     }                                                                                              \
     address16(io_registers, 0x102 + (timer_number * 4)) = value;
-
-#endif // IN_MEMORY_C
 
 void change_ext(const char *src, char *buffer, const char *extension);
 void make_rpath(char *buff, size_t size, const char *ext);

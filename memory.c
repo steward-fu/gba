@@ -17,7 +17,6 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
-#define IN_MEMORY_C
 #include "common.h"
 
 // This table is configured for sequential access on system defaults
@@ -84,11 +83,11 @@ gamepak_swap_entry_type *gamepak_memory_map;
 // a lot.
 #ifdef PSP_BUILD
 
-file_tag_type gamepak_file_large = -1;
+FILE *gamepak_file_large = -1;
 
 #else
 
-file_tag_type gamepak_file_large = NULL;
+FILE *gamepak_file_large = NULL;
 
 #endif
 
@@ -221,7 +220,7 @@ uint32_t eeprom_address = 0;
 int32_t eeprom_counter = 0;
 uint8_t eeprom_buffer[8];
 
-void function_cc write_eeprom(uint32_t address, uint32_t value)
+void write_eeprom(uint32_t address, uint32_t value)
 {
     switch (eeprom_mode)
     {
@@ -344,7 +343,7 @@ void function_cc write_eeprom(uint32_t address, uint32_t value)
         value = current_instruction | (current_instruction << 16);                                 \
     }
 
-uint32_t function_cc read_eeprom()
+uint32_t read_eeprom()
 {
     uint32_t value;
 
@@ -543,7 +542,7 @@ uint32_t function_cc read_eeprom()
 #define access_register16_low(address)                                                             \
     value = ((address16(io_registers, address + 2)) << 16) | value
 
-cpu_alert_type function_cc write_io_register8(uint32_t address, uint32_t value)
+cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
 {
     switch (address)
     {
@@ -947,7 +946,7 @@ cpu_alert_type function_cc write_io_register8(uint32_t address, uint32_t value)
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_io_register16(uint32_t address, uint32_t value)
+cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 {
     switch (address)
     {
@@ -1185,7 +1184,7 @@ cpu_alert_type function_cc write_io_register16(uint32_t address, uint32_t value)
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_io_register32(uint32_t address, uint32_t value)
+cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
 {
     switch (address)
     {
@@ -1261,7 +1260,7 @@ cpu_alert_type function_cc write_io_register32(uint32_t address, uint32_t value)
         address32(palette_ram_converted, palette_address) = value;                                 \
     }
 
-void function_cc write_backup(uint32_t address, uint32_t value)
+void write_backup(uint32_t address, uint32_t value)
 {
     value &= 0xFF;
 
@@ -1448,7 +1447,7 @@ uint32_t encode_bcd(uint8_t value) { return ((value / 10) << 4) | (value % 10); 
                                                                                                    \
     address16(map, update_address & 0x7FFF) = _value
 
-void function_cc write_rtc(uint32_t address, uint32_t value)
+void write_rtc(uint32_t address, uint32_t value)
 {
     uint32_t rtc_page_index;
     uint32_t update_address;
@@ -1716,14 +1715,14 @@ void function_cc write_rtc(uint32_t address, uint32_t value)
         break;                                                                                     \
     }
 
-uint8_t function_cc read_memory8(uint32_t address)
+uint8_t read_memory8(uint32_t address)
 {
     uint8_t value;
     read_memory(8);
     return value;
 }
 
-uint16_t function_cc read_memory16_signed(uint32_t address)
+uint16_t read_memory16_signed(uint32_t address)
 {
     uint16_t value;
 
@@ -1741,7 +1740,7 @@ uint16_t function_cc read_memory16_signed(uint32_t address)
 
 // unaligned reads are actually 32bit
 
-uint32_t function_cc read_memory16(uint32_t address)
+uint32_t read_memory16(uint32_t address)
 {
     uint32_t value;
 
@@ -1759,7 +1758,7 @@ uint32_t function_cc read_memory16(uint32_t address)
     return value;
 }
 
-uint32_t function_cc read_memory32(uint32_t address)
+uint32_t read_memory32(uint32_t address)
 {
     uint32_t value;
     if (address & 0x03)
@@ -1777,19 +1776,19 @@ uint32_t function_cc read_memory32(uint32_t address)
     return value;
 }
 
-cpu_alert_type function_cc write_memory8(uint32_t address, uint8_t value)
+cpu_alert_type write_memory8(uint32_t address, uint8_t value)
 {
     write_memory(8);
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_memory16(uint32_t address, uint16_t value)
+cpu_alert_type write_memory16(uint32_t address, uint16_t value)
 {
     write_memory(16);
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_memory32(uint32_t address, uint32_t value)
+cpu_alert_type write_memory32(uint32_t address, uint32_t value)
 {
     write_memory(32);
     return CPU_ALERT_NONE;
@@ -3072,7 +3071,7 @@ void save_state(char *savestate_filename, uint16_t *screen_capture)
 }
 
 #define memory_savestate_builder(type)                                                             \
-    void memory_##type##_savestate(file_tag_type savestate_file)                                   \
+    void memory_##type##_savestate(FILE *savestate_file)                                   \
     {                                                                                              \
         uint32_t i;                                                                                     \
                                                                                                    \

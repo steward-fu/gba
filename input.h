@@ -50,8 +50,8 @@ typedef enum {
 #define MYKEY_FILTER 96
 
 uint32_t update_input(void);
-void input_read_savestate(file_tag_type savestate_file);
-void input_write_mem_savestate(file_tag_type savestate_file);
+void input_read_savestate(FILE *savestate_file);
+void input_write_mem_savestate(FILE *savestate_file);
 
 #endif
 

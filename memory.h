@@ -153,13 +153,13 @@ typedef enum
     FLASH_MANUFACTURER_SST = 0xBF
 } flash_manufacturer_id_type;
 
-uint8_t function_cc read_memory8(uint32_t address);
-uint32_t function_cc read_memory16(uint32_t address);
-uint16_t function_cc read_memory16_signed(uint32_t address);
-uint32_t function_cc read_memory32(uint32_t address);
-cpu_alert_type function_cc write_memory8(uint32_t address, uint8_t value);
-cpu_alert_type function_cc write_memory16(uint32_t address, uint16_t value);
-cpu_alert_type function_cc write_memory32(uint32_t address, uint32_t value);
+uint8_t read_memory8(uint32_t address);
+uint32_t read_memory16(uint32_t address);
+uint16_t read_memory16_signed(uint32_t address);
+uint32_t read_memory32(uint32_t address);
+cpu_alert_type write_memory8(uint32_t address, uint8_t value);
+cpu_alert_type write_memory16(uint32_t address, uint16_t value);
+cpu_alert_type write_memory32(uint32_t address, uint32_t value);
 
 extern uint8_t *memory_regions[16];
 extern uint32_t memory_limits[16];
@@ -185,8 +185,8 @@ void init_gamepak_buffer();
 void bios_region_read_allow();
 void bios_region_read_protect();
 uint8_t *load_gamepak_page(uint32_t physical_index);
-void memory_write_mem_savestate(file_tag_type savestate_file);
-void memory_read_savestate(file_tag_type savestate_file);
+void memory_write_mem_savestate(FILE *savestate_file);
+void memory_read_savestate(FILE *savestate_file);
 void load_state(char *savestate_filename);
 void save_state(char *savestate_filename, uint16_t *screen_capture);
 

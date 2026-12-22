@@ -47,8 +47,8 @@ void function_cc execute_store_u32_safe(uint32_t address, uint32_t source);
 
 void step_debug_arm(uint32_t pc);
 
-#define write32(value)                                                                             \
-    *((uint32_t *)translation_ptr) = value;                                                             \
+#define write32(value)                                                                                                                                                                                 \
+    *((uint32_t *)translation_ptr) = value;                                                                                                                                                            \
     translation_ptr += 4
 
 #define arm_relative_offset(source, offset) (((((uint32_t)offset - (uint32_t)source) - 8) >> 2) & 0xFFFFFF)
@@ -225,31 +225,26 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
 
     // Otherwise it'll return 0 things to store because it'll never
     // find anything.
-    if (imm == 0)
-    {
+    if (imm == 0) {
         rotations[0] = 0;
         stores[0] = 0;
         return 1;
     }
 
     // Find chunks of non-zero data at 2 bit alignments.
-    while (1)
-    {
-        for (; left_shift < 32; left_shift += 2)
-        {
+    while (1) {
+        for (; left_shift < 32; left_shift += 2) {
             if ((imm >> left_shift) & 0x03)
                 break;
         }
 
-        if (left_shift == 32)
-        {
+        if (left_shift == 32) {
             // We've hit the end of the useful data.
             return store_count;
         }
 
         // Hit the end, it might wrap back around to the beginning.
-        if (left_shift >= 24)
-        {
+        if (left_shift >= 24) {
             // Make a mask for the residual bits. IE, if we have
             // 5 bits of data at the end we can wrap around to 3
             // bits of data in the beginning. Thus the first
@@ -259,19 +254,15 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
             uint32_t residual_bits = 8 - top_bits;
             uint32_t residual_mask = (1 << residual_bits) - 1;
 
-            if ((store_count > 1) && (left_shift > 24) &&
-                ((stores[0] << ((32 - rotations[0]) & 0x1F)) < residual_mask))
-            {
+            if ((store_count > 1) && (left_shift > 24) && ((stores[0] << ((32 - rotations[0]) & 0x1F)) < residual_mask)) {
                 // Then we can throw out the last bit and tack it on
                 // to the first bit.
-                stores[0] = (stores[0] << ((top_bits + (32 - rotations[0])) & 0x1F)) |
-                            ((imm >> left_shift) & 0xFF);
+                stores[0] = (stores[0] << ((top_bits + (32 - rotations[0])) & 0x1F)) | ((imm >> left_shift) & 0xFF);
                 rotations[0] = top_bits;
 
                 return store_count;
             }
-            else
-            {
+            else {
                 // There's nothing to wrap over to in the beginning
                 stores[store_count] = (imm >> left_shift) & 0xFF;
                 rotations[store_count] = (32 - left_shift) & 0x1F;
@@ -288,19 +279,18 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
     }
 }
 
-#define arm_load_imm_32bit(ireg, imm)                                                              \
-    {                                                                                              \
-        uint32_t stores[4];                                                                             \
-        uint32_t rotations[4];                                                                          \
-        uint32_t store_count = arm_disect_imm_32bit(imm, stores, rotations);                            \
-        uint32_t i;                                                                                     \
-                                                                                                   \
-        ARM_MOV_REG_IMM(0, ireg, stores[0], rotations[0]);                                         \
-                                                                                                   \
-        for (i = 1; i < store_count; i++)                                                          \
-        {                                                                                          \
-            ARM_ORR_REG_IMM(0, ireg, ireg, stores[i], rotations[i]);                               \
-        }                                                                                          \
+#define arm_load_imm_32bit(ireg, imm)                                                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        uint32_t stores[4];                                                                                                                                                                            \
+        uint32_t rotations[4];                                                                                                                                                                         \
+        uint32_t store_count = arm_disect_imm_32bit(imm, stores, rotations);                                                                                                                           \
+        uint32_t i;                                                                                                                                                                                    \
+                                                                                                                                                                                                       \
+        ARM_MOV_REG_IMM(0, ireg, stores[0], rotations[0]);                                                                                                                                             \
+                                                                                                                                                                                                       \
+        for (i = 1; i < store_count; i++) {                                                                                                                                                            \
+            ARM_ORR_REG_IMM(0, ireg, ireg, stores[i], rotations[i]);                                                                                                                                   \
+        }                                                                                                                                                                                              \
     }
 
 #define generate_load_pc(ireg, new_pc) arm_load_imm_32bit(ireg, new_pc)
@@ -311,8 +301,7 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
 
 #define generate_shift_right(ireg, imm) ARM_MOV_REG_IMMSHIFT(0, ireg, ireg, ARMSHIFT_LSR, imm)
 
-#define generate_shift_right_arithmetic(ireg, imm)                                                 \
-    ARM_MOV_REG_IMMSHIFT(0, ireg, ireg, ARMSHIFT_ASR, imm)
+#define generate_shift_right_arithmetic(ireg, imm) ARM_MOV_REG_IMMSHIFT(0, ireg, ireg, ARMSHIFT_ASR, imm)
 
 #define generate_rotate_right(ireg, imm) ARM_MOV_REG_IMMSHIFT(0, ireg, ireg, ARMSHIFT_ROR, imm)
 
@@ -330,293 +319,257 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
 
 #define generate_xor_imm(ireg, imm, imm_ror) ARM_EOR_REG_IMM(0, ireg, ireg, imm, imm_ror)
 
-#define generate_add_reg_reg_imm(ireg_dest, ireg_src, imm, imm_ror)                                \
-    ARM_ADD_REG_IMM(0, ireg_dest, ireg_src, imm, imm_ror)
+#define generate_add_reg_reg_imm(ireg_dest, ireg_src, imm, imm_ror) ARM_ADD_REG_IMM(0, ireg_dest, ireg_src, imm, imm_ror)
 
 #define generate_and_imm(ireg, imm, imm_ror) ARM_AND_REG_IMM(0, ireg, ireg, imm, imm_ror)
 
-#define generate_mov(ireg_dest, ireg_src)                                                          \
-    if (ireg_dest != ireg_src)                                                                     \
-    {                                                                                              \
-        ARM_MOV_REG_REG(0, ireg_dest, ireg_src);                                                   \
+#define generate_mov(ireg_dest, ireg_src)                                                                                                                                                              \
+    if (ireg_dest != ireg_src) {                                                                                                                                                                       \
+        ARM_MOV_REG_REG(0, ireg_dest, ireg_src);                                                                                                                                                       \
     }
 
-#define generate_function_call(function_location)                                                  \
-    ARM_BL(0, arm_relative_offset(translation_ptr, function_location))
+#define generate_function_call(function_location) ARM_BL(0, arm_relative_offset(translation_ptr, function_location))
 
 #define generate_exit_block() ARM_BX(0, ARMREG_LR)
 
 // The branch target is to be filled in later (thus a 0 for now)
 
-#define generate_branch_filler(condition_code, writeback_location)                                 \
-    (writeback_location) = translation_ptr;                                                        \
+#define generate_branch_filler(condition_code, writeback_location)                                                                                                                                     \
+    (writeback_location) = translation_ptr;                                                                                                                                                            \
     ARM_B_COND(0, condition_code, 0)
 
 #define generate_update_pc(new_pc) generate_load_pc(reg_a0, new_pc)
 
-#define generate_cycle_update()                                                                    \
-    if (cycle_count)                                                                               \
-    {                                                                                              \
-        if (cycle_count >> 8)                                                                      \
-        {                                                                                          \
-            ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count >> 8) & 0xFF,                  \
-                            arm_imm_lsl_to_rot(8));                                                \
-        }                                                                                          \
-        ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count & 0xFF), 0);                       \
-        cycle_count = 0;                                                                           \
+#define generate_cycle_update()                                                                                                                                                                        \
+    if (cycle_count) {                                                                                                                                                                                 \
+        if (cycle_count >> 8) {                                                                                                                                                                        \
+            ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count >> 8) & 0xFF, arm_imm_lsl_to_rot(8));                                                                                              \
+        }                                                                                                                                                                                              \
+        ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count & 0xFF), 0);                                                                                                                           \
+        cycle_count = 0;                                                                                                                                                                               \
     }
 
-#define generate_cycle_update_flag_set()                                                           \
-    if (cycle_count >> 8)                                                                          \
-    {                                                                                              \
-        ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count >> 8) & 0xFF,                      \
-                        arm_imm_lsl_to_rot(8));                                                    \
-    }                                                                                              \
-    generate_save_flags();                                                                         \
-    ARM_ADDS_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count & 0xFF), 0);                          \
+#define generate_cycle_update_flag_set()                                                                                                                                                               \
+    if (cycle_count >> 8) {                                                                                                                                                                            \
+        ARM_ADD_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count >> 8) & 0xFF, arm_imm_lsl_to_rot(8));                                                                                                  \
+    }                                                                                                                                                                                                  \
+    generate_save_flags();                                                                                                                                                                             \
+    ARM_ADDS_REG_IMM(0, reg_cycles, reg_cycles, (cycle_count & 0xFF), 0);                                                                                                                              \
     cycle_count = 0
 
-#define generate_branch_patch_conditional(dest, offset)                                            \
-    *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
+#define generate_branch_patch_conditional(dest, offset) *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
 
-#define generate_branch_patch_unconditional(dest, offset)                                          \
-    *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
+#define generate_branch_patch_unconditional(dest, offset) *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
 
 // A different function is called for idle updates because of the relative
 // location of the embedded PC. The idle version could be optimized to put
 // the CPU into halt mode too, however.
 
-#define generate_branch_idle_eliminate(writeback_location, new_pc, mode)                           \
-    generate_function_call(arm_update_gba_idle_##mode);                                            \
-    write32(new_pc);                                                                               \
+#define generate_branch_idle_eliminate(writeback_location, new_pc, mode)                                                                                                                               \
+    generate_function_call(arm_update_gba_idle_##mode);                                                                                                                                                \
+    write32(new_pc);                                                                                                                                                                                   \
     generate_branch_filler(ARMCOND_AL, writeback_location)
 
-#define generate_branch_update(writeback_location, new_pc, mode)                                   \
-    ARM_MOV_REG_IMMSHIFT(0, reg_a0, reg_cycles, ARMSHIFT_LSR, 31);                                 \
-    ARM_ADD_REG_IMMSHIFT(0, ARMREG_PC, ARMREG_PC, reg_a0, ARMSHIFT_LSL, 2);                        \
-    write32(new_pc);                                                                               \
-    generate_function_call(arm_update_gba_##mode);                                                 \
+#define generate_branch_update(writeback_location, new_pc, mode)                                                                                                                                       \
+    ARM_MOV_REG_IMMSHIFT(0, reg_a0, reg_cycles, ARMSHIFT_LSR, 31);                                                                                                                                     \
+    ARM_ADD_REG_IMMSHIFT(0, ARMREG_PC, ARMREG_PC, reg_a0, ARMSHIFT_LSL, 2);                                                                                                                            \
+    write32(new_pc);                                                                                                                                                                                   \
+    generate_function_call(arm_update_gba_##mode);                                                                                                                                                     \
     generate_branch_filler(ARMCOND_AL, writeback_location)
 
-#define generate_branch_no_cycle_update(writeback_location, new_pc, mode)                          \
-    if (pc == idle_loop_target_pc)                                                                 \
-    {                                                                                              \
-        generate_branch_idle_eliminate(writeback_location, new_pc, mode);                          \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        generate_branch_update(writeback_location, new_pc, mode);                                  \
+#define generate_branch_no_cycle_update(writeback_location, new_pc, mode)                                                                                                                              \
+    if (pc == idle_loop_target_pc) {                                                                                                                                                                   \
+        generate_branch_idle_eliminate(writeback_location, new_pc, mode);                                                                                                                              \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        generate_branch_update(writeback_location, new_pc, mode);                                                                                                                                      \
     }
 
-#define generate_branch_cycle_update(writeback_location, new_pc, mode)                             \
-    generate_cycle_update();                                                                       \
+#define generate_branch_cycle_update(writeback_location, new_pc, mode)                                                                                                                                 \
+    generate_cycle_update();                                                                                                                                                                           \
     generate_branch_no_cycle_update(writeback_location, new_pc, mode)
 
 // a0 holds the destination
 
-#define generate_indirect_branch_no_cycle_update(type)                                             \
-    ARM_B(0, arm_relative_offset(translation_ptr, arm_indirect_branch_##type))
+#define generate_indirect_branch_no_cycle_update(type) ARM_B(0, arm_relative_offset(translation_ptr, arm_indirect_branch_##type))
 
-#define generate_indirect_branch_cycle_update(type)                                                \
-    generate_cycle_update();                                                                       \
+#define generate_indirect_branch_cycle_update(type)                                                                                                                                                    \
+    generate_cycle_update();                                                                                                                                                                           \
     generate_indirect_branch_no_cycle_update(type)
 
 #define generate_block_prologue()
 
-#define generate_block_extra_vars_arm()                                                            \
-    void generate_indirect_branch_arm()                                                            \
-    {                                                                                              \
-        if (condition == 0x0E)                                                                     \
-        {                                                                                          \
-            generate_cycle_update();                                                               \
-        }                                                                                          \
-        generate_indirect_branch_no_cycle_update(arm);                                             \
-    }                                                                                              \
-                                                                                                   \
-    void generate_indirect_branch_dual()                                                           \
-    {                                                                                              \
-        if (condition == 0x0E)                                                                     \
-        {                                                                                          \
-            generate_cycle_update();                                                               \
-        }                                                                                          \
-        generate_indirect_branch_no_cycle_update(dual_arm);                                        \
-    }                                                                                              \
-                                                                                                   \
-    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                           \
-    {                                                                                              \
-        uint32_t reg_use = arm_register_allocation[reg_index];                                          \
-        if (reg_use == mem_reg)                                                                    \
-        {                                                                                          \
-            ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
-            return scratch_reg;                                                                    \
-        }                                                                                          \
-                                                                                                   \
-        return reg_use;                                                                            \
-    }                                                                                              \
-                                                                                                   \
-    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                         \
-    {                                                                                              \
-        if (reg_index == 15)                                                                       \
-        {                                                                                          \
-            generate_load_pc(scratch_reg, pc + pc_offset);                                         \
-            return scratch_reg;                                                                    \
-        }                                                                                          \
-        return prepare_load_reg(scratch_reg, reg_index);                                           \
-    }                                                                                              \
-                                                                                                   \
-    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                          \
-    {                                                                                              \
-        uint32_t reg_use = arm_register_allocation[reg_index];                                          \
-        if (reg_use == mem_reg)                                                                    \
-            return scratch_reg;                                                                    \
-                                                                                                   \
-        return reg_use;                                                                            \
-    }                                                                                              \
-                                                                                                   \
-    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                        \
-    {                                                                                              \
-        if (arm_register_allocation[reg_index] == mem_reg)                                         \
-        {                                                                                          \
-            ARM_STR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void complete_store_reg_pc_no_flags(uint32_t scratch_reg, uint32_t reg_index)                            \
-    {                                                                                              \
-        if (reg_index == 15)                                                                       \
-        {                                                                                          \
-            generate_indirect_branch_arm();                                                        \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            complete_store_reg(scratch_reg, reg_index);                                            \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void complete_store_reg_pc_flags(uint32_t scratch_reg, uint32_t reg_index)                               \
-    {                                                                                              \
-        if (reg_index == 15)                                                                       \
-        {                                                                                          \
-            if (condition == 0x0E)                                                                 \
-            {                                                                                      \
-                generate_cycle_update();                                                           \
-            }                                                                                      \
-            generate_function_call(execute_spsr_restore);                                          \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            complete_store_reg(scratch_reg, reg_index);                                            \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                \
-    {                                                                                              \
-        int32_t load_src = arm_register_allocation[reg_index];                                         \
-        if (load_src != mem_reg)                                                                   \
-        {                                                                                          \
-            ARM_MOV_REG_REG(0, ireg, load_src);                                                    \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            ARM_LDR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                   \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                               \
-    {                                                                                              \
-        int32_t store_dest = arm_register_allocation[reg_index];                                       \
-        if (store_dest != mem_reg)                                                                 \
-        {                                                                                          \
-            ARM_MOV_REG_REG(0, store_dest, ireg);                                                  \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            ARM_STR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                   \
-        }                                                                                          \
+#define generate_block_extra_vars_arm()                                                                                                                                                                \
+    void generate_indirect_branch_arm()                                                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        if (condition == 0x0E) {                                                                                                                                                                       \
+            generate_cycle_update();                                                                                                                                                                   \
+        }                                                                                                                                                                                              \
+        generate_indirect_branch_no_cycle_update(arm);                                                                                                                                                 \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void generate_indirect_branch_dual()                                                                                                                                                               \
+    {                                                                                                                                                                                                  \
+        if (condition == 0x0E) {                                                                                                                                                                       \
+            generate_cycle_update();                                                                                                                                                                   \
+        }                                                                                                                                                                                              \
+        generate_indirect_branch_no_cycle_update(dual_arm);                                                                                                                                            \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        uint32_t reg_use = arm_register_allocation[reg_index];                                                                                                                                         \
+        if (reg_use == mem_reg) {                                                                                                                                                                      \
+            ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                \
+            return scratch_reg;                                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        return reg_use;                                                                                                                                                                                \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                                                                                                         \
+    {                                                                                                                                                                                                  \
+        if (reg_index == 15) {                                                                                                                                                                         \
+            generate_load_pc(scratch_reg, pc + pc_offset);                                                                                                                                             \
+            return scratch_reg;                                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+        return prepare_load_reg(scratch_reg, reg_index);                                                                                                                                               \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                               \
+    {                                                                                                                                                                                                  \
+        uint32_t reg_use = arm_register_allocation[reg_index];                                                                                                                                         \
+        if (reg_use == mem_reg)                                                                                                                                                                        \
+            return scratch_reg;                                                                                                                                                                        \
+                                                                                                                                                                                                       \
+        return reg_use;                                                                                                                                                                                \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        if (arm_register_allocation[reg_index] == mem_reg) {                                                                                                                                           \
+            ARM_STR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void complete_store_reg_pc_no_flags(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                      \
+    {                                                                                                                                                                                                  \
+        if (reg_index == 15) {                                                                                                                                                                         \
+            generate_indirect_branch_arm();                                                                                                                                                            \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            complete_store_reg(scratch_reg, reg_index);                                                                                                                                                \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void complete_store_reg_pc_flags(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                         \
+    {                                                                                                                                                                                                  \
+        if (reg_index == 15) {                                                                                                                                                                         \
+            if (condition == 0x0E) {                                                                                                                                                                   \
+                generate_cycle_update();                                                                                                                                                               \
+            }                                                                                                                                                                                          \
+            generate_function_call(execute_spsr_restore);                                                                                                                                              \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            complete_store_reg(scratch_reg, reg_index);                                                                                                                                                \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                                                                                                          \
+    {                                                                                                                                                                                                  \
+        int32_t load_src = arm_register_allocation[reg_index];                                                                                                                                         \
+        if (load_src != mem_reg) {                                                                                                                                                                     \
+            ARM_MOV_REG_REG(0, ireg, load_src);                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            ARM_LDR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                       \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                                                                                                                         \
+    {                                                                                                                                                                                                  \
+        int32_t store_dest = arm_register_allocation[reg_index];                                                                                                                                       \
+        if (store_dest != mem_reg) {                                                                                                                                                                   \
+            ARM_MOV_REG_REG(0, store_dest, ireg);                                                                                                                                                      \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            ARM_STR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                       \
+        }                                                                                                                                                                                              \
     }
 
-#define generate_block_extra_vars_thumb()                                                          \
-    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                           \
-    {                                                                                              \
-        uint32_t reg_use = thumb_register_allocation[reg_index];                                        \
-        if (reg_use == mem_reg)                                                                    \
-        {                                                                                          \
-            ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
-            return scratch_reg;                                                                    \
-        }                                                                                          \
-                                                                                                   \
-        return reg_use;                                                                            \
-    }                                                                                              \
-                                                                                                   \
-    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                         \
-    {                                                                                              \
-        if (reg_index == 15)                                                                       \
-        {                                                                                          \
-            generate_load_pc(scratch_reg, pc + pc_offset);                                         \
-            return scratch_reg;                                                                    \
-        }                                                                                          \
-        return prepare_load_reg(scratch_reg, reg_index);                                           \
-    }                                                                                              \
-                                                                                                   \
-    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                          \
-    {                                                                                              \
-        uint32_t reg_use = thumb_register_allocation[reg_index];                                        \
-        if (reg_use == mem_reg)                                                                    \
-            return scratch_reg;                                                                    \
-                                                                                                   \
-        return reg_use;                                                                            \
-    }                                                                                              \
-                                                                                                   \
-    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                        \
-    {                                                                                              \
-        if (thumb_register_allocation[reg_index] == mem_reg)                                       \
-        {                                                                                          \
-            ARM_STR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                \
-    {                                                                                              \
-        int32_t load_src = thumb_register_allocation[reg_index];                                       \
-        if (load_src != mem_reg)                                                                   \
-        {                                                                                          \
-            ARM_MOV_REG_REG(0, ireg, load_src);                                                    \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            ARM_LDR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                   \
-        }                                                                                          \
-    }                                                                                              \
-                                                                                                   \
-    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                               \
-    {                                                                                              \
-        int32_t store_dest = thumb_register_allocation[reg_index];                                     \
-        if (store_dest != mem_reg)                                                                 \
-        {                                                                                          \
-            ARM_MOV_REG_REG(0, store_dest, ireg);                                                  \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            ARM_STR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                   \
-        }                                                                                          \
+#define generate_block_extra_vars_thumb()                                                                                                                                                              \
+    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        uint32_t reg_use = thumb_register_allocation[reg_index];                                                                                                                                       \
+        if (reg_use == mem_reg) {                                                                                                                                                                      \
+            ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                \
+            return scratch_reg;                                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        return reg_use;                                                                                                                                                                                \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                                                                                                         \
+    {                                                                                                                                                                                                  \
+        if (reg_index == 15) {                                                                                                                                                                         \
+            generate_load_pc(scratch_reg, pc + pc_offset);                                                                                                                                             \
+            return scratch_reg;                                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+        return prepare_load_reg(scratch_reg, reg_index);                                                                                                                                               \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                               \
+    {                                                                                                                                                                                                  \
+        uint32_t reg_use = thumb_register_allocation[reg_index];                                                                                                                                       \
+        if (reg_use == mem_reg)                                                                                                                                                                        \
+            return scratch_reg;                                                                                                                                                                        \
+                                                                                                                                                                                                       \
+        return reg_use;                                                                                                                                                                                \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        if (thumb_register_allocation[reg_index] == mem_reg) {                                                                                                                                         \
+            ARM_STR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                                                                                                          \
+    {                                                                                                                                                                                                  \
+        int32_t load_src = thumb_register_allocation[reg_index];                                                                                                                                       \
+        if (load_src != mem_reg) {                                                                                                                                                                     \
+            ARM_MOV_REG_REG(0, ireg, load_src);                                                                                                                                                        \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            ARM_LDR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                       \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                                                                                                                         \
+    {                                                                                                                                                                                                  \
+        int32_t store_dest = thumb_register_allocation[reg_index];                                                                                                                                     \
+        if (store_dest != mem_reg) {                                                                                                                                                                   \
+            ARM_MOV_REG_REG(0, store_dest, ireg);                                                                                                                                                      \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            ARM_STR_IMM(0, ireg, reg_base, (reg_base_offset + (reg_index * 4)));                                                                                                                       \
+        }                                                                                                                                                                                              \
     }
 
 uint8_t *last_rom_translation_ptr = rom_translation_cache;
 uint8_t *last_ram_translation_ptr = ram_translation_cache;
 uint8_t *last_bios_translation_ptr = bios_translation_cache;
 
-#define translate_invalidate_dcache_one(which)                                                     \
-    if (which##_translation_ptr > last_##which##_translation_ptr)                                  \
-    {                                                                                              \
-        flush_cache(last_##which##_translation_ptr, which##_translation_ptr - last_##which##_translation_ptr);             \
-        flush_cache(last_##which##_translation_ptr, 32);                 \
-        last_##which##_translation_ptr = which##_translation_ptr;                                  \
+#define translate_invalidate_dcache_one(which)                                                                                                                                                         \
+    if (which##_translation_ptr > last_##which##_translation_ptr) {                                                                                                                                    \
+        flush_cache(last_##which##_translation_ptr, which##_translation_ptr - last_##which##_translation_ptr);                                                                                         \
+        flush_cache(last_##which##_translation_ptr, 32);                                                                                                                                               \
+        last_##which##_translation_ptr = which##_translation_ptr;                                                                                                                                      \
     }
 
-#define translate_invalidate_dcache()                                                              \
-    {                                                                                              \
-        translate_invalidate_dcache_one(rom) translate_invalidate_dcache_one(ram)                  \
-            translate_invalidate_dcache_one(bios)                                                  \
+#define translate_invalidate_dcache()                                                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        translate_invalidate_dcache_one(rom) translate_invalidate_dcache_one(ram) translate_invalidate_dcache_one(bios)                                                                                \
     }
 
 #define invalidate_icache_region(addr, size) flush_cache(addr, size)
@@ -627,32 +580,27 @@ uint8_t *last_bios_translation_ptr = bios_translation_cache;
 // This is pretty infrequent (returning from interrupt handlers, et al) so
 // probably not worth optimizing for.
 
-#define check_for_interrupts()                                                                     \
-    if ((io_registers[REG_IE] & io_registers[REG_IF]) && io_registers[REG_IME] &&                  \
-        ((reg[REG_CPSR] & 0x80) == 0))                                                             \
-    {                                                                                              \
-        reg_mode[MODE_IRQ][6] = pc + 4;                                                            \
-        spsr[MODE_IRQ] = reg[REG_CPSR];                                                            \
-        reg[REG_CPSR] = 0xD2;                                                                      \
-        pc = 0x00000018;                                                                           \
-        set_cpu_mode(MODE_IRQ);                                                                    \
+#define check_for_interrupts()                                                                                                                                                                         \
+    if ((io_registers[REG_IE] & io_registers[REG_IF]) && io_registers[REG_IME] && ((reg[REG_CPSR] & 0x80) == 0)) {                                                                                     \
+        reg_mode[MODE_IRQ][6] = pc + 4;                                                                                                                                                                \
+        spsr[MODE_IRQ] = reg[REG_CPSR];                                                                                                                                                                \
+        reg[REG_CPSR] = 0xD2;                                                                                                                                                                          \
+        pc = 0x00000018;                                                                                                                                                                               \
+        set_cpu_mode(MODE_IRQ);                                                                                                                                                                        \
     }
 
-#define generate_load_reg_pc(ireg, reg_index, pc_offset)                                           \
-    if (reg_index == 15)                                                                           \
-    {                                                                                              \
-        generate_load_pc(ireg, pc + pc_offset);                                                    \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        generate_load_reg(ireg, reg_index);                                                        \
+#define generate_load_reg_pc(ireg, reg_index, pc_offset)                                                                                                                                               \
+    if (reg_index == 15) {                                                                                                                                                                             \
+        generate_load_pc(ireg, pc + pc_offset);                                                                                                                                                        \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        generate_load_reg(ireg, reg_index);                                                                                                                                                            \
     }
 
-#define generate_store_reg_pc_no_flags(ireg, reg_index)                                            \
-    generate_store_reg(ireg, reg_index);                                                           \
-    if (reg_index == 15)                                                                           \
-    {                                                                                              \
-        generate_indirect_branch_arm();                                                            \
+#define generate_store_reg_pc_no_flags(ireg, reg_index)                                                                                                                                                \
+    generate_store_reg(ireg, reg_index);                                                                                                                                                               \
+    if (reg_index == 15) {                                                                                                                                                                             \
+        generate_indirect_branch_arm();                                                                                                                                                                \
     }
 
 uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
@@ -663,15 +611,13 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
     return pc;
 }
 
-#define generate_store_reg_pc_flags(ireg, reg_index)                                               \
-    generate_store_reg(ireg, reg_index);                                                           \
-    if (reg_index == 15)                                                                           \
-    {                                                                                              \
-        if (condition == 0x0E)                                                                     \
-        {                                                                                          \
-            generate_cycle_update();                                                               \
-        }                                                                                          \
-        generate_function_call(execute_spsr_restore);                                              \
+#define generate_store_reg_pc_flags(ireg, reg_index)                                                                                                                                                   \
+    generate_store_reg(ireg, reg_index);                                                                                                                                                               \
+    if (reg_index == 15) {                                                                                                                                                                             \
+        if (condition == 0x0E) {                                                                                                                                                                       \
+            generate_cycle_update();                                                                                                                                                                   \
+        }                                                                                                                                                                                              \
+        generate_function_call(execute_spsr_restore);                                                                                                                                                  \
     }
 
 #define generate_load_flags() /*  ARM_MSR_REG(0, ARM_PSR_F, reg_flags, ARM_CPSR) */
@@ -699,84 +645,59 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 #define condition_opposite_al ARMCOND_NV
 #define condition_opposite_nv ARMCOND_AL
 
-#define generate_branch(mode)                                                                      \
-    {                                                                                              \
-        generate_branch_cycle_update(block_exits[block_exit_position].branch_source,               \
-                                     block_exits[block_exit_position].branch_target, mode);        \
-        block_exit_position++;                                                                     \
+#define generate_branch(mode)                                                                                                                                                                          \
+    {                                                                                                                                                                                                  \
+        generate_branch_cycle_update(block_exits[block_exit_position].branch_source, block_exits[block_exit_position].branch_target, mode);                                                            \
+        block_exit_position++;                                                                                                                                                                         \
     }
 
-#define generate_op_and_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_AND_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_and_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_AND_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_orr_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_ORR_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_orr_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_ORR_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_eor_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_EOR_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_eor_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_EOR_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_bic_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_BIC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_bic_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_BIC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_sub_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_SUB_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_sub_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_SUB_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_rsb_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_RSB_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_rsb_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_RSB_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_sbc_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_SBC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_sbc_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_SBC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_rsc_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_RSC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_rsc_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_RSC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_add_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_ADD_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_add_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_ADD_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_adc_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_ADC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_adc_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_ADC_REG_IMMSHIFT(0, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_mov_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_MOV_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
+#define generate_op_mov_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_MOV_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
 
-#define generate_op_mvn_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    ARM_MVN_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
+#define generate_op_mvn_reg_immshift(_rd, _rn, _rm, shift_type, shift) ARM_MVN_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
 
-#define generate_op_and_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_AND_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_and_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_AND_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_orr_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_ORR_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_orr_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_ORR_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_eor_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_EOR_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_eor_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_EOR_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_bic_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_BIC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_bic_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_BIC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_sub_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_SUB_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_sub_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_SUB_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_rsb_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_RSB_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_rsb_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_RSB_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_sbc_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_SBC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_sbc_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_SBC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_rsc_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_RSC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_rsc_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_RSC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_add_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_ADD_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_add_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_ADD_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_adc_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_ADC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_adc_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_ADC_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_mov_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_MOV_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
+#define generate_op_mov_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_MOV_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
 
-#define generate_op_mvn_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    ARM_MVN_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
+#define generate_op_mvn_reg_regshift(_rd, _rn, _rm, shift_type, _rs) ARM_MVN_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
 
 #define generate_op_and_imm(_rd, _rn) ARM_AND_REG_IMM(0, _rd, _rn, imm, imm_ror)
 
@@ -802,157 +723,114 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 
 #define generate_op_mvn_imm(_rd, _rn) ARM_MVN_REG_IMM(0, _rd, imm, imm_ror)
 
-#define generate_op_reg_immshift_lflags(name, _rd, _rn, _rm, st, shift)                            \
-    ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, shift)
+#define generate_op_reg_immshift_lflags(name, _rd, _rn, _rm, st, shift) ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, shift)
 
-#define generate_op_reg_immshift_aflags(name, _rd, _rn, _rm, st, shift)                            \
-    ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, shift)
+#define generate_op_reg_immshift_aflags(name, _rd, _rn, _rm, st, shift) ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, shift)
 
-#define generate_op_reg_immshift_aflags_load_c(name, _rd, _rn, _rm, st, sh)                        \
-    ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, sh)
+#define generate_op_reg_immshift_aflags_load_c(name, _rd, _rn, _rm, st, sh) ARM_##name##_REG_IMMSHIFT(0, _rd, _rn, _rm, st, sh)
 
-#define generate_op_reg_immshift_uflags(name, _rd, _rm, shift_type, shift)                         \
-    ARM_##name##_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
+#define generate_op_reg_immshift_uflags(name, _rd, _rm, shift_type, shift) ARM_##name##_REG_IMMSHIFT(0, _rd, _rm, shift_type, shift)
 
-#define generate_op_reg_immshift_tflags(name, _rn, _rm, shift_type, shift)                         \
-    ARM_##name##_REG_IMMSHIFT(0, _rn, _rm, shift_type, shift)
+#define generate_op_reg_immshift_tflags(name, _rn, _rm, shift_type, shift) ARM_##name##_REG_IMMSHIFT(0, _rn, _rm, shift_type, shift)
 
-#define generate_op_reg_regshift_lflags(name, _rd, _rn, _rm, shift_type, _rs)                      \
-    ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_reg_regshift_lflags(name, _rd, _rn, _rm, shift_type, _rs) ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_reg_regshift_aflags(name, _rd, _rn, _rm, st, _rs)                              \
-    ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, st, _rs)
+#define generate_op_reg_regshift_aflags(name, _rd, _rn, _rm, st, _rs) ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, st, _rs)
 
-#define generate_op_reg_regshift_aflags_load_c(name, _rd, _rn, _rm, st, _rs)                       \
-    ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, st, _rs)
+#define generate_op_reg_regshift_aflags_load_c(name, _rd, _rn, _rm, st, _rs) ARM_##name##_REG_REGSHIFT(0, _rd, _rn, _rm, st, _rs)
 
-#define generate_op_reg_regshift_uflags(name, _rd, _rm, shift_type, _rs)                           \
-    ARM_##name##_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
+#define generate_op_reg_regshift_uflags(name, _rd, _rm, shift_type, _rs) ARM_##name##_REG_REGSHIFT(0, _rd, _rm, shift_type, _rs)
 
-#define generate_op_reg_regshift_tflags(name, _rn, _rm, shift_type, _rs)                           \
-    ARM_##name##_REG_REGSHIFT(0, _rn, _rm, shift_type, _rs)
+#define generate_op_reg_regshift_tflags(name, _rn, _rm, shift_type, _rs) ARM_##name##_REG_REGSHIFT(0, _rn, _rm, shift_type, _rs)
 
 #define generate_op_imm_lflags(name, _rd, _rn) ARM_##name##_REG_IMM(0, _rd, _rn, imm, imm_ror)
 
 #define generate_op_imm_aflags(name, _rd, _rn) ARM_##name##_REG_IMM(0, _rd, _rn, imm, imm_ror)
 
-#define generate_op_imm_aflags_load_c(name, _rd, _rn)                                              \
-    ARM_##name##_REG_IMM(0, _rd, _rn, imm, imm_ror)
+#define generate_op_imm_aflags_load_c(name, _rd, _rn) ARM_##name##_REG_IMM(0, _rd, _rn, imm, imm_ror)
 
 #define generate_op_imm_uflags(name, _rd) ARM_##name##_REG_IMM(0, _rd, imm, imm_ror)
 
 #define generate_op_imm_tflags(name, _rn) ARM_##name##_REG_IMM(0, _rn, imm, imm_ror)
 
-#define generate_op_ands_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_lflags(ANDS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_ands_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_lflags(ANDS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_orrs_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_lflags(ORRS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_orrs_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_lflags(ORRS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_eors_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_lflags(EORS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_eors_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_lflags(EORS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_bics_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_lflags(BICS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_bics_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_lflags(BICS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_subs_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_aflags(SUBS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_subs_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_aflags(SUBS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_rsbs_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_aflags(RSBS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_rsbs_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_aflags(RSBS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_sbcs_reg_immshift(_rd, _rn, _rm, st, shift)                                    \
-    generate_op_reg_immshift_aflags_load_c(SBCS, _rd, _rn, _rm, st, shift)
+#define generate_op_sbcs_reg_immshift(_rd, _rn, _rm, st, shift) generate_op_reg_immshift_aflags_load_c(SBCS, _rd, _rn, _rm, st, shift)
 
-#define generate_op_rscs_reg_immshift(_rd, _rn, _rm, st, shift)                                    \
-    generate_op_reg_immshift_aflags_load_c(RSCS, _rd, _rn, _rm, st, shift)
+#define generate_op_rscs_reg_immshift(_rd, _rn, _rm, st, shift) generate_op_reg_immshift_aflags_load_c(RSCS, _rd, _rn, _rm, st, shift)
 
-#define generate_op_adds_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_aflags(ADDS, _rd, _rn, _rm, shift_type, shift)
+#define generate_op_adds_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_aflags(ADDS, _rd, _rn, _rm, shift_type, shift)
 
-#define generate_op_adcs_reg_immshift(_rd, _rn, _rm, st, shift)                                    \
-    generate_op_reg_immshift_aflags_load_c(ADCS, _rd, _rn, _rm, st, shift)
+#define generate_op_adcs_reg_immshift(_rd, _rn, _rm, st, shift) generate_op_reg_immshift_aflags_load_c(ADCS, _rd, _rn, _rm, st, shift)
 
-#define generate_op_movs_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_uflags(MOVS, _rd, _rm, shift_type, shift)
+#define generate_op_movs_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_uflags(MOVS, _rd, _rm, shift_type, shift)
 
-#define generate_op_mvns_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_op_reg_immshift_uflags(MVNS, _rd, _rm, shift_type, shift)
+#define generate_op_mvns_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_uflags(MVNS, _rd, _rm, shift_type, shift)
 
 // The reg operand is in reg_rm, not reg_rn like expected, so rsbs isn't
 // being used here. When rsbs is fully inlined it can be used with the
 // apropriate operands.
 
-#define generate_op_neg_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    {                                                                                              \
-        generate_load_imm(reg_rn, 0, 0);                                                           \
-        generate_op_subs_reg_immshift(_rd, reg_rn, _rm, ARMSHIFT_LSL, 0);                          \
+#define generate_op_neg_reg_immshift(_rd, _rn, _rm, shift_type, shift)                                                                                                                                 \
+    {                                                                                                                                                                                                  \
+        generate_load_imm(reg_rn, 0, 0);                                                                                                                                                               \
+        generate_op_subs_reg_immshift(_rd, reg_rn, _rm, ARMSHIFT_LSL, 0);                                                                                                                              \
     }
 
-#define generate_op_muls_reg_immshift(_rd, _rn, _rm, shift_type, shift)                            \
-    generate_load_flags();                                                                         \
-    ARM_MULS(0, _rd, _rn, _rm);                                                                    \
+#define generate_op_muls_reg_immshift(_rd, _rn, _rm, shift_type, shift)                                                                                                                                \
+    generate_load_flags();                                                                                                                                                                             \
+    ARM_MULS(0, _rd, _rn, _rm);                                                                                                                                                                        \
     generate_store_flags()
 
-#define generate_op_cmp_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    generate_op_reg_immshift_tflags(CMP, _rn, _rm, shift_type, shift)
+#define generate_op_cmp_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_tflags(CMP, _rn, _rm, shift_type, shift)
 
-#define generate_op_cmn_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    generate_op_reg_immshift_tflags(CMN, _rn, _rm, shift_type, shift)
+#define generate_op_cmn_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_tflags(CMN, _rn, _rm, shift_type, shift)
 
-#define generate_op_tst_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    generate_op_reg_immshift_tflags(TST, _rn, _rm, shift_type, shift)
+#define generate_op_tst_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_tflags(TST, _rn, _rm, shift_type, shift)
 
-#define generate_op_teq_reg_immshift(_rd, _rn, _rm, shift_type, shift)                             \
-    generate_op_reg_immshift_tflags(TEQ, _rn, _rm, shift_type, shift)
+#define generate_op_teq_reg_immshift(_rd, _rn, _rm, shift_type, shift) generate_op_reg_immshift_tflags(TEQ, _rn, _rm, shift_type, shift)
 
-#define generate_op_ands_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_lflags(ANDS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_ands_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_lflags(ANDS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_orrs_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_lflags(ORRS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_orrs_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_lflags(ORRS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_eors_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_lflags(EORS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_eors_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_lflags(EORS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_bics_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_lflags(BICS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_bics_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_lflags(BICS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_subs_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_aflags(SUBS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_subs_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_aflags(SUBS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_rsbs_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_aflags(RSBS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_rsbs_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_aflags(RSBS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_sbcs_reg_regshift(_rd, _rn, _rm, st, _rs)                                      \
-    generate_op_reg_regshift_aflags_load_c(SBCS, _rd, _rn, _rm, st, _rs)
+#define generate_op_sbcs_reg_regshift(_rd, _rn, _rm, st, _rs) generate_op_reg_regshift_aflags_load_c(SBCS, _rd, _rn, _rm, st, _rs)
 
-#define generate_op_rscs_reg_regshift(_rd, _rn, _rm, st, _rs)                                      \
-    generate_op_reg_regshift_aflags_load_c(RSCS, _rd, _rn, _rm, st, _rs)
+#define generate_op_rscs_reg_regshift(_rd, _rn, _rm, st, _rs) generate_op_reg_regshift_aflags_load_c(RSCS, _rd, _rn, _rm, st, _rs)
 
-#define generate_op_adds_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_aflags(ADDS, _rd, _rn, _rm, shift_type, _rs)
+#define generate_op_adds_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_aflags(ADDS, _rd, _rn, _rm, shift_type, _rs)
 
-#define generate_op_adcs_reg_regshift(_rd, _rn, _rm, st, _rs)                                      \
-    generate_op_reg_regshift_aflags_load_c(ADCS, _rd, _rn, _rm, st, _rs)
+#define generate_op_adcs_reg_regshift(_rd, _rn, _rm, st, _rs) generate_op_reg_regshift_aflags_load_c(ADCS, _rd, _rn, _rm, st, _rs)
 
-#define generate_op_movs_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_uflags(MOVS, _rd, _rm, shift_type, _rs)
+#define generate_op_movs_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_uflags(MOVS, _rd, _rm, shift_type, _rs)
 
-#define generate_op_mvns_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                              \
-    generate_op_reg_regshift_uflags(MVNS, _rd, _rm, shift_type, _rs)
+#define generate_op_mvns_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_uflags(MVNS, _rd, _rm, shift_type, _rs)
 
-#define generate_op_cmp_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    generate_op_reg_regshift_tflags(CMP, _rn, _rm, shift_type, _rs)
+#define generate_op_cmp_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_tflags(CMP, _rn, _rm, shift_type, _rs)
 
-#define generate_op_cmn_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    generate_op_reg_regshift_tflags(CMN, _rn, _rm, shift_type, _rs)
+#define generate_op_cmn_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_tflags(CMN, _rn, _rm, shift_type, _rs)
 
-#define generate_op_tst_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    generate_op_reg_regshift_tflags(TST, _rn, _rm, shift_type, _rs)
+#define generate_op_tst_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_tflags(TST, _rn, _rm, shift_type, _rs)
 
-#define generate_op_teq_reg_regshift(_rd, _rn, _rm, shift_type, _rs)                               \
-    generate_op_reg_regshift_tflags(TEQ, _rn, _rm, shift_type, _rs)
+#define generate_op_teq_reg_regshift(_rd, _rn, _rm, shift_type, _rs) generate_op_reg_regshift_tflags(TEQ, _rn, _rm, shift_type, _rs)
 
 #define generate_op_ands_imm(_rd, _rn) generate_op_imm_lflags(ANDS, _rd, _rn)
 
@@ -998,82 +876,78 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 
 #define complete_store_rd_no(flags_op)
 
-#define arm_generate_op_reg(name, load_op, store_op, flags_op)                                     \
-    uint32_t shift_type = (opcode >> 5) & 0x03;                                                         \
-    arm_decode_data_proc_reg();                                                                    \
-    prepare_load_rn_##load_op();                                                                   \
-    prepare_store_rd_##store_op();                                                                 \
-                                                                                                   \
-    if ((opcode >> 4) & 0x01)                                                                      \
-    {                                                                                              \
-        uint32_t rs = ((opcode >> 8) & 0x0F);                                                           \
-        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                    \
-        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 12);                                             \
-        generate_op_##name##_reg_regshift(_rd, _rn, _rm, shift_type, _rs);                         \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        uint32_t shift_imm = ((opcode >> 7) & 0x1F);                                                    \
-        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 8);                                              \
-        generate_op_##name##_reg_immshift(_rd, _rn, _rm, shift_type, shift_imm);                   \
-    }                                                                                              \
+#define arm_generate_op_reg(name, load_op, store_op, flags_op)                                                                                                                                         \
+    uint32_t shift_type = (opcode >> 5) & 0x03;                                                                                                                                                        \
+    arm_decode_data_proc_reg();                                                                                                                                                                        \
+    prepare_load_rn_##load_op();                                                                                                                                                                       \
+    prepare_store_rd_##store_op();                                                                                                                                                                     \
+                                                                                                                                                                                                       \
+    if ((opcode >> 4) & 0x01) {                                                                                                                                                                        \
+        uint32_t rs = ((opcode >> 8) & 0x0F);                                                                                                                                                          \
+        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                                                                                                                   \
+        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 12);                                                                                                                                            \
+        generate_op_##name##_reg_regshift(_rd, _rn, _rm, shift_type, _rs);                                                                                                                             \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        uint32_t shift_imm = ((opcode >> 7) & 0x1F);                                                                                                                                                   \
+        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 8);                                                                                                                                             \
+        generate_op_##name##_reg_immshift(_rd, _rn, _rm, shift_type, shift_imm);                                                                                                                       \
+    }                                                                                                                                                                                                  \
     complete_store_rd_##store_op(flags_op)
 
-#define arm_generate_op_reg_flags(name, load_op, store_op, flags_op)                               \
-    arm_generate_op_reg(name, load_op, store_op, flags_op)
+#define arm_generate_op_reg_flags(name, load_op, store_op, flags_op) arm_generate_op_reg(name, load_op, store_op, flags_op)
 
 // imm will be loaded by the called function if necessary.
 
-#define arm_generate_op_imm(name, load_op, store_op, flags_op)                                     \
-    arm_decode_data_proc_imm();                                                                    \
-    prepare_load_rn_##load_op();                                                                   \
-    prepare_store_rd_##store_op();                                                                 \
-    generate_op_##name##_imm(_rd, _rn);                                                            \
+#define arm_generate_op_imm(name, load_op, store_op, flags_op)                                                                                                                                         \
+    arm_decode_data_proc_imm();                                                                                                                                                                        \
+    prepare_load_rn_##load_op();                                                                                                                                                                       \
+    prepare_store_rd_##store_op();                                                                                                                                                                     \
+    generate_op_##name##_imm(_rd, _rn);                                                                                                                                                                \
     complete_store_rd_##store_op(flags_op)
 
-#define arm_generate_op_imm_flags(name, load_op, store_op, flags_op)                               \
-    arm_generate_op_imm(name, load_op, store_op, flags_op)
+#define arm_generate_op_imm_flags(name, load_op, store_op, flags_op) arm_generate_op_imm(name, load_op, store_op, flags_op)
 
-#define arm_data_proc(name, type, flags_op)                                                        \
-    {                                                                                              \
-        arm_generate_op_##type(name, yes, yes, flags_op);                                          \
+#define arm_data_proc(name, type, flags_op)                                                                                                                                                            \
+    {                                                                                                                                                                                                  \
+        arm_generate_op_##type(name, yes, yes, flags_op);                                                                                                                                              \
     }
 
-#define arm_data_proc_test(name, type)                                                             \
-    {                                                                                              \
-        arm_generate_op_##type(name, yes, no, no);                                                 \
+#define arm_data_proc_test(name, type)                                                                                                                                                                 \
+    {                                                                                                                                                                                                  \
+        arm_generate_op_##type(name, yes, no, no);                                                                                                                                                     \
     }
 
-#define arm_data_proc_unary(name, type, flags_op)                                                  \
-    {                                                                                              \
-        arm_generate_op_##type(name, no, yes, flags_op);                                           \
+#define arm_data_proc_unary(name, type, flags_op)                                                                                                                                                      \
+    {                                                                                                                                                                                                  \
+        arm_generate_op_##type(name, no, yes, flags_op);                                                                                                                                               \
     }
 
 #define arm_multiply_add_no_flags_no() ARM_MUL(0, _rd, _rm, _rs)
 
-#define arm_multiply_add_yes_flags_no()                                                            \
-    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                        \
+#define arm_multiply_add_yes_flags_no()                                                                                                                                                                \
+    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                                                                                                                       \
     ARM_MLA(0, _rd, _rm, _rs, _rn)
 
-#define arm_multiply_add_no_flags_yes()                                                            \
-    generate_load_flags();                                                                         \
-    ARM_MULS(0, reg_a0, reg_a0, reg_a1)                                                            \
+#define arm_multiply_add_no_flags_yes()                                                                                                                                                                \
+    generate_load_flags();                                                                                                                                                                             \
+    ARM_MULS(0, reg_a0, reg_a0, reg_a1)                                                                                                                                                                \
     generate_store_flags()
 
-#define arm_multiply_add_yes_flags_yes()                                                           \
-    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                        \
-    generate_load_flags();                                                                         \
-    ARM_MLAS(0, _rd, _rm, _rs, _rn);                                                               \
+#define arm_multiply_add_yes_flags_yes()                                                                                                                                                               \
+    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                                                                                                                       \
+    generate_load_flags();                                                                                                                                                                             \
+    ARM_MLAS(0, _rd, _rm, _rs, _rn);                                                                                                                                                                   \
     generate_store_flags()
 
-#define arm_multiply(add_op, flags)                                                                \
-    {                                                                                              \
-        arm_decode_multiply();                                                                     \
-        uint32_t _rm = prepare_load_reg(reg_a0, rm);                                                    \
-        uint32_t _rs = prepare_load_reg(reg_a1, rs);                                                    \
-        uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                   \
-        arm_multiply_add_##add_op##_flags_##flags();                                               \
-        complete_store_reg(_rd, rd);                                                               \
+#define arm_multiply(add_op, flags)                                                                                                                                                                    \
+    {                                                                                                                                                                                                  \
+        arm_decode_multiply();                                                                                                                                                                         \
+        uint32_t _rm = prepare_load_reg(reg_a0, rm);                                                                                                                                                   \
+        uint32_t _rs = prepare_load_reg(reg_a1, rs);                                                                                                                                                   \
+        uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                                                                                                                  \
+        arm_multiply_add_##add_op##_flags_##flags();                                                                                                                                                   \
+        complete_store_reg(_rd, rd);                                                                                                                                                                   \
     }
 
 #define arm_multiply_long_name_s64 SMULL
@@ -1083,38 +957,38 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 
 #define arm_multiply_long_flags_no(name) ARM_##name(0, _rdlo, _rdhi, _rm, _rs)
 
-#define arm_multiply_long_flags_yes(name)                                                          \
-    generate_load_flags();                                                                         \
-    ARM_##name##S(0, _rdlo, _rdhi, _rm, _rs);                                                      \
+#define arm_multiply_long_flags_yes(name)                                                                                                                                                              \
+    generate_load_flags();                                                                                                                                                                             \
+    ARM_##name##S(0, _rdlo, _rdhi, _rm, _rs);                                                                                                                                                          \
     generate_store_flags()
 
 #define arm_multiply_long_add_no(name)
 
-#define arm_multiply_long_add_yes(name)                                                            \
-    prepare_load_reg(reg_a0, rdlo);                                                                \
+#define arm_multiply_long_add_yes(name)                                                                                                                                                                \
+    prepare_load_reg(reg_a0, rdlo);                                                                                                                                                                    \
     prepare_load_reg(reg_a1, rdhi)
 
 #define arm_multiply_long_op(flags, name) arm_multiply_long_flags_##flags(name)
 
-#define arm_multiply_long(name, add_op, flags)                                                     \
-    {                                                                                              \
-        arm_decode_multiply_long();                                                                \
-        uint32_t _rm = prepare_load_reg(reg_a2, rm);                                                    \
-        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                    \
-        uint32_t _rdlo = prepare_store_reg(reg_a0, rdlo);                                               \
-        uint32_t _rdhi = prepare_store_reg(reg_a1, rdhi);                                               \
-        arm_multiply_long_add_##add_op(name);                                                      \
-        arm_multiply_long_op(flags, arm_multiply_long_name_##name);                                \
-        complete_store_reg(_rdlo, rdlo);                                                           \
-        complete_store_reg(_rdhi, rdhi);                                                           \
+#define arm_multiply_long(name, add_op, flags)                                                                                                                                                         \
+    {                                                                                                                                                                                                  \
+        arm_decode_multiply_long();                                                                                                                                                                    \
+        uint32_t _rm = prepare_load_reg(reg_a2, rm);                                                                                                                                                   \
+        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                                                                                                                   \
+        uint32_t _rdlo = prepare_store_reg(reg_a0, rdlo);                                                                                                                                              \
+        uint32_t _rdhi = prepare_store_reg(reg_a1, rdhi);                                                                                                                                              \
+        arm_multiply_long_add_##add_op(name);                                                                                                                                                          \
+        arm_multiply_long_op(flags, arm_multiply_long_name_##name);                                                                                                                                    \
+        complete_store_reg(_rdlo, rdlo);                                                                                                                                                               \
+        complete_store_reg(_rdhi, rdhi);                                                                                                                                                               \
     }
 
-#define arm_psr_read_cpsr()                                                                        \
-    uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                       \
-    generate_load_reg(_rd, REG_CPSR);                                                              \
-    ARM_BIC_REG_IMM(0, _rd, _rd, 0xF0, arm_imm_lsl_to_rot(24));                                    \
-    ARM_AND_REG_IMM(0, reg_flags, reg_flags, 0xF0, arm_imm_lsl_to_rot(24));                        \
-    ARM_ORR_REG_REG(0, _rd, _rd, reg_flags);                                                       \
+#define arm_psr_read_cpsr()                                                                                                                                                                            \
+    uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                                                                                                                      \
+    generate_load_reg(_rd, REG_CPSR);                                                                                                                                                                  \
+    ARM_BIC_REG_IMM(0, _rd, _rd, 0xF0, arm_imm_lsl_to_rot(24));                                                                                                                                        \
+    ARM_AND_REG_IMM(0, reg_flags, reg_flags, 0xF0, arm_imm_lsl_to_rot(24));                                                                                                                            \
+    ARM_ORR_REG_REG(0, _rd, _rd, reg_flags);                                                                                                                                                           \
     complete_store_reg(_rd, rd)
 
 #define arm_psr_read_spsr() generate_function_call(execute_read_spsr) generate_store_reg(reg_a0, rd)
@@ -1127,12 +1001,9 @@ uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t address)
 {
     reg[REG_CPSR] = _cpsr;
-    if (store_mask & 0xFF)
-    {
+    if (store_mask & 0xFF) {
         set_cpu_mode(cpu_modes[_cpsr & 0x1F]);
-        if ((io_registers[REG_IE] & io_registers[REG_IF]) && io_registers[REG_IME] &&
-            ((_cpsr & 0x80) == 0))
-        {
+        if ((io_registers[REG_IE] & io_registers[REG_IF]) && io_registers[REG_IME] && ((_cpsr & 0x80) == 0)) {
             reg_mode[MODE_IRQ][6] = address + 4;
             spsr[MODE_IRQ] = _cpsr;
             reg[REG_CPSR] = 0xD2;
@@ -1148,66 +1019,62 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define arm_psr_load_new_imm() generate_load_imm(reg_a0, imm, imm_ror)
 
-#define arm_psr_store_cpsr()                                                                       \
-    arm_load_imm_32bit(reg_a1, psr_masks[psr_field]);                                              \
-    generate_function_call(execute_store_cpsr);                                                    \
+#define arm_psr_store_cpsr()                                                                                                                                                                           \
+    arm_load_imm_32bit(reg_a1, psr_masks[psr_field]);                                                                                                                                                  \
+    generate_function_call(execute_store_cpsr);                                                                                                                                                        \
     write32(pc)
 
 #define arm_psr_store_spsr() generate_function_call(execute_store_spsr)
 
-#define arm_psr_store(op_type, psr_reg)                                                            \
-    arm_psr_load_new_##op_type();                                                                  \
+#define arm_psr_store(op_type, psr_reg)                                                                                                                                                                \
+    arm_psr_load_new_##op_type();                                                                                                                                                                      \
     arm_psr_store_##psr_reg()
 
-#define arm_psr(op_type, transfer_type, psr_reg)                                                   \
-    {                                                                                              \
-        arm_decode_psr_##op_type();                                                                \
-        arm_psr_##transfer_type(op_type, psr_reg);                                                 \
+#define arm_psr(op_type, transfer_type, psr_reg)                                                                                                                                                       \
+    {                                                                                                                                                                                                  \
+        arm_decode_psr_##op_type();                                                                                                                                                                    \
+        arm_psr_##transfer_type(op_type, psr_reg);                                                                                                                                                     \
     }
 
 // TODO: loads will need the PC passed as well for open address, however can
 // eventually be rectified with a hash table on the memory accesses
 // (same with the stores)
 
-#define arm_access_memory_load(mem_type)                                                           \
-    cycle_count += 2;                                                                              \
-    generate_function_call(execute_load_##mem_type);                                               \
-    write32((pc + 8));                                                                             \
+#define arm_access_memory_load(mem_type)                                                                                                                                                               \
+    cycle_count += 2;                                                                                                                                                                                  \
+    generate_function_call(execute_load_##mem_type);                                                                                                                                                   \
+    write32((pc + 8));                                                                                                                                                                                 \
     generate_store_reg_pc_no_flags(reg_rv, rd)
 
-#define arm_access_memory_store(mem_type)                                                          \
-    cycle_count++;                                                                                 \
-    generate_load_reg_pc(reg_a1, rd, 12);                                                          \
-    generate_function_call(execute_store_##mem_type);                                              \
+#define arm_access_memory_store(mem_type)                                                                                                                                                              \
+    cycle_count++;                                                                                                                                                                                     \
+    generate_load_reg_pc(reg_a1, rd, 12);                                                                                                                                                              \
+    generate_function_call(execute_store_##mem_type);                                                                                                                                                  \
     write32((pc + 4))
 
 // Calculate the address into a0 from _rn, _rm
 
-#define arm_access_memory_adjust_reg_sh_up(ireg)                                                   \
-    ARM_ADD_REG_IMMSHIFT(0, ireg, _rn, _rm, ((opcode >> 5) & 0x03), ((opcode >> 7) & 0x1F))
+#define arm_access_memory_adjust_reg_sh_up(ireg) ARM_ADD_REG_IMMSHIFT(0, ireg, _rn, _rm, ((opcode >> 5) & 0x03), ((opcode >> 7) & 0x1F))
 
-#define arm_access_memory_adjust_reg_sh_down(ireg)                                                 \
-    ARM_SUB_REG_IMMSHIFT(0, ireg, _rn, _rm, ((opcode >> 5) & 0x03), ((opcode >> 7) & 0x1F))
+#define arm_access_memory_adjust_reg_sh_down(ireg) ARM_SUB_REG_IMMSHIFT(0, ireg, _rn, _rm, ((opcode >> 5) & 0x03), ((opcode >> 7) & 0x1F))
 
 #define arm_access_memory_adjust_reg_up(ireg) ARM_ADD_REG_REG(0, ireg, _rn, _rm)
 
 #define arm_access_memory_adjust_reg_down(ireg) ARM_SUB_REG_REG(0, ireg, _rn, _rm)
 
-#define arm_access_memory_adjust_imm(op, ireg)                                                     \
-    {                                                                                              \
-        uint32_t stores[4];                                                                             \
-        uint32_t rotations[4];                                                                          \
-        uint32_t store_count = arm_disect_imm_32bit(offset, stores, rotations);                         \
-                                                                                                   \
-        if (store_count > 1)                                                                       \
-        {                                                                                          \
-            ARM_##op##_REG_IMM(0, ireg, _rn, stores[0], rotations[0]);                             \
-            ARM_##op##_REG_IMM(0, ireg, ireg, stores[1], rotations[1]);                            \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            ARM_##op##_REG_IMM(0, ireg, _rn, stores[0], rotations[0]);                             \
-        }                                                                                          \
+#define arm_access_memory_adjust_imm(op, ireg)                                                                                                                                                         \
+    {                                                                                                                                                                                                  \
+        uint32_t stores[4];                                                                                                                                                                            \
+        uint32_t rotations[4];                                                                                                                                                                         \
+        uint32_t store_count = arm_disect_imm_32bit(offset, stores, rotations);                                                                                                                        \
+                                                                                                                                                                                                       \
+        if (store_count > 1) {                                                                                                                                                                         \
+            ARM_##op##_REG_IMM(0, ireg, _rn, stores[0], rotations[0]);                                                                                                                                 \
+            ARM_##op##_REG_IMM(0, ireg, ireg, stores[1], rotations[1]);                                                                                                                                \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            ARM_##op##_REG_IMM(0, ireg, _rn, stores[0], rotations[0]);                                                                                                                                 \
+        }                                                                                                                                                                                              \
     }
 
 #define arm_access_memory_adjust_imm_up(ireg) arm_access_memory_adjust_imm(ADD, ireg)
@@ -1216,83 +1083,79 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define arm_access_memory_pre(type, direction) arm_access_memory_adjust_##type##_##direction(reg_a0)
 
-#define arm_access_memory_pre_wb(type, direction)                                                  \
-    arm_access_memory_adjust_##type##_##direction(reg_a0);                                         \
+#define arm_access_memory_pre_wb(type, direction)                                                                                                                                                      \
+    arm_access_memory_adjust_##type##_##direction(reg_a0);                                                                                                                                             \
     generate_store_reg(reg_a0, rn)
 
-#define arm_access_memory_post(type, direction)                                                    \
-    uint32_t _rn_dest = prepare_store_reg(reg_a1, rn);                                                  \
-    if (_rn != reg_a0)                                                                             \
-    {                                                                                              \
-        generate_load_reg(reg_a0, rn);                                                             \
-    }                                                                                              \
-    arm_access_memory_adjust_##type##_##direction(_rn_dest);                                       \
+#define arm_access_memory_post(type, direction)                                                                                                                                                        \
+    uint32_t _rn_dest = prepare_store_reg(reg_a1, rn);                                                                                                                                                 \
+    if (_rn != reg_a0) {                                                                                                                                                                               \
+        generate_load_reg(reg_a0, rn);                                                                                                                                                                 \
+    }                                                                                                                                                                                                  \
+    arm_access_memory_adjust_##type##_##direction(_rn_dest);                                                                                                                                           \
     complete_store_reg(_rn_dest, rn)
 
-#define arm_data_trans_reg(adjust_op, direction)                                                   \
-    arm_decode_data_trans_reg();                                                                   \
-    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
-    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                        \
+#define arm_data_trans_reg(adjust_op, direction)                                                                                                                                                       \
+    arm_decode_data_trans_reg();                                                                                                                                                                       \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                                                                                                                 \
+    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                                                                                                                       \
     arm_access_memory_##adjust_op(reg_sh, direction)
 
-#define arm_data_trans_imm(adjust_op, direction)                                                   \
-    arm_decode_data_trans_imm();                                                                   \
-    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+#define arm_data_trans_imm(adjust_op, direction)                                                                                                                                                       \
+    arm_decode_data_trans_imm();                                                                                                                                                                       \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                                                                                                                 \
     arm_access_memory_##adjust_op(imm, direction)
 
-#define arm_data_trans_half_reg(adjust_op, direction)                                              \
-    arm_decode_half_trans_r();                                                                     \
-    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
-    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                        \
+#define arm_data_trans_half_reg(adjust_op, direction)                                                                                                                                                  \
+    arm_decode_half_trans_r();                                                                                                                                                                         \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                                                                                                                 \
+    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                                                                                                                       \
     arm_access_memory_##adjust_op(reg, direction)
 
-#define arm_data_trans_half_imm(adjust_op, direction)                                              \
-    arm_decode_half_trans_of();                                                                    \
-    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+#define arm_data_trans_half_imm(adjust_op, direction)                                                                                                                                                  \
+    arm_decode_half_trans_of();                                                                                                                                                                        \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                                                                                                                 \
     arm_access_memory_##adjust_op(imm, direction)
 
-#define arm_access_memory(access_type, direction, adjust_op, mem_type, offset_type)                \
-    {                                                                                              \
-        arm_data_trans_##offset_type(adjust_op, direction);                                        \
-        arm_access_memory_##access_type(mem_type);                                                 \
+#define arm_access_memory(access_type, direction, adjust_op, mem_type, offset_type)                                                                                                                    \
+    {                                                                                                                                                                                                  \
+        arm_data_trans_##offset_type(adjust_op, direction);                                                                                                                                            \
+        arm_access_memory_##access_type(mem_type);                                                                                                                                                     \
     }
 
 #define word_bit_count(word) (bit_count[word >> 8] + bit_count[word & 0xFF])
 
 #define sprint_no(access_type, pre_op, post_op, wb)
 
-#define sprint_yes(access_type, pre_op, post_op, wb)                                               \
-    printf("sbit on %s %s %s %s\n", #access_type, #pre_op, #post_op, #wb)
+#define sprint_yes(access_type, pre_op, post_op, wb) printf("sbit on %s %s %s %s\n", #access_type, #pre_op, #post_op, #wb)
 
 // TODO: Make these use cached registers. Implement iwram_stack_optimize.
 
-#define arm_block_memory_load()                                                                    \
-    generate_function_call(execute_load_u32);                                                      \
-    write32((pc + 8));                                                                             \
+#define arm_block_memory_load()                                                                                                                                                                        \
+    generate_function_call(execute_load_u32);                                                                                                                                                          \
+    write32((pc + 8));                                                                                                                                                                                 \
     generate_store_reg(reg_rv, i)
 
-#define arm_block_memory_store()                                                                   \
-    generate_load_reg_pc(reg_a1, i, 8);                                                            \
+#define arm_block_memory_store()                                                                                                                                                                       \
+    generate_load_reg_pc(reg_a1, i, 8);                                                                                                                                                                \
     generate_function_call(execute_store_u32_safe)
 
 #define arm_block_memory_final_load() arm_block_memory_load()
 
-#define arm_block_memory_final_store()                                                             \
-    generate_load_reg_pc(reg_a1, i, 12);                                                           \
-    generate_function_call(execute_store_u32);                                                     \
+#define arm_block_memory_final_store()                                                                                                                                                                 \
+    generate_load_reg_pc(reg_a1, i, 12);                                                                                                                                                               \
+    generate_function_call(execute_store_u32);                                                                                                                                                         \
     write32((pc + 4))
 
 #define arm_block_memory_adjust_pc_store()
 
-#define arm_block_memory_adjust_pc_load()                                                          \
-    if (reg_list & 0x8000)                                                                         \
-    {                                                                                              \
-        generate_mov(reg_a0, reg_rv);                                                              \
-        generate_indirect_branch_arm();                                                            \
+#define arm_block_memory_adjust_pc_load()                                                                                                                                                              \
+    if (reg_list & 0x8000) {                                                                                                                                                                           \
+        generate_mov(reg_a0, reg_rv);                                                                                                                                                                  \
+        generate_indirect_branch_arm();                                                                                                                                                                \
     }
 
-#define arm_block_memory_offset_down_a()                                                           \
-    generate_sub_imm(reg_s0, ((word_bit_count(reg_list) * 4) - 4), 0)
+#define arm_block_memory_offset_down_a() generate_sub_imm(reg_s0, ((word_bit_count(reg_list) * 4) - 4), 0)
 
 #define arm_block_memory_offset_down_b() generate_sub_imm(reg_s0, (word_bit_count(reg_list) * 4), 0)
 
@@ -1300,187 +1163,175 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define arm_block_memory_offset_up() generate_add_imm(reg_s0, 4, 0)
 
-#define arm_block_memory_writeback_down()                                                          \
-    generate_load_reg(reg_a0, rn);                                                                 \
-    generate_sub_imm(reg_a0, (word_bit_count(reg_list) * 4), 0);                                   \
+#define arm_block_memory_writeback_down()                                                                                                                                                              \
+    generate_load_reg(reg_a0, rn);                                                                                                                                                                     \
+    generate_sub_imm(reg_a0, (word_bit_count(reg_list) * 4), 0);                                                                                                                                       \
     generate_store_reg(reg_a0, rn)
 
-#define arm_block_memory_writeback_up()                                                            \
-    generate_load_reg(reg_a0, rn);                                                                 \
-    generate_add_imm(reg_a0, (word_bit_count(reg_list) * 4), 0);                                   \
+#define arm_block_memory_writeback_up()                                                                                                                                                                \
+    generate_load_reg(reg_a0, rn);                                                                                                                                                                     \
+    generate_add_imm(reg_a0, (word_bit_count(reg_list) * 4), 0);                                                                                                                                       \
     generate_store_reg(reg_a0, rn)
 
 #define arm_block_memory_writeback_no()
 
 // Only emit writeback if the register is not in the list
 
-#define arm_block_memory_writeback_load(writeback_type)                                            \
-    if (!((reg_list >> rn) & 0x01))                                                                \
-    {                                                                                              \
-        arm_block_memory_writeback_##writeback_type();                                             \
+#define arm_block_memory_writeback_load(writeback_type)                                                                                                                                                \
+    if (!((reg_list >> rn) & 0x01)) {                                                                                                                                                                  \
+        arm_block_memory_writeback_##writeback_type();                                                                                                                                                 \
     }
 
-#define arm_block_memory_writeback_store(writeback_type)                                           \
-    arm_block_memory_writeback_##writeback_type()
+#define arm_block_memory_writeback_store(writeback_type) arm_block_memory_writeback_##writeback_type()
 
-#define arm_block_memory(access_type, offset_type, writeback_type, s_bit)                          \
-    {                                                                                              \
-        arm_decode_block_trans();                                                                  \
-        uint32_t offset = 0;                                                                            \
-        uint32_t i;                                                                                     \
-                                                                                                   \
-        generate_load_reg(reg_s0, rn);                                                             \
-        arm_block_memory_offset_##offset_type();                                                   \
-        arm_block_memory_writeback_##access_type(writeback_type);                                  \
-        ARM_BIC_REG_IMM(0, reg_s0, reg_s0, 0x03, 0);                                               \
-                                                                                                   \
-        for (i = 0; i < 16; i++)                                                                   \
-        {                                                                                          \
-            if ((reg_list >> i) & 0x01)                                                            \
-            {                                                                                      \
-                cycle_count++;                                                                     \
-                generate_add_reg_reg_imm(reg_a0, reg_s0, offset, 0);                               \
-                if (reg_list & ~((2 << i) - 1))                                                    \
-                {                                                                                  \
-                    arm_block_memory_##access_type();                                              \
-                    offset += 4;                                                                   \
-                }                                                                                  \
-                else                                                                               \
-                {                                                                                  \
-                    arm_block_memory_final_##access_type();                                        \
-                    break;                                                                         \
-                }                                                                                  \
-            }                                                                                      \
-        }                                                                                          \
-                                                                                                   \
-        arm_block_memory_adjust_pc_##access_type();                                                \
+#define arm_block_memory(access_type, offset_type, writeback_type, s_bit)                                                                                                                              \
+    {                                                                                                                                                                                                  \
+        arm_decode_block_trans();                                                                                                                                                                      \
+        uint32_t offset = 0;                                                                                                                                                                           \
+        uint32_t i;                                                                                                                                                                                    \
+                                                                                                                                                                                                       \
+        generate_load_reg(reg_s0, rn);                                                                                                                                                                 \
+        arm_block_memory_offset_##offset_type();                                                                                                                                                       \
+        arm_block_memory_writeback_##access_type(writeback_type);                                                                                                                                      \
+        ARM_BIC_REG_IMM(0, reg_s0, reg_s0, 0x03, 0);                                                                                                                                                   \
+                                                                                                                                                                                                       \
+        for (i = 0; i < 16; i++) {                                                                                                                                                                     \
+            if ((reg_list >> i) & 0x01) {                                                                                                                                                              \
+                cycle_count++;                                                                                                                                                                         \
+                generate_add_reg_reg_imm(reg_a0, reg_s0, offset, 0);                                                                                                                                   \
+                if (reg_list & ~((2 << i) - 1)) {                                                                                                                                                      \
+                    arm_block_memory_##access_type();                                                                                                                                                  \
+                    offset += 4;                                                                                                                                                                       \
+                }                                                                                                                                                                                      \
+                else {                                                                                                                                                                                 \
+                    arm_block_memory_final_##access_type();                                                                                                                                            \
+                    break;                                                                                                                                                                             \
+                }                                                                                                                                                                                      \
+            }                                                                                                                                                                                          \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        arm_block_memory_adjust_pc_##access_type();                                                                                                                                                    \
     }
 
-#define arm_swap(type)                                                                             \
-    {                                                                                              \
-        arm_decode_swap();                                                                         \
-        cycle_count += 3;                                                                          \
-        generate_load_reg(reg_a0, rn);                                                             \
-        generate_function_call(execute_load_##type);                                               \
-        write32((pc + 8));                                                                         \
-        generate_mov(reg_s0, reg_rv);                                                              \
-        generate_load_reg(reg_a0, rn);                                                             \
-        generate_load_reg(reg_a1, rm);                                                             \
-        generate_function_call(execute_store_##type);                                              \
-        write32((pc + 4));                                                                         \
-        generate_store_reg(reg_s0, rd);                                                            \
+#define arm_swap(type)                                                                                                                                                                                 \
+    {                                                                                                                                                                                                  \
+        arm_decode_swap();                                                                                                                                                                             \
+        cycle_count += 3;                                                                                                                                                                              \
+        generate_load_reg(reg_a0, rn);                                                                                                                                                                 \
+        generate_function_call(execute_load_##type);                                                                                                                                                   \
+        write32((pc + 8));                                                                                                                                                                             \
+        generate_mov(reg_s0, reg_rv);                                                                                                                                                                  \
+        generate_load_reg(reg_a0, rn);                                                                                                                                                                 \
+        generate_load_reg(reg_a1, rm);                                                                                                                                                                 \
+        generate_function_call(execute_store_##type);                                                                                                                                                  \
+        write32((pc + 4));                                                                                                                                                                             \
+        generate_store_reg(reg_s0, rd);                                                                                                                                                                \
     }
 
-#define thumb_generate_op_reg(name, _rd, _rs, _rn)                                                 \
-    uint32_t __rm = prepare_load_reg(reg_rm, _rn);                                                      \
+#define thumb_generate_op_reg(name, _rd, _rs, _rn)                                                                                                                                                     \
+    uint32_t __rm = prepare_load_reg(reg_rm, _rn);                                                                                                                                                     \
     generate_op_##name##_reg_immshift(__rd, __rn, __rm, ARMSHIFT_LSL, 0)
 
-#define thumb_generate_op_imm(name, _rd, _rs, imm_)                                                \
-    {                                                                                              \
-        uint32_t imm_ror = 0;                                                                           \
-        generate_op_##name##_imm(__rd, __rn);                                                      \
+#define thumb_generate_op_imm(name, _rd, _rs, imm_)                                                                                                                                                    \
+    {                                                                                                                                                                                                  \
+        uint32_t imm_ror = 0;                                                                                                                                                                          \
+        generate_op_##name##_imm(__rd, __rn);                                                                                                                                                          \
     }
 
-#define thumb_data_proc(type, name, op_type, _rd, _rs, _rn)                                        \
-    {                                                                                              \
-        thumb_decode_##type();                                                                     \
-        uint32_t __rn = prepare_load_reg(reg_rn, _rs);                                                  \
-        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
-        thumb_generate_op_##op_type(name, _rd, _rs, _rn);                                          \
-        complete_store_reg(__rd, _rd);                                                             \
+#define thumb_data_proc(type, name, op_type, _rd, _rs, _rn)                                                                                                                                            \
+    {                                                                                                                                                                                                  \
+        thumb_decode_##type();                                                                                                                                                                         \
+        uint32_t __rn = prepare_load_reg(reg_rn, _rs);                                                                                                                                                 \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                                                                                                                \
+        thumb_generate_op_##op_type(name, _rd, _rs, _rn);                                                                                                                                              \
+        complete_store_reg(__rd, _rd);                                                                                                                                                                 \
     }
 
-#define thumb_data_proc_test(type, name, op_type, _rd, _rs)                                        \
-    {                                                                                              \
-        thumb_decode_##type();                                                                     \
-        uint32_t __rn = prepare_load_reg(reg_rn, _rd);                                                  \
-        thumb_generate_op_##op_type(name, 0, _rd, _rs);                                            \
+#define thumb_data_proc_test(type, name, op_type, _rd, _rs)                                                                                                                                            \
+    {                                                                                                                                                                                                  \
+        thumb_decode_##type();                                                                                                                                                                         \
+        uint32_t __rn = prepare_load_reg(reg_rn, _rd);                                                                                                                                                 \
+        thumb_generate_op_##op_type(name, 0, _rd, _rs);                                                                                                                                                \
     }
 
-#define thumb_data_proc_unary(type, name, op_type, _rd, _rs)                                       \
-    {                                                                                              \
-        thumb_decode_##type();                                                                     \
-        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
-        thumb_generate_op_##op_type(name, _rd, 0, _rs);                                            \
-        complete_store_reg(__rd, _rd);                                                             \
+#define thumb_data_proc_unary(type, name, op_type, _rd, _rs)                                                                                                                                           \
+    {                                                                                                                                                                                                  \
+        thumb_decode_##type();                                                                                                                                                                         \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                                                                                                                \
+        thumb_generate_op_##op_type(name, _rd, 0, _rs);                                                                                                                                                \
+        complete_store_reg(__rd, _rd);                                                                                                                                                                 \
     }
 
-#define complete_store_reg_pc_thumb()                                                              \
-    if (rd == 15)                                                                                  \
-    {                                                                                              \
-        generate_indirect_branch_cycle_update(thumb);                                              \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        complete_store_reg(_rd, rd);                                                               \
+#define complete_store_reg_pc_thumb()                                                                                                                                                                  \
+    if (rd == 15) {                                                                                                                                                                                    \
+        generate_indirect_branch_cycle_update(thumb);                                                                                                                                                  \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        complete_store_reg(_rd, rd);                                                                                                                                                                   \
     }
 
-#define thumb_data_proc_hi(name)                                                                   \
-    {                                                                                              \
-        thumb_decode_hireg_op();                                                                   \
-        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
-        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
-        generate_op_##name##_reg_immshift(_rd, _rd, _rs, ARMSHIFT_LSL, 0);                         \
-        complete_store_reg_pc_thumb();                                                             \
+#define thumb_data_proc_hi(name)                                                                                                                                                                       \
+    {                                                                                                                                                                                                  \
+        thumb_decode_hireg_op();                                                                                                                                                                       \
+        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                                                                                                                             \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                                                                                                                             \
+        generate_op_##name##_reg_immshift(_rd, _rd, _rs, ARMSHIFT_LSL, 0);                                                                                                                             \
+        complete_store_reg_pc_thumb();                                                                                                                                                                 \
     }
 
-#define thumb_data_proc_test_hi(name)                                                              \
-    {                                                                                              \
-        thumb_decode_hireg_op();                                                                   \
-        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
-        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
-        generate_op_##name##_reg_immshift(0, _rd, _rs, ARMSHIFT_LSL, 0);                           \
+#define thumb_data_proc_test_hi(name)                                                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        thumb_decode_hireg_op();                                                                                                                                                                       \
+        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                                                                                                                             \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                                                                                                                             \
+        generate_op_##name##_reg_immshift(0, _rd, _rs, ARMSHIFT_LSL, 0);                                                                                                                               \
     }
 
-#define thumb_data_proc_mov_hi()                                                                   \
-    {                                                                                              \
-        thumb_decode_hireg_op();                                                                   \
-        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
-        uint32_t _rd = prepare_store_reg(reg_rd, rd);                                                   \
-        ARM_MOV_REG_REG(0, _rd, _rs);                                                              \
-        complete_store_reg_pc_thumb();                                                             \
+#define thumb_data_proc_mov_hi()                                                                                                                                                                       \
+    {                                                                                                                                                                                                  \
+        thumb_decode_hireg_op();                                                                                                                                                                       \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                                                                                                                             \
+        uint32_t _rd = prepare_store_reg(reg_rd, rd);                                                                                                                                                  \
+        ARM_MOV_REG_REG(0, _rd, _rs);                                                                                                                                                                  \
+        complete_store_reg_pc_thumb();                                                                                                                                                                 \
     }
 
-#define thumb_load_pc(_rd)                                                                         \
-    {                                                                                              \
-        thumb_decode_imm();                                                                        \
-        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
-        generate_load_pc(__rd, (((pc & ~2) + 4) + (imm * 4)));                                     \
-        complete_store_reg(__rd, _rd);                                                             \
+#define thumb_load_pc(_rd)                                                                                                                                                                             \
+    {                                                                                                                                                                                                  \
+        thumb_decode_imm();                                                                                                                                                                            \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                                                                                                                \
+        generate_load_pc(__rd, (((pc & ~2) + 4) + (imm * 4)));                                                                                                                                         \
+        complete_store_reg(__rd, _rd);                                                                                                                                                                 \
     }
 
-#define thumb_load_sp(_rd)                                                                         \
-    {                                                                                              \
-        thumb_decode_imm();                                                                        \
-        uint32_t __sp = prepare_load_reg(reg_a0, REG_SP);                                               \
-        uint32_t __rd = prepare_store_reg(reg_a0, _rd);                                                 \
-        ARM_ADD_REG_IMM(0, __rd, __sp, imm, arm_imm_lsl_to_rot(2));                                \
-        complete_store_reg(__rd, _rd);                                                             \
+#define thumb_load_sp(_rd)                                                                                                                                                                             \
+    {                                                                                                                                                                                                  \
+        thumb_decode_imm();                                                                                                                                                                            \
+        uint32_t __sp = prepare_load_reg(reg_a0, REG_SP);                                                                                                                                              \
+        uint32_t __rd = prepare_store_reg(reg_a0, _rd);                                                                                                                                                \
+        ARM_ADD_REG_IMM(0, __rd, __sp, imm, arm_imm_lsl_to_rot(2));                                                                                                                                    \
+        complete_store_reg(__rd, _rd);                                                                                                                                                                 \
     }
 
 #define thumb_adjust_sp_up() ARM_ADD_REG_IMM(0, _sp, _sp, imm, arm_imm_lsl_to_rot(2))
 
 #define thumb_adjust_sp_down() ARM_SUB_REG_IMM(0, _sp, _sp, imm, arm_imm_lsl_to_rot(2))
 
-#define thumb_adjust_sp(direction)                                                                 \
-    {                                                                                              \
-        thumb_decode_add_sp();                                                                     \
-        uint32_t _sp = prepare_load_reg(reg_a0, REG_SP);                                                \
-        thumb_adjust_sp_##direction();                                                             \
-        complete_store_reg(_sp, REG_SP);                                                           \
+#define thumb_adjust_sp(direction)                                                                                                                                                                     \
+    {                                                                                                                                                                                                  \
+        thumb_decode_add_sp();                                                                                                                                                                         \
+        uint32_t _sp = prepare_load_reg(reg_a0, REG_SP);                                                                                                                                               \
+        thumb_adjust_sp_##direction();                                                                                                                                                                 \
+        complete_store_reg(_sp, REG_SP);                                                                                                                                                               \
     }
 
-#define generate_op_lsl_reg(_rd, _rm, _rs)                                                         \
-    generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_LSL, _rs)
+#define generate_op_lsl_reg(_rd, _rm, _rs) generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_LSL, _rs)
 
-#define generate_op_lsr_reg(_rd, _rm, _rs)                                                         \
-    generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_LSR, _rs)
+#define generate_op_lsr_reg(_rd, _rm, _rs) generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_LSR, _rs)
 
-#define generate_op_asr_reg(_rd, _rm, _rs)                                                         \
-    generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_ASR, _rs)
+#define generate_op_asr_reg(_rd, _rm, _rs) generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_ASR, _rs)
 
-#define generate_op_ror_reg(_rd, _rm, _rs)                                                         \
-    generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_ROR, _rs)
+#define generate_op_ror_reg(_rd, _rm, _rs) generate_op_movs_reg_regshift(_rd, 0, _rm, ARMSHIFT_ROR, _rs)
 
 #define generate_op_lsl_imm(_rd, _rm) generate_op_movs_reg_immshift(_rd, 0, _rm, ARMSHIFT_LSL, imm)
 
@@ -1490,58 +1341,57 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define generate_op_ror_imm(_rd, _rm) generate_op_movs_reg_immshift(_rd, 0, _rm, ARMSHIFT_ROR, imm)
 
-#define generate_shift_reg(op_type)                                                                \
-    uint32_t __rm = prepare_load_reg(reg_rd, rd);                                                       \
-    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                       \
+#define generate_shift_reg(op_type)                                                                                                                                                                    \
+    uint32_t __rm = prepare_load_reg(reg_rd, rd);                                                                                                                                                      \
+    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                                                                                                                      \
     generate_op_##op_type##_reg(__rd, __rm, __rs)
 
-#define generate_shift_imm(op_type)                                                                \
-    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                       \
+#define generate_shift_imm(op_type)                                                                                                                                                                    \
+    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                                                                                                                      \
     generate_op_##op_type##_imm(__rd, __rs)
 
-#define thumb_shift(decode_type, op_type, value_type)                                              \
-    {                                                                                              \
-        thumb_decode_##decode_type();                                                              \
-        uint32_t __rd = prepare_store_reg(reg_rd, rd);                                                  \
-        generate_shift_##value_type(op_type);                                                      \
-        complete_store_reg(__rd, rd);                                                              \
+#define thumb_shift(decode_type, op_type, value_type)                                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        thumb_decode_##decode_type();                                                                                                                                                                  \
+        uint32_t __rd = prepare_store_reg(reg_rd, rd);                                                                                                                                                 \
+        generate_shift_##value_type(op_type);                                                                                                                                                          \
+        complete_store_reg(__rd, rd);                                                                                                                                                                  \
     }
 
 // Operation types: imm, mem_reg, mem_imm
 
-#define thumb_access_memory_load(mem_type, _rd)                                                    \
-    cycle_count += 2;                                                                              \
-    generate_function_call(execute_load_##mem_type);                                               \
-    write32((pc + 4));                                                                             \
+#define thumb_access_memory_load(mem_type, _rd)                                                                                                                                                        \
+    cycle_count += 2;                                                                                                                                                                                  \
+    generate_function_call(execute_load_##mem_type);                                                                                                                                                   \
+    write32((pc + 4));                                                                                                                                                                                 \
     generate_store_reg(reg_rv, _rd)
 
-#define thumb_access_memory_store(mem_type, _rd)                                                   \
-    cycle_count++;                                                                                 \
-    generate_load_reg(reg_a1, _rd);                                                                \
-    generate_function_call(execute_store_##mem_type);                                              \
+#define thumb_access_memory_store(mem_type, _rd)                                                                                                                                                       \
+    cycle_count++;                                                                                                                                                                                     \
+    generate_load_reg(reg_a1, _rd);                                                                                                                                                                    \
+    generate_function_call(execute_store_##mem_type);                                                                                                                                                  \
     write32((pc + 2))
 
-#define thumb_access_memory_generate_address_pc_relative(offset, _rb, _ro)                         \
-    generate_load_pc(reg_a0, (offset))
+#define thumb_access_memory_generate_address_pc_relative(offset, _rb, _ro) generate_load_pc(reg_a0, (offset))
 
-#define thumb_access_memory_generate_address_reg_imm(offset, _rb, _ro)                             \
-    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
+#define thumb_access_memory_generate_address_reg_imm(offset, _rb, _ro)                                                                                                                                 \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                                                                                                                     \
     ARM_ADD_REG_IMM(0, reg_a0, __rb, offset, 0)
 
-#define thumb_access_memory_generate_address_reg_imm_sp(offset, _rb, _ro)                          \
-    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
+#define thumb_access_memory_generate_address_reg_imm_sp(offset, _rb, _ro)                                                                                                                              \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                                                                                                                     \
     ARM_ADD_REG_IMM(0, reg_a0, __rb, offset, arm_imm_lsl_to_rot(2))
 
-#define thumb_access_memory_generate_address_reg_reg(offset, _rb, _ro)                             \
-    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
-    uint32_t __ro = prepare_load_reg(reg_a1, _ro);                                                      \
+#define thumb_access_memory_generate_address_reg_reg(offset, _rb, _ro)                                                                                                                                 \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                                                                                                                     \
+    uint32_t __ro = prepare_load_reg(reg_a1, _ro);                                                                                                                                                     \
     ARM_ADD_REG_REG(0, reg_a0, __rb, __ro)
 
-#define thumb_access_memory(access_type, op_type, _rd, _rb, _ro, address_type, offset, mem_type)   \
-    {                                                                                              \
-        thumb_decode_##op_type();                                                                  \
-        thumb_access_memory_generate_address_##address_type(offset, _rb, _ro);                     \
-        thumb_access_memory_##access_type(mem_type, _rd);                                          \
+#define thumb_access_memory(access_type, op_type, _rd, _rb, _ro, address_type, offset, mem_type)                                                                                                       \
+    {                                                                                                                                                                                                  \
+        thumb_decode_##op_type();                                                                                                                                                                      \
+        thumb_access_memory_generate_address_##address_type(offset, _rb, _ro);                                                                                                                         \
+        thumb_access_memory_##access_type(mem_type, _rd);                                                                                                                                              \
     }
 
 // TODO: Make these use cached registers. Implement iwram_stack_optimize.
@@ -1550,24 +1400,23 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define thumb_block_address_preadjust_down() generate_sub_imm(reg_s0, (bit_count[reg_list] * 4), 0)
 
-#define thumb_block_address_preadjust_push_lr()                                                    \
-    generate_sub_imm(reg_s0, ((bit_count[reg_list] + 1) * 4), 0)
+#define thumb_block_address_preadjust_push_lr() generate_sub_imm(reg_s0, ((bit_count[reg_list] + 1) * 4), 0)
 
 #define thumb_block_address_preadjust_no()
 
 #define thumb_block_address_postadjust_no(base_reg) generate_store_reg(reg_s0, base_reg)
 
-#define thumb_block_address_postadjust_up(base_reg)                                                \
-    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                        \
+#define thumb_block_address_postadjust_up(base_reg)                                                                                                                                                    \
+    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                                                                                                                            \
     generate_store_reg(reg_a0, base_reg)
 
-#define thumb_block_address_postadjust_down(base_reg)                                              \
-    generate_mov(reg_a0, reg_s0);                                                                  \
-    generate_sub_imm(reg_a0, (bit_count[reg_list] * 4), 0);                                        \
+#define thumb_block_address_postadjust_down(base_reg)                                                                                                                                                  \
+    generate_mov(reg_a0, reg_s0);                                                                                                                                                                      \
+    generate_sub_imm(reg_a0, (bit_count[reg_list] * 4), 0);                                                                                                                                            \
     generate_store_reg(reg_a0, base_reg)
 
-#define thumb_block_address_postadjust_pop_pc(base_reg)                                            \
-    generate_add_reg_reg_imm(reg_a0, reg_s0, ((bit_count[reg_list] + 1) * 4), 0);                  \
+#define thumb_block_address_postadjust_pop_pc(base_reg)                                                                                                                                                \
+    generate_add_reg_reg_imm(reg_a0, reg_s0, ((bit_count[reg_list] + 1) * 4), 0);                                                                                                                      \
     generate_store_reg(reg_a0, base_reg)
 
 #define thumb_block_address_postadjust_push_lr(base_reg) generate_store_reg(reg_s0, base_reg)
@@ -1578,32 +1427,32 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define thumb_block_memory_extra_down()
 
-#define thumb_block_memory_extra_pop_pc()                                                          \
-    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                        \
-    generate_function_call(execute_load_u32);                                                      \
-    write32((pc + 4));                                                                             \
-    generate_mov(reg_a0, reg_rv);                                                                  \
+#define thumb_block_memory_extra_pop_pc()                                                                                                                                                              \
+    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                                                                                                                            \
+    generate_function_call(execute_load_u32);                                                                                                                                                          \
+    write32((pc + 4));                                                                                                                                                                                 \
+    generate_mov(reg_a0, reg_rv);                                                                                                                                                                      \
     generate_indirect_branch_cycle_update(thumb)
 
-#define thumb_block_memory_extra_push_lr(base_reg)                                                 \
-    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                        \
-    generate_load_reg(reg_a1, REG_LR);                                                             \
+#define thumb_block_memory_extra_push_lr(base_reg)                                                                                                                                                     \
+    generate_add_reg_reg_imm(reg_a0, reg_s0, (bit_count[reg_list] * 4), 0);                                                                                                                            \
+    generate_load_reg(reg_a1, REG_LR);                                                                                                                                                                 \
     generate_function_call(execute_store_u32_safe)
 
-#define thumb_block_memory_load()                                                                  \
-    generate_function_call(execute_load_u32);                                                      \
-    write32((pc + 4));                                                                             \
+#define thumb_block_memory_load()                                                                                                                                                                      \
+    generate_function_call(execute_load_u32);                                                                                                                                                          \
+    write32((pc + 4));                                                                                                                                                                                 \
     generate_store_reg(reg_rv, i)
 
-#define thumb_block_memory_store()                                                                 \
-    generate_load_reg(reg_a1, i);                                                                  \
+#define thumb_block_memory_store()                                                                                                                                                                     \
+    generate_load_reg(reg_a1, i);                                                                                                                                                                      \
     generate_function_call(execute_store_u32_safe)
 
 #define thumb_block_memory_final_load() thumb_block_memory_load()
 
-#define thumb_block_memory_final_store()                                                           \
-    generate_load_reg(reg_a1, i);                                                                  \
-    generate_function_call(execute_store_u32);                                                     \
+#define thumb_block_memory_final_store()                                                                                                                                                               \
+    generate_load_reg(reg_a1, i);                                                                                                                                                                      \
+    generate_function_call(execute_store_u32);                                                                                                                                                         \
     write32((pc + 2))
 
 #define thumb_block_memory_final_no(access_type) thumb_block_memory_final_##access_type()
@@ -1616,105 +1465,100 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
 
 #define thumb_block_memory_final_pop_pc(access_type) thumb_block_memory_##access_type()
 
-#define thumb_block_memory(access_type, pre_op, post_op, base_reg)                                 \
-    {                                                                                              \
-        thumb_decode_rlist();                                                                      \
-        uint32_t i;                                                                                     \
-        uint32_t offset = 0;                                                                            \
-                                                                                                   \
-        generate_load_reg(reg_s0, base_reg);                                                       \
-        ARM_BIC_REG_IMM(0, reg_s0, reg_s0, 0x03, 0);                                               \
-        thumb_block_address_preadjust_##pre_op();                                                  \
-        thumb_block_address_postadjust_##post_op(base_reg);                                        \
-                                                                                                   \
-        for (i = 0; i < 8; i++)                                                                    \
-        {                                                                                          \
-            if ((reg_list >> i) & 0x01)                                                            \
-            {                                                                                      \
-                cycle_count++;                                                                     \
-                generate_add_reg_reg_imm(reg_a0, reg_s0, offset, 0);                               \
-                if (reg_list & ~((2 << i) - 1))                                                    \
-                {                                                                                  \
-                    thumb_block_memory_##access_type();                                            \
-                    offset += 4;                                                                   \
-                }                                                                                  \
-                else                                                                               \
-                {                                                                                  \
-                    thumb_block_memory_final_##post_op(access_type);                               \
-                    break;                                                                         \
-                }                                                                                  \
-            }                                                                                      \
-        }                                                                                          \
-                                                                                                   \
-        thumb_block_memory_extra_##post_op();                                                      \
+#define thumb_block_memory(access_type, pre_op, post_op, base_reg)                                                                                                                                     \
+    {                                                                                                                                                                                                  \
+        thumb_decode_rlist();                                                                                                                                                                          \
+        uint32_t i;                                                                                                                                                                                    \
+        uint32_t offset = 0;                                                                                                                                                                           \
+                                                                                                                                                                                                       \
+        generate_load_reg(reg_s0, base_reg);                                                                                                                                                           \
+        ARM_BIC_REG_IMM(0, reg_s0, reg_s0, 0x03, 0);                                                                                                                                                   \
+        thumb_block_address_preadjust_##pre_op();                                                                                                                                                      \
+        thumb_block_address_postadjust_##post_op(base_reg);                                                                                                                                            \
+                                                                                                                                                                                                       \
+        for (i = 0; i < 8; i++) {                                                                                                                                                                      \
+            if ((reg_list >> i) & 0x01) {                                                                                                                                                              \
+                cycle_count++;                                                                                                                                                                         \
+                generate_add_reg_reg_imm(reg_a0, reg_s0, offset, 0);                                                                                                                                   \
+                if (reg_list & ~((2 << i) - 1)) {                                                                                                                                                      \
+                    thumb_block_memory_##access_type();                                                                                                                                                \
+                    offset += 4;                                                                                                                                                                       \
+                }                                                                                                                                                                                      \
+                else {                                                                                                                                                                                 \
+                    thumb_block_memory_final_##post_op(access_type);                                                                                                                                   \
+                    break;                                                                                                                                                                             \
+                }                                                                                                                                                                                      \
+            }                                                                                                                                                                                          \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        thumb_block_memory_extra_##post_op();                                                                                                                                                          \
     }
 
-#define thumb_conditional_branch(condition)                                                        \
-    {                                                                                              \
-        generate_cycle_update();                                                                   \
-        generate_load_flags();                                                                     \
-        generate_branch_filler(condition_opposite_##condition, backpatch_address);                 \
-        generate_branch_no_cycle_update(block_exits[block_exit_position].branch_source,            \
-                                        block_exits[block_exit_position].branch_target, thumb);    \
-        generate_branch_patch_conditional(backpatch_address, translation_ptr);                     \
-        block_exit_position++;                                                                     \
+#define thumb_conditional_branch(condition)                                                                                                                                                            \
+    {                                                                                                                                                                                                  \
+        generate_cycle_update();                                                                                                                                                                       \
+        generate_load_flags();                                                                                                                                                                         \
+        generate_branch_filler(condition_opposite_##condition, backpatch_address);                                                                                                                     \
+        generate_branch_no_cycle_update(block_exits[block_exit_position].branch_source, block_exits[block_exit_position].branch_target, thumb);                                                        \
+        generate_branch_patch_conditional(backpatch_address, translation_ptr);                                                                                                                         \
+        block_exit_position++;                                                                                                                                                                         \
     }
 
-#define arm_conditional_block_header()                                                             \
-    generate_cycle_update();                                                                       \
-    generate_load_flags();                                                                         \
-    /* This will choose the opposite condition */                                                  \
-    condition ^= 0x01;                                                                             \
+#define arm_conditional_block_header()                                                                                                                                                                 \
+    generate_cycle_update();                                                                                                                                                                           \
+    generate_load_flags();                                                                                                                                                                             \
+    /* This will choose the opposite condition */                                                                                                                                                      \
+    condition ^= 0x01;                                                                                                                                                                                 \
     generate_branch_filler(condition, backpatch_address)
 
 #define arm_b() generate_branch(arm)
 
-#define arm_bl()                                                                                   \
-    generate_update_pc((pc + 4));                                                                  \
-    generate_store_reg(reg_a0, REG_LR);                                                            \
+#define arm_bl()                                                                                                                                                                                       \
+    generate_update_pc((pc + 4));                                                                                                                                                                      \
+    generate_store_reg(reg_a0, REG_LR);                                                                                                                                                                \
     generate_branch(arm)
 
-#define arm_bx()                                                                                   \
-    arm_decode_branchx();                                                                          \
-    generate_load_reg(reg_a0, rn);                                                                 \
+#define arm_bx()                                                                                                                                                                                       \
+    arm_decode_branchx();                                                                                                                                                                              \
+    generate_load_reg(reg_a0, rn);                                                                                                                                                                     \
     generate_indirect_branch_dual();
 
-#define arm_swi()                                                                                  \
-    generate_swi_hle_handler((opcode >> 16) & 0xFF, arm);                                          \
-    generate_function_call(execute_swi_arm);                                                       \
-    write32((pc + 4));                                                                             \
+#define arm_swi()                                                                                                                                                                                      \
+    generate_swi_hle_handler((opcode >> 16) & 0xFF, arm);                                                                                                                                              \
+    generate_function_call(execute_swi_arm);                                                                                                                                                           \
+    write32((pc + 4));                                                                                                                                                                                 \
     generate_branch(arm)
 
 #define thumb_b() generate_branch(thumb)
 
-#define thumb_bl()                                                                                 \
-    generate_update_pc(((pc + 2) | 0x01));                                                         \
-    generate_store_reg(reg_a0, REG_LR);                                                            \
+#define thumb_bl()                                                                                                                                                                                     \
+    generate_update_pc(((pc + 2) | 0x01));                                                                                                                                                             \
+    generate_store_reg(reg_a0, REG_LR);                                                                                                                                                                \
     generate_branch(thumb)
 
-#define thumb_blh()                                                                                \
-    {                                                                                              \
-        thumb_decode_branch();                                                                     \
-        generate_update_pc(((pc + 2) | 0x01));                                                     \
-        generate_load_reg(reg_a1, REG_LR);                                                         \
-        generate_store_reg(reg_a0, REG_LR);                                                        \
-        generate_mov(reg_a0, reg_a1);                                                              \
-        generate_add_imm(reg_a0, (offset * 2), 0);                                                 \
-        generate_indirect_branch_cycle_update(thumb);                                              \
+#define thumb_blh()                                                                                                                                                                                    \
+    {                                                                                                                                                                                                  \
+        thumb_decode_branch();                                                                                                                                                                         \
+        generate_update_pc(((pc + 2) | 0x01));                                                                                                                                                         \
+        generate_load_reg(reg_a1, REG_LR);                                                                                                                                                             \
+        generate_store_reg(reg_a0, REG_LR);                                                                                                                                                            \
+        generate_mov(reg_a0, reg_a1);                                                                                                                                                                  \
+        generate_add_imm(reg_a0, (offset * 2), 0);                                                                                                                                                     \
+        generate_indirect_branch_cycle_update(thumb);                                                                                                                                                  \
     }
 
-#define thumb_bx()                                                                                 \
-    {                                                                                              \
-        thumb_decode_hireg_op();                                                                   \
-        generate_load_reg_pc(reg_a0, rs, 4);                                                       \
-        generate_indirect_branch_cycle_update(dual_thumb);                                         \
+#define thumb_bx()                                                                                                                                                                                     \
+    {                                                                                                                                                                                                  \
+        thumb_decode_hireg_op();                                                                                                                                                                       \
+        generate_load_reg_pc(reg_a0, rs, 4);                                                                                                                                                           \
+        generate_indirect_branch_cycle_update(dual_thumb);                                                                                                                                             \
     }
 
-#define thumb_swi()                                                                                \
-    generate_swi_hle_handler(opcode & 0xFF, thumb);                                                \
-    generate_function_call(execute_swi_thumb);                                                     \
-    write32((pc + 2));                                                                             \
-    /* We're in ARM mode now */                                                                    \
+#define thumb_swi()                                                                                                                                                                                    \
+    generate_swi_hle_handler(opcode & 0xFF, thumb);                                                                                                                                                    \
+    generate_function_call(execute_swi_thumb);                                                                                                                                                         \
+    write32((pc + 2));                                                                                                                                                                                 \
+    /* We're in ARM mode now */                                                                                                                                                                        \
     generate_branch(arm)
 
 uint8_t swi_hle_handle[256] = {
@@ -1778,26 +1622,24 @@ void execute_swi_hle_div_c()
     reg[3] = (result ^ (result >> 31)) - (result >> 31);
 }
 
-#define generate_swi_hle_handler(_swi_number, mode)                                                \
-    {                                                                                              \
-        uint32_t swi_number = _swi_number;                                                              \
-        if (swi_hle_handle[swi_number])                                                            \
-        {                                                                                          \
-            /* Div */                                                                              \
-            if (swi_number == 0x06)                                                                \
-            {                                                                                      \
-                generate_function_call(execute_swi_hle_div_##mode);                                \
-            }                                                                                      \
-            break;                                                                                 \
-        }                                                                                          \
+#define generate_swi_hle_handler(_swi_number, mode)                                                                                                                                                    \
+    {                                                                                                                                                                                                  \
+        uint32_t swi_number = _swi_number;                                                                                                                                                             \
+        if (swi_hle_handle[swi_number]) {                                                                                                                                                              \
+            /* Div */                                                                                                                                                                                  \
+            if (swi_number == 0x06) {                                                                                                                                                                  \
+                generate_function_call(execute_swi_hle_div_##mode);                                                                                                                                    \
+            }                                                                                                                                                                                          \
+            break;                                                                                                                                                                                     \
+        }                                                                                                                                                                                              \
     }
 
-#define generate_translation_gate(type)                                                            \
-    generate_update_pc(pc);                                                                        \
+#define generate_translation_gate(type)                                                                                                                                                                \
+    generate_update_pc(pc);                                                                                                                                                                            \
     generate_indirect_branch_no_cycle_update(type)
 
-#define generate_step_debug()                                                                      \
-    generate_function_call(step_debug_arm);                                                        \
+#define generate_step_debug()                                                                                                                                                                          \
+    generate_function_call(step_debug_arm);                                                                                                                                                            \
     write32(pc)
 
 #endif

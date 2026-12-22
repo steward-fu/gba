@@ -40,8 +40,7 @@ uint32_t waitstate_cycles_sequential[16][3] = {
 
 // Different settings for gamepak ws0-2 sequential (2nd) access
 
-uint32_t gamepak_waitstate_sequential[2][3][3] = {{{3, 3, 6}, {5, 5, 9}, {9, 9, 17}},
-                                             {{2, 2, 3}, {2, 2, 3}, {2, 2, 3}}};
+uint32_t gamepak_waitstate_sequential[2][3][3] = {{{3, 3, 6}, {5, 5, 9}, {9, 9, 17}}, {{2, 2, 3}, {2, 2, 3}, {2, 2, 3}}};
 
 uint16_t palette_ram[512];
 uint16_t oam_ram[512];
@@ -66,8 +65,7 @@ dma_transfer_type dma[4];
 uint8_t *memory_regions[16];
 uint32_t memory_limits[16];
 
-typedef struct
-{
+typedef struct {
     uint32_t page_timestamp;
     uint32_t physical_index;
 } gamepak_swap_entry_type;
@@ -104,39 +102,18 @@ uint32_t backup_update = 0;
 // backup write.
 const uint32_t write_backup_delay = 10;
 
-typedef enum
-{
-    BACKUP_SRAM,
-    BACKUP_FLASH,
-    BACKUP_EEPROM,
-    BACKUP_NONE
-} backup_type_type;
+typedef enum { BACKUP_SRAM, BACKUP_FLASH, BACKUP_EEPROM, BACKUP_NONE } backup_type_type;
 
-typedef enum
-{
-    SRAM_SIZE_32KB,
-    SRAM_SIZE_64KB
-} sram_size_type;
+typedef enum { SRAM_SIZE_32KB, SRAM_SIZE_64KB } sram_size_type;
 
 // Keep it 32KB until the upper 64KB is accessed, then make it 64KB.
 
 backup_type_type backup_type = BACKUP_NONE;
 sram_size_type sram_size = SRAM_SIZE_32KB;
 
-typedef enum
-{
-    FLASH_BASE_MODE,
-    FLASH_ERASE_MODE,
-    FLASH_ID_MODE,
-    FLASH_WRITE_MODE,
-    FLASH_BANKSWITCH_MODE
-} flash_mode_type;
+typedef enum { FLASH_BASE_MODE, FLASH_ERASE_MODE, FLASH_ID_MODE, FLASH_WRITE_MODE, FLASH_BANKSWITCH_MODE } flash_mode_type;
 
-typedef enum
-{
-    FLASH_SIZE_64KB,
-    FLASH_SIZE_128KB
-} flash_size_type;
+typedef enum { FLASH_SIZE_64KB, FLASH_SIZE_128KB } flash_size_type;
 
 flash_mode_type flash_mode = FLASH_BASE_MODE;
 uint32_t flash_command_position = 0;
@@ -153,14 +130,12 @@ uint8_t read_backup(uint32_t address)
     if (backup_type == BACKUP_NONE)
         backup_type = BACKUP_SRAM;
 
-    if (backup_type == BACKUP_SRAM)
-    {
+    if (backup_type == BACKUP_SRAM) {
         value = gamepak_backup[address];
     }
     else
 
-        if (flash_mode == FLASH_ID_MODE)
-    {
+        if (flash_mode == FLASH_ID_MODE) {
         /* ID manufacturer type */
         if (address == 0x0000)
             value = flash_manufacturer_id;
@@ -170,8 +145,7 @@ uint8_t read_backup(uint32_t address)
             if (address == 0x0001)
             value = flash_device_id;
     }
-    else
-    {
+    else {
         value = flash_bank_ptr[address];
     }
 
@@ -187,14 +161,9 @@ uint8_t read_backup(uint32_t address)
 // EEPROM is 512 bytes by default; it is autodetecte as 8KB if
 // 14bit address DMAs are made (this is done in the DMA handler).
 
-typedef enum
-{
-    EEPROM_512_BYTE,
-    EEPROM_8_KBYTE
-} eeprom_size_type;
+typedef enum { EEPROM_512_BYTE, EEPROM_8_KBYTE } eeprom_size_type;
 
-typedef enum
-{
+typedef enum {
     EEPROM_BASE_MODE,
     EEPROM_READ_MODE,
     EEPROM_READ_HEADER_MODE,
@@ -214,14 +183,12 @@ uint8_t eeprom_buffer[8];
 
 void write_eeprom(uint32_t address, uint32_t value)
 {
-    switch (eeprom_mode)
-    {
+    switch (eeprom_mode) {
     case EEPROM_BASE_MODE:
         backup_type = BACKUP_EEPROM;
         eeprom_buffer[0] |= (value & 0x01) << (1 - eeprom_counter);
         eeprom_counter++;
-        if (eeprom_counter == 2)
-        {
+        if (eeprom_counter == 2) {
             if (eeprom_size == EEPROM_512_BYTE)
                 eeprom_address_length = 6;
             else
@@ -229,8 +196,7 @@ void write_eeprom(uint32_t address, uint32_t value)
 
             eeprom_counter = 0;
 
-            switch (eeprom_buffer[0] & 0x03)
-            {
+            switch (eeprom_buffer[0] & 0x03) {
             case 0x02:
                 eeprom_mode = EEPROM_WRITE_ADDRESS_MODE;
                 break;
@@ -247,26 +213,21 @@ void write_eeprom(uint32_t address, uint32_t value)
     case EEPROM_WRITE_ADDRESS_MODE:
         eeprom_buffer[eeprom_counter / 8] |= (value & 0x01) << (7 - (eeprom_counter % 8));
         eeprom_counter++;
-        if (eeprom_counter == eeprom_address_length)
-        {
-            if (eeprom_size == EEPROM_512_BYTE)
-            {
+        if (eeprom_counter == eeprom_address_length) {
+            if (eeprom_size == EEPROM_512_BYTE) {
                 eeprom_address = (address16(eeprom_buffer, 0) >> 2) * 8;
             }
-            else
-            {
+            else {
                 eeprom_address = (((uint32_t)eeprom_buffer[1] >> 2) | ((uint32_t)eeprom_buffer[0] << 6)) * 8;
             }
 
             address16(eeprom_buffer, 0) = 0;
             eeprom_counter = 0;
 
-            if (eeprom_mode == EEPROM_ADDRESS_MODE)
-            {
+            if (eeprom_mode == EEPROM_ADDRESS_MODE) {
                 eeprom_mode = EEPROM_ADDRESS_FOOTER_MODE;
             }
-            else
-            {
+            else {
                 eeprom_mode = EEPROM_WRITE_MODE;
                 memset(gamepak_backup + eeprom_address, 0, 8);
             }
@@ -274,11 +235,9 @@ void write_eeprom(uint32_t address, uint32_t value)
         break;
 
     case EEPROM_WRITE_MODE:
-        gamepak_backup[eeprom_address + (eeprom_counter / 8)] |= (value & 0x01)
-                                                                 << (7 - (eeprom_counter % 8));
+        gamepak_backup[eeprom_address + (eeprom_counter / 8)] |= (value & 0x01) << (7 - (eeprom_counter % 8));
         eeprom_counter++;
-        if (eeprom_counter == 64)
-        {
+        if (eeprom_counter == 64) {
             backup_update = write_backup_delay;
             eeprom_counter = 0;
             eeprom_mode = EEPROM_WRITE_FOOTER_MODE;
@@ -288,12 +247,10 @@ void write_eeprom(uint32_t address, uint32_t value)
     case EEPROM_ADDRESS_FOOTER_MODE:
     case EEPROM_WRITE_FOOTER_MODE:
         eeprom_counter = 0;
-        if (eeprom_mode == EEPROM_ADDRESS_FOOTER_MODE)
-        {
+        if (eeprom_mode == EEPROM_ADDRESS_FOOTER_MODE) {
             eeprom_mode = EEPROM_READ_HEADER_MODE;
         }
-        else
-        {
+        else {
             eeprom_mode = EEPROM_BASE_MODE;
         }
         break;
@@ -303,55 +260,49 @@ void write_eeprom(uint32_t address, uint32_t value)
     }
 }
 
-#define read_memory_gamepak(type)                                                                  \
-    uint32_t gamepak_index = address >> 15;                                                             \
-    uint8_t *map = memory_map_read[gamepak_index];                                                      \
-                                                                                                   \
-    if (map == NULL)                                                                               \
-        map = load_gamepak_page(gamepak_index & 0x3FF);                                            \
-                                                                                                   \
+#define read_memory_gamepak(type)                                                                                                                                                                      \
+    uint32_t gamepak_index = address >> 15;                                                                                                                                                            \
+    uint8_t *map = memory_map_read[gamepak_index];                                                                                                                                                     \
+                                                                                                                                                                                                       \
+    if (map == NULL)                                                                                                                                                                                   \
+        map = load_gamepak_page(gamepak_index & 0x3FF);                                                                                                                                                \
+                                                                                                                                                                                                       \
     value = address##type(map, address & 0x7FFF)
 
-#define read_open8()                                                                               \
-    if (!(reg[REG_CPSR] & 0x20))                                                                   \
-        value = read_memory8(reg[REG_PC] + 4 + (address & 0x03));                                  \
-    else                                                                                           \
+#define read_open8()                                                                                                                                                                                   \
+    if (!(reg[REG_CPSR] & 0x20))                                                                                                                                                                       \
+        value = read_memory8(reg[REG_PC] + 4 + (address & 0x03));                                                                                                                                      \
+    else                                                                                                                                                                                               \
         value = read_memory8(reg[REG_PC] + 2 + (address & 0x01))
 
-#define read_open16()                                                                              \
-    if (!(reg[REG_CPSR] & 0x20))                                                                   \
-        value = read_memory16(reg[REG_PC] + 4 + (address & 0x02));                                 \
-    else                                                                                           \
+#define read_open16()                                                                                                                                                                                  \
+    if (!(reg[REG_CPSR] & 0x20))                                                                                                                                                                       \
+        value = read_memory16(reg[REG_PC] + 4 + (address & 0x02));                                                                                                                                     \
+    else                                                                                                                                                                                               \
         value = read_memory16(reg[REG_PC] + 2)
 
-#define read_open32()                                                                              \
-    if (!(reg[REG_CPSR] & 0x20))                                                                   \
-    {                                                                                              \
-        value = read_memory32(reg[REG_PC] + 4);                                                    \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        uint32_t current_instruction = read_memory16(reg[REG_PC] + 2);                                  \
-        value = current_instruction | (current_instruction << 16);                                 \
+#define read_open32()                                                                                                                                                                                  \
+    if (!(reg[REG_CPSR] & 0x20)) {                                                                                                                                                                     \
+        value = read_memory32(reg[REG_PC] + 4);                                                                                                                                                        \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        uint32_t current_instruction = read_memory16(reg[REG_PC] + 2);                                                                                                                                 \
+        value = current_instruction | (current_instruction << 16);                                                                                                                                     \
     }
 
 uint32_t read_eeprom()
 {
     uint32_t value;
 
-    switch (eeprom_mode)
-    {
+    switch (eeprom_mode) {
     case EEPROM_BASE_MODE:
         value = 1;
         break;
 
     case EEPROM_READ_MODE:
-        value =
-            (gamepak_backup[eeprom_address + (eeprom_counter / 8)] >> (7 - (eeprom_counter % 8))) &
-            0x01;
+        value = (gamepak_backup[eeprom_address + (eeprom_counter / 8)] >> (7 - (eeprom_counter % 8))) & 0x01;
         eeprom_counter++;
-        if (eeprom_counter == 64)
-        {
+        if (eeprom_counter == 64) {
             eeprom_counter = 0;
             eeprom_mode = EEPROM_BASE_MODE;
         }
@@ -360,8 +311,7 @@ uint32_t read_eeprom()
     case EEPROM_READ_HEADER_MODE:
         value = 0;
         eeprom_counter++;
-        if (eeprom_counter == 4)
-        {
+        if (eeprom_counter == 4) {
             eeprom_mode = EEPROM_READ_MODE;
             eeprom_counter = 0;
         }
@@ -375,154 +325,140 @@ uint32_t read_eeprom()
     return value;
 }
 
-#define read_memory(type)                                                                          \
-    switch (address >> 24)                                                                         \
-    {                                                                                              \
-    case 0x00:                                                                                     \
-        /* BIOS */                                                                                 \
-        if (reg[REG_PC] >= 0x4000)                                                                 \
-            value = address##type(&bios_read_protect, address & 0x03);                             \
-        else                                                                                       \
-            value = address##type(bios_rom, address & 0x3FFF);                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x02:                                                                                     \
-        /* external work RAM */                                                                    \
-        address = (address & 0x7FFF) + ((address & 0x38000) * 2) + 0x8000;                         \
-        value = address##type(ewram, address);                                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x03:                                                                                     \
-        /* internal work RAM */                                                                    \
-        value = address##type(iwram, (address & 0x7FFF) + 0x8000);                                 \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x04:                                                                                     \
-        /* I/O registers */                                                                        \
-        value = address##type(io_registers, address & 0x3FF);                                      \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x05:                                                                                     \
-        /* palette RAM */                                                                          \
-        value = address##type(palette_ram, address & 0x3FF);                                       \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x06:                                                                                     \
-        /* VRAM */                                                                                 \
-        address &= 0x1FFFF;                                                                        \
-        if (address > 0x18000)                                                                     \
-            address -= 0x8000;                                                                     \
-                                                                                                   \
-        value = address##type(vram, address);                                                      \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x07:                                                                                     \
-        /* OAM RAM */                                                                              \
-        value = address##type(oam_ram, address & 0x3FF);                                           \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x08:                                                                                     \
-    case 0x09:                                                                                     \
-    case 0x0A:                                                                                     \
-    case 0x0B:                                                                                     \
-    case 0x0C:                                                                                     \
-        /* gamepak ROM */                                                                          \
-        if ((address & 0x1FFFFFF) >= gamepak_size)                                                 \
-        {                                                                                          \
-            value = 0;                                                                             \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            read_memory_gamepak(type);                                                             \
-        }                                                                                          \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x0D:                                                                                     \
-        if ((address & 0x1FFFFFF) < gamepak_size)                                                  \
-        {                                                                                          \
-            read_memory_gamepak(type);                                                             \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            value = read_eeprom();                                                                 \
-        }                                                                                          \
-                                                                                                   \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x0E:                                                                                     \
-    case 0x0F:                                                                                     \
-        read_backup##type();                                                                       \
-        break;                                                                                     \
-                                                                                                   \
-    default:                                                                                       \
-        read_open##type();                                                                         \
-        break;                                                                                     \
+#define read_memory(type)                                                                                                                                                                              \
+    switch (address >> 24) {                                                                                                                                                                           \
+    case 0x00:                                                                                                                                                                                         \
+        /* BIOS */                                                                                                                                                                                     \
+        if (reg[REG_PC] >= 0x4000)                                                                                                                                                                     \
+            value = address##type(&bios_read_protect, address & 0x03);                                                                                                                                 \
+        else                                                                                                                                                                                           \
+            value = address##type(bios_rom, address & 0x3FFF);                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x02:                                                                                                                                                                                         \
+        /* external work RAM */                                                                                                                                                                        \
+        address = (address & 0x7FFF) + ((address & 0x38000) * 2) + 0x8000;                                                                                                                             \
+        value = address##type(ewram, address);                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x03:                                                                                                                                                                                         \
+        /* internal work RAM */                                                                                                                                                                        \
+        value = address##type(iwram, (address & 0x7FFF) + 0x8000);                                                                                                                                     \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x04:                                                                                                                                                                                         \
+        /* I/O registers */                                                                                                                                                                            \
+        value = address##type(io_registers, address & 0x3FF);                                                                                                                                          \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x05:                                                                                                                                                                                         \
+        /* palette RAM */                                                                                                                                                                              \
+        value = address##type(palette_ram, address & 0x3FF);                                                                                                                                           \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x06:                                                                                                                                                                                         \
+        /* VRAM */                                                                                                                                                                                     \
+        address &= 0x1FFFF;                                                                                                                                                                            \
+        if (address > 0x18000)                                                                                                                                                                         \
+            address -= 0x8000;                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+        value = address##type(vram, address);                                                                                                                                                          \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x07:                                                                                                                                                                                         \
+        /* OAM RAM */                                                                                                                                                                                  \
+        value = address##type(oam_ram, address & 0x3FF);                                                                                                                                               \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x08:                                                                                                                                                                                         \
+    case 0x09:                                                                                                                                                                                         \
+    case 0x0A:                                                                                                                                                                                         \
+    case 0x0B:                                                                                                                                                                                         \
+    case 0x0C:                                                                                                                                                                                         \
+        /* gamepak ROM */                                                                                                                                                                              \
+        if ((address & 0x1FFFFFF) >= gamepak_size) {                                                                                                                                                   \
+            value = 0;                                                                                                                                                                                 \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            read_memory_gamepak(type);                                                                                                                                                                 \
+        }                                                                                                                                                                                              \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0D:                                                                                                                                                                                         \
+        if ((address & 0x1FFFFFF) < gamepak_size) {                                                                                                                                                    \
+            read_memory_gamepak(type);                                                                                                                                                                 \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            value = read_eeprom();                                                                                                                                                                     \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0E:                                                                                                                                                                                         \
+    case 0x0F:                                                                                                                                                                                         \
+        read_backup##type();                                                                                                                                                                           \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    default:                                                                                                                                                                                           \
+        read_open##type();                                                                                                                                                                             \
+        break;                                                                                                                                                                                         \
     }
 
-#define trigger_dma(dma_number)                                                                    \
-    if (value & 0x8000)                                                                            \
-    {                                                                                              \
-        if (dma[dma_number].start_type == DMA_INACTIVE)                                            \
-        {                                                                                          \
-            uint32_t start_type = (value >> 12) & 0x03;                                                 \
-            uint32_t dest_address = address32(io_registers, (dma_number * 12) + 0xB4) & 0xFFFFFFF;      \
-                                                                                                   \
-            dma[dma_number].dma_channel = dma_number;                                              \
-            dma[dma_number].source_address =                                                       \
-                address32(io_registers, (dma_number * 12) + 0xB0) & 0xFFFFFFF;                     \
-            dma[dma_number].dest_address = dest_address;                                           \
-            dma[dma_number].source_direction = (value >> 7) & 0x03;                                \
-            dma[dma_number].repeat_type = (value >> 9) & 0x01;                                     \
-            dma[dma_number].start_type = start_type;                                               \
-            dma[dma_number].irq = (value >> 14) & 0x01;                                            \
-                                                                                                   \
-            /* If it is sound FIFO DMA make sure the settings are a certain way */                 \
-            if ((dma_number >= 1) && (dma_number <= 2) && (start_type == DMA_START_SPECIAL))       \
-            {                                                                                      \
-                dma[dma_number].length_type = DMA_32BIT;                                           \
-                dma[dma_number].length = 4;                                                        \
-                dma[dma_number].dest_direction = DMA_FIXED;                                        \
-                if (dest_address == 0x40000A4)                                                     \
-                    dma[dma_number].direct_sound_channel = DMA_DIRECT_SOUND_B;                     \
-                else                                                                               \
-                    dma[dma_number].direct_sound_channel = DMA_DIRECT_SOUND_A;                     \
-            }                                                                                      \
-            else                                                                                   \
-            {                                                                                      \
-                uint32_t length = address16(io_registers, (dma_number * 12) + 0xB8);                    \
-                                                                                                   \
-                if ((dma_number == 3) && ((dest_address >> 24) == 0x0D) &&                         \
-                    ((length & 0x1F) == 17))                                                       \
-                {                                                                                  \
-                    eeprom_size = EEPROM_8_KBYTE;                                                  \
-                }                                                                                  \
-                                                                                                   \
-                if (dma_number < 3)                                                                \
-                    length &= 0x3FFF;                                                              \
-                                                                                                   \
-                if (length == 0)                                                                   \
-                {                                                                                  \
-                    if (dma_number == 3)                                                           \
-                        length = 0x10000;                                                          \
-                    else                                                                           \
-                        length = 0x04000;                                                          \
-                }                                                                                  \
-                                                                                                   \
-                dma[dma_number].length = length;                                                   \
-                dma[dma_number].length_type = (value >> 10) & 0x01;                                \
-                dma[dma_number].dest_direction = (value >> 5) & 0x03;                              \
-            }                                                                                      \
-                                                                                                   \
-            address16(io_registers, (dma_number * 12) + 0xBA) = value;                             \
-            if (start_type == DMA_START_IMMEDIATELY)                                               \
-                return dma_transfer(dma + dma_number);                                             \
-        }                                                                                          \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        dma[dma_number].start_type = DMA_INACTIVE;                                                 \
-        dma[dma_number].direct_sound_channel = DMA_NO_DIRECT_SOUND;                                \
-        address16(io_registers, (dma_number * 12) + 0xBA) = value;                                 \
+#define trigger_dma(dma_number)                                                                                                                                                                        \
+    if (value & 0x8000) {                                                                                                                                                                              \
+        if (dma[dma_number].start_type == DMA_INACTIVE) {                                                                                                                                              \
+            uint32_t start_type = (value >> 12) & 0x03;                                                                                                                                                \
+            uint32_t dest_address = address32(io_registers, (dma_number * 12) + 0xB4) & 0xFFFFFFF;                                                                                                     \
+                                                                                                                                                                                                       \
+            dma[dma_number].dma_channel = dma_number;                                                                                                                                                  \
+            dma[dma_number].source_address = address32(io_registers, (dma_number * 12) + 0xB0) & 0xFFFFFFF;                                                                                            \
+            dma[dma_number].dest_address = dest_address;                                                                                                                                               \
+            dma[dma_number].source_direction = (value >> 7) & 0x03;                                                                                                                                    \
+            dma[dma_number].repeat_type = (value >> 9) & 0x01;                                                                                                                                         \
+            dma[dma_number].start_type = start_type;                                                                                                                                                   \
+            dma[dma_number].irq = (value >> 14) & 0x01;                                                                                                                                                \
+                                                                                                                                                                                                       \
+            /* If it is sound FIFO DMA make sure the settings are a certain way */                                                                                                                     \
+            if ((dma_number >= 1) && (dma_number <= 2) && (start_type == DMA_START_SPECIAL)) {                                                                                                         \
+                dma[dma_number].length_type = DMA_32BIT;                                                                                                                                               \
+                dma[dma_number].length = 4;                                                                                                                                                            \
+                dma[dma_number].dest_direction = DMA_FIXED;                                                                                                                                            \
+                if (dest_address == 0x40000A4)                                                                                                                                                         \
+                    dma[dma_number].direct_sound_channel = DMA_DIRECT_SOUND_B;                                                                                                                         \
+                else                                                                                                                                                                                   \
+                    dma[dma_number].direct_sound_channel = DMA_DIRECT_SOUND_A;                                                                                                                         \
+            }                                                                                                                                                                                          \
+            else {                                                                                                                                                                                     \
+                uint32_t length = address16(io_registers, (dma_number * 12) + 0xB8);                                                                                                                   \
+                                                                                                                                                                                                       \
+                if ((dma_number == 3) && ((dest_address >> 24) == 0x0D) && ((length & 0x1F) == 17)) {                                                                                                  \
+                    eeprom_size = EEPROM_8_KBYTE;                                                                                                                                                      \
+                }                                                                                                                                                                                      \
+                                                                                                                                                                                                       \
+                if (dma_number < 3)                                                                                                                                                                    \
+                    length &= 0x3FFF;                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+                if (length == 0) {                                                                                                                                                                     \
+                    if (dma_number == 3)                                                                                                                                                               \
+                        length = 0x10000;                                                                                                                                                              \
+                    else                                                                                                                                                                               \
+                        length = 0x04000;                                                                                                                                                              \
+                }                                                                                                                                                                                      \
+                                                                                                                                                                                                       \
+                dma[dma_number].length = length;                                                                                                                                                       \
+                dma[dma_number].length_type = (value >> 10) & 0x01;                                                                                                                                    \
+                dma[dma_number].dest_direction = (value >> 5) & 0x03;                                                                                                                                  \
+            }                                                                                                                                                                                          \
+                                                                                                                                                                                                       \
+            address16(io_registers, (dma_number * 12) + 0xBA) = value;                                                                                                                                 \
+            if (start_type == DMA_START_IMMEDIATELY)                                                                                                                                                   \
+                return dma_transfer(dma + dma_number);                                                                                                                                                 \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        dma[dma_number].start_type = DMA_INACTIVE;                                                                                                                                                     \
+        dma[dma_number].direct_sound_channel = DMA_NO_DIRECT_SOUND;                                                                                                                                    \
+        address16(io_registers, (dma_number * 12) + 0xBA) = value;                                                                                                                                     \
     }
 
 #define access_register8_high(address) value = (value << 8) | (address8(io_registers, address))
@@ -531,15 +467,12 @@ uint32_t read_eeprom()
 
 #define access_register16_high(address) value = (value << 16) | (address16(io_registers, address))
 
-#define access_register16_low(address)                                                             \
-    value = ((address16(io_registers, address + 2)) << 16) | value
+#define access_register16_low(address) value = ((address16(io_registers, address + 2)) << 16) | value
 
 cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
 {
-    switch (address)
-    {
-    case 0x00:
-    {
+    switch (address) {
+    case 0x00: {
         uint32_t dispcnt = io_registers[REG_DISPCNT];
 
         if ((value & 0x07) != (dispcnt & 0x07))
@@ -940,10 +873,8 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
 
 cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 {
-    switch (address)
-    {
-    case 0x00:
-    {
+    switch (address) {
+    case 0x00: {
         uint32_t dispcnt = io_registers[REG_DISPCNT];
         if ((value & 0x07) != (dispcnt & 0x07))
             oam_update = 1;
@@ -1178,8 +1109,7 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 
 cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
 {
-    switch (address)
-    {
+    switch (address) {
     // BG2 reference X
     case 0x28:
         affine_reference_x[0] = (int32_t)(value << 4) >> 4;
@@ -1214,8 +1144,7 @@ cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
         sound_timer_queue32(1, value);
         break;
 
-    default:
-    {
+    default: {
         cpu_alert_type alert_low = write_io_register16(address, value & 0xFFFF);
 
         cpu_alert_type alert_high = write_io_register16(address + 2, value >> 16);
@@ -1232,24 +1161,24 @@ cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
 
 #define write_palette8(address, value)
 
-#define write_palette16(address, value)                                                            \
-    {                                                                                              \
-        uint32_t palette_address = address;                                                             \
-        address16(palette_ram, palette_address) = value;                                           \
-        convert_palette(value);                                                                    \
-        address16(palette_ram_converted, palette_address) = value;                                 \
+#define write_palette16(address, value)                                                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        uint32_t palette_address = address;                                                                                                                                                            \
+        address16(palette_ram, palette_address) = value;                                                                                                                                               \
+        convert_palette(value);                                                                                                                                                                        \
+        address16(palette_ram_converted, palette_address) = value;                                                                                                                                     \
     }
 
-#define write_palette32(address, value)                                                            \
-    {                                                                                              \
-        uint32_t palette_address = address;                                                             \
-        uint32_t value_high = value >> 16;                                                              \
-        uint32_t value_low = value & 0xFFFF;                                                            \
-        address32(palette_ram, palette_address) = value;                                           \
-        convert_palette(value_high);                                                               \
-        convert_palette(value_low);                                                                \
-        value = (value_high << 16) | value_low;                                                    \
-        address32(palette_ram_converted, palette_address) = value;                                 \
+#define write_palette32(address, value)                                                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        uint32_t palette_address = address;                                                                                                                                                            \
+        uint32_t value_high = value >> 16;                                                                                                                                                             \
+        uint32_t value_low = value & 0xFFFF;                                                                                                                                                           \
+        address32(palette_ram, palette_address) = value;                                                                                                                                               \
+        convert_palette(value_high);                                                                                                                                                                   \
+        convert_palette(value_low);                                                                                                                                                                    \
+        value = (value_high << 16) | value_low;                                                                                                                                                        \
+        address32(palette_ram_converted, palette_address) = value;                                                                                                                                     \
     }
 
 void write_backup(uint32_t address, uint32_t value)
@@ -1260,18 +1189,14 @@ void write_backup(uint32_t address, uint32_t value)
         backup_type = BACKUP_SRAM;
 
     // gamepak SRAM or Flash ROM
-    if ((address == 0x5555) && (flash_mode != FLASH_WRITE_MODE))
-    {
-        if ((flash_command_position == 0) && (value == 0xAA))
-        {
+    if ((address == 0x5555) && (flash_mode != FLASH_WRITE_MODE)) {
+        if ((flash_command_position == 0) && (value == 0xAA)) {
             backup_type = BACKUP_FLASH;
             flash_command_position = 1;
         }
 
-        if (flash_command_position == 2)
-        {
-            switch (value)
-            {
+        if (flash_command_position == 2) {
+            switch (value) {
             case 0x90:
                 // Enter ID mode, this also tells the emulator that we're using
                 // flash, not SRAM
@@ -1309,8 +1234,7 @@ void write_backup(uint32_t address, uint32_t value)
 
             case 0x10:
                 // Erase chip
-                if (flash_mode == FLASH_ERASE_MODE)
-                {
+                if (flash_mode == FLASH_ERASE_MODE) {
                     if (flash_size == FLASH_SIZE_64KB)
                         memset(gamepak_backup, 0xFF, 1024 * 64);
                     else
@@ -1330,14 +1254,11 @@ void write_backup(uint32_t address, uint32_t value)
     }
     else
 
-        if ((address == 0x2AAA) && (value == 0x55) && (flash_command_position == 1))
-    {
+        if ((address == 0x2AAA) && (value == 0x55) && (flash_command_position == 1)) {
         flash_command_position = 2;
     }
-    else
-    {
-        if ((flash_command_position == 2) && (flash_mode == FLASH_ERASE_MODE) && (value == 0x30))
-        {
+    else {
+        if ((flash_command_position == 2) && (flash_mode == FLASH_ERASE_MODE) && (value == 0x30)) {
             // Erase sector
             memset(flash_bank_ptr + (address & 0xF000), 0xFF, 1024 * 4);
             backup_update = write_backup_delay;
@@ -1346,16 +1267,13 @@ void write_backup(uint32_t address, uint32_t value)
         }
         else
 
-            if ((flash_command_position == 0) && (flash_mode == FLASH_BANKSWITCH_MODE) &&
-                (address == 0x0000) && (flash_size == FLASH_SIZE_128KB))
-        {
+            if ((flash_command_position == 0) && (flash_mode == FLASH_BANKSWITCH_MODE) && (address == 0x0000) && (flash_size == FLASH_SIZE_128KB)) {
             flash_bank_ptr = gamepak_backup + ((value & 0x01) * (1024 * 64));
             flash_mode = FLASH_BASE_MODE;
         }
         else
 
-            if ((flash_command_position == 0) && (flash_mode == FLASH_WRITE_MODE))
-        {
+            if ((flash_command_position == 0) && (flash_mode == FLASH_WRITE_MODE)) {
             // Write value to flash ROM
             backup_update = write_backup_delay;
             flash_bank_ptr[address] = value;
@@ -1363,8 +1281,7 @@ void write_backup(uint32_t address, uint32_t value)
         }
         else
 
-            if (backup_type == BACKUP_SRAM)
-        {
+            if (backup_type == BACKUP_SRAM) {
             // Write value to SRAM
             backup_update = write_backup_delay;
             // Hit 64KB territory?
@@ -1381,8 +1298,8 @@ void write_backup(uint32_t address, uint32_t value)
 
 #define write_backup32()
 
-#define write_vram8()                                                                              \
-    address &= ~0x01;                                                                              \
+#define write_vram8()                                                                                                                                                                                  \
+    address &= ~0x01;                                                                                                                                                                                  \
     address16(vram, address) = ((value << 8) | value)
 
 #define write_vram16() address16(vram, address) = value
@@ -1392,30 +1309,11 @@ void write_backup(uint32_t address, uint32_t value)
 // RTC code derived from VBA's (due to lack of any real publically available
 // documentation...)
 
-typedef enum
-{
-    RTC_DISABLED,
-    RTC_IDLE,
-    RTC_COMMAND,
-    RTC_OUTPUT_DATA,
-    RTC_INPUT_DATA
-} rtc_state_type;
+typedef enum { RTC_DISABLED, RTC_IDLE, RTC_COMMAND, RTC_OUTPUT_DATA, RTC_INPUT_DATA } rtc_state_type;
 
-typedef enum
-{
-    RTC_COMMAND_RESET = 0x60,
-    RTC_COMMAND_WRITE_STATUS = 0x62,
-    RTC_COMMAND_READ_STATUS = 0x63,
-    RTC_COMMAND_OUTPUT_TIME_FULL = 0x65,
-    RTC_COMMAND_OUTPUT_TIME = 0x67
-} rtc_command_type;
+typedef enum { RTC_COMMAND_RESET = 0x60, RTC_COMMAND_WRITE_STATUS = 0x62, RTC_COMMAND_READ_STATUS = 0x63, RTC_COMMAND_OUTPUT_TIME_FULL = 0x65, RTC_COMMAND_OUTPUT_TIME = 0x67 } rtc_command_type;
 
-typedef enum
-{
-    RTC_WRITE_TIME,
-    RTC_WRITE_TIME_FULL,
-    RTC_WRITE_STATUS
-} rtc_write_mode_type;
+typedef enum { RTC_WRITE_TIME, RTC_WRITE_TIME_FULL, RTC_WRITE_STATUS } rtc_write_mode_type;
 
 rtc_state_type rtc_state = RTC_DISABLED;
 rtc_write_mode_type rtc_write_mode;
@@ -1428,15 +1326,15 @@ int32_t rtc_bit_count;
 
 uint32_t encode_bcd(uint8_t value) { return ((value / 10) << 4) | (value % 10); }
 
-#define write_rtc_register(index, _value)                                                          \
-    update_address = 0x80000C4 + (index * 2);                                                      \
-    rtc_registers[index] = _value;                                                                 \
-    rtc_page_index = update_address >> 15;                                                         \
-    map = memory_map_read[rtc_page_index];                                                         \
-                                                                                                   \
-    if (map == NULL)                                                                               \
-        map = load_gamepak_page(rtc_page_index & 0x3FF);                                           \
-                                                                                                   \
+#define write_rtc_register(index, _value)                                                                                                                                                              \
+    update_address = 0x80000C4 + (index * 2);                                                                                                                                                          \
+    rtc_registers[index] = _value;                                                                                                                                                                     \
+    rtc_page_index = update_address >> 15;                                                                                                                                                             \
+    map = memory_map_read[rtc_page_index];                                                                                                                                                             \
+                                                                                                                                                                                                       \
+    if (map == NULL)                                                                                                                                                                                   \
+        map = load_gamepak_page(rtc_page_index & 0x3FF);                                                                                                                                               \
+                                                                                                                                                                                                       \
     address16(map, update_address & 0x7FFF) = _value
 
 void write_rtc(uint32_t address, uint32_t value)
@@ -1447,8 +1345,7 @@ void write_rtc(uint32_t address, uint32_t value)
 
     value &= 0xFFFF;
 
-    switch (address)
-    {
+    switch (address) {
     // RTC command
     // Bit 0: SCHK, perform action
     // Bit 1: IO, input/output command data
@@ -1458,38 +1355,31 @@ void write_rtc(uint32_t address, uint32_t value)
             rtc_state = RTC_IDLE;
         if (!(rtc_registers[0] & 0x04))
             value = (rtc_registers[0] & 0x02) | (value & ~0x02);
-        if (rtc_registers[2] & 0x01)
-        {
+        if (rtc_registers[2] & 0x01) {
             // To begin writing a command 1, 5 must be written to the command
             // registers.
-            if ((rtc_state == RTC_IDLE) && (rtc_registers[0] == 0x01) && (value == 0x05))
-            {
+            if ((rtc_state == RTC_IDLE) && (rtc_registers[0] == 0x01) && (value == 0x05)) {
                 // We're now ready to begin receiving a command.
                 write_rtc_register(0, value);
                 rtc_state = RTC_COMMAND;
                 rtc_command = 0;
                 rtc_bit_count = 7;
             }
-            else
-            {
+            else {
                 write_rtc_register(0, value);
-                switch (rtc_state)
-                {
+                switch (rtc_state) {
                 // Accumulate RTC command by receiving the next bit, and if we
                 // have accumulated enough bits to form a complete command
                 // execute it.
                 case RTC_COMMAND:
-                    if (rtc_registers[0] & 0x01)
-                    {
+                    if (rtc_registers[0] & 0x01) {
                         rtc_command |= ((value & 0x02) >> 1) << rtc_bit_count;
                         rtc_bit_count--;
                     }
 
                     // Have we received a full RTC command? If so execute it.
-                    if (rtc_bit_count < 0)
-                    {
-                        switch (rtc_command)
-                        {
+                    if (rtc_bit_count < 0) {
+                        switch (rtc_command) {
                         // Resets RTC
                         case RTC_COMMAND_RESET:
                             rtc_state = RTC_IDLE;
@@ -1511,8 +1401,7 @@ void write_rtc(uint32_t address, uint32_t value)
                             break;
 
                         // Actually outputs the time, all of it
-                        case RTC_COMMAND_OUTPUT_TIME_FULL:
-                        {
+                        case RTC_COMMAND_OUTPUT_TIME_FULL: {
                             struct tm *current_time;
                             time_t current_time_flat;
                             uint32_t day_of_week;
@@ -1540,8 +1429,7 @@ void write_rtc(uint32_t address, uint32_t value)
                         }
 
                         // Only outputs the current time of day.
-                        case RTC_COMMAND_OUTPUT_TIME:
-                        {
+                        case RTC_COMMAND_OUTPUT_TIME: {
                             struct tm *current_time;
                             time_t current_time_flat;
 
@@ -1564,23 +1452,17 @@ void write_rtc(uint32_t address, uint32_t value)
                 // for a given command. Read one bit at a time.
                 case RTC_INPUT_DATA:
                     // Bit 1 of parameter A must be high for input
-                    if (rtc_registers[1] & 0x02)
-                    {
+                    if (rtc_registers[1] & 0x02) {
                         // Read next bit for input
-                        if (!(value & 0x01))
-                        {
-                            rtc_data[rtc_bit_count >> 3] |=
-                                ((value & 0x01) << (7 - (rtc_bit_count & 0x07)));
+                        if (!(value & 0x01)) {
+                            rtc_data[rtc_bit_count >> 3] |= ((value & 0x01) << (7 - (rtc_bit_count & 0x07)));
                         }
-                        else
-                        {
+                        else {
                             rtc_bit_count++;
 
-                            if (rtc_bit_count == (rtc_data_bytes * 8))
-                            {
+                            if (rtc_bit_count == (rtc_data_bytes * 8)) {
                                 rtc_state = RTC_IDLE;
-                                switch (rtc_write_mode)
-                                {
+                                switch (rtc_write_mode) {
                                 case RTC_WRITE_STATUS:
                                     rtc_status = rtc_data[0];
                                     break;
@@ -1595,26 +1477,19 @@ void write_rtc(uint32_t address, uint32_t value)
 
                 case RTC_OUTPUT_DATA:
                     // Bit 1 of parameter A must be low for output
-                    if (!(rtc_registers[1] & 0x02))
-                    {
+                    if (!(rtc_registers[1] & 0x02)) {
                         // Write next bit to output, on bit 1 of parameter B
-                        if (!(value & 0x01))
-                        {
+                        if (!(value & 0x01)) {
                             uint8_t current_output_byte = rtc_registers[2];
 
-                            current_output_byte =
-                                (current_output_byte & ~0x02) |
-                                (((rtc_data[rtc_bit_count >> 3] >> (rtc_bit_count & 0x07)) & 0x01)
-                                 << 1);
+                            current_output_byte = (current_output_byte & ~0x02) | (((rtc_data[rtc_bit_count >> 3] >> (rtc_bit_count & 0x07)) & 0x01) << 1);
 
                             write_rtc_register(0, current_output_byte);
                         }
-                        else
-                        {
+                        else {
                             rtc_bit_count++;
 
-                            if (rtc_bit_count == (rtc_data_bytes * 8))
-                            {
+                            if (rtc_bit_count == (rtc_data_bytes * 8)) {
                                 rtc_state = RTC_IDLE;
                                 memset(rtc_registers, 0, sizeof(rtc_registers));
                             }
@@ -1627,8 +1502,7 @@ void write_rtc(uint32_t address, uint32_t value)
                 }
             }
         }
-        else
-        {
+        else {
             write_rtc_register(2, value);
         }
         break;
@@ -1651,60 +1525,59 @@ void write_rtc(uint32_t address, uint32_t value)
 
 #define write_rtc32()
 
-#define write_memory(type)                                                                         \
-    switch (address >> 24)                                                                         \
-    {                                                                                              \
-    case 0x02:                                                                                     \
-        /* external work RAM */                                                                    \
-        address = (address & 0x7FFF) + ((address & 0x38000) * 2) + 0x8000;                         \
-        address##type(ewram, address) = value;                                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x03:                                                                                     \
-        /* internal work RAM */                                                                    \
-        address##type(iwram, (address & 0x7FFF) + 0x8000) = value;                                 \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x04:                                                                                     \
-        /* I/O registers */                                                                        \
-        return write_io_register##type(address & 0x3FF, value);                                    \
-                                                                                                   \
-    case 0x05:                                                                                     \
-        /* palette RAM */                                                                          \
-        write_palette##type(address & 0x3FF, value);                                               \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x06:                                                                                     \
-        /* VRAM */                                                                                 \
-        address &= 0x1FFFF;                                                                        \
-        if (address >= 0x18000)                                                                    \
-            address -= 0x8000;                                                                     \
-                                                                                                   \
-        write_vram##type();                                                                        \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x07:                                                                                     \
-        /* OAM RAM */                                                                              \
-        oam_update = 1;                                                                            \
-        address##type(oam_ram, address & 0x3FF) = value;                                           \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x08:                                                                                     \
-        /* gamepak ROM or RTC */                                                                   \
-        write_rtc##type();                                                                         \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x09 ... 0x0C:                                                                            \
-        /* gamepak ROM space */                                                                    \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x0D:                                                                                     \
-        write_eeprom(address, value);                                                              \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x0E:                                                                                     \
-        write_backup##type();                                                                      \
-        break;                                                                                     \
+#define write_memory(type)                                                                                                                                                                             \
+    switch (address >> 24) {                                                                                                                                                                           \
+    case 0x02:                                                                                                                                                                                         \
+        /* external work RAM */                                                                                                                                                                        \
+        address = (address & 0x7FFF) + ((address & 0x38000) * 2) + 0x8000;                                                                                                                             \
+        address##type(ewram, address) = value;                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x03:                                                                                                                                                                                         \
+        /* internal work RAM */                                                                                                                                                                        \
+        address##type(iwram, (address & 0x7FFF) + 0x8000) = value;                                                                                                                                     \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x04:                                                                                                                                                                                         \
+        /* I/O registers */                                                                                                                                                                            \
+        return write_io_register##type(address & 0x3FF, value);                                                                                                                                        \
+                                                                                                                                                                                                       \
+    case 0x05:                                                                                                                                                                                         \
+        /* palette RAM */                                                                                                                                                                              \
+        write_palette##type(address & 0x3FF, value);                                                                                                                                                   \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x06:                                                                                                                                                                                         \
+        /* VRAM */                                                                                                                                                                                     \
+        address &= 0x1FFFF;                                                                                                                                                                            \
+        if (address >= 0x18000)                                                                                                                                                                        \
+            address -= 0x8000;                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+        write_vram##type();                                                                                                                                                                            \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x07:                                                                                                                                                                                         \
+        /* OAM RAM */                                                                                                                                                                                  \
+        oam_update = 1;                                                                                                                                                                                \
+        address##type(oam_ram, address & 0x3FF) = value;                                                                                                                                               \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x08:                                                                                                                                                                                         \
+        /* gamepak ROM or RTC */                                                                                                                                                                       \
+        write_rtc##type();                                                                                                                                                                             \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x09 ... 0x0C:                                                                                                                                                                                \
+        /* gamepak ROM space */                                                                                                                                                                        \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0D:                                                                                                                                                                                         \
+        write_eeprom(address, value);                                                                                                                                                                  \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0E:                                                                                                                                                                                         \
+        write_backup##type();                                                                                                                                                                          \
+        break;                                                                                                                                                                                         \
     }
 
 uint8_t read_memory8(uint32_t address)
@@ -1718,12 +1591,10 @@ uint16_t read_memory16_signed(uint32_t address)
 {
     uint16_t value;
 
-    if (address & 0x01)
-    {
+    if (address & 0x01) {
         return (int8_t)read_memory8(address);
     }
-    else
-    {
+    else {
         read_memory(16);
     }
 
@@ -1736,14 +1607,12 @@ uint32_t read_memory16(uint32_t address)
 {
     uint32_t value;
 
-    if (address & 0x01)
-    {
+    if (address & 0x01) {
         address &= ~0x01;
         read_memory(16);
         ror(value, value, 8);
     }
-    else
-    {
+    else {
         read_memory(16);
     }
 
@@ -1753,15 +1622,13 @@ uint32_t read_memory16(uint32_t address)
 uint32_t read_memory32(uint32_t address)
 {
     uint32_t value;
-    if (address & 0x03)
-    {
+    if (address & 0x03) {
         uint32_t rotate = (address & 0x03) * 8;
         address &= ~0x03;
         read_memory(32);
         ror(value, value, rotate);
     }
-    else
-    {
+    else {
         read_memory(32);
     }
 
@@ -1792,8 +1659,7 @@ uint32_t load_backup(char *name)
 {
     file_open(backup_file, name, read);
 
-    if (file_check_valid(backup_file))
-    {
+    if (file_check_valid(backup_file)) {
         uint32_t backup_size = file_length(name, backup_file);
 
         file_read(backup_file, gamepak_backup, backup_size);
@@ -1801,8 +1667,7 @@ uint32_t load_backup(char *name)
         file_close(backup_file);
 
         // The size might give away what kind of backup it is.
-        switch (backup_size)
-        {
+        switch (backup_size) {
         case 0x200:
             backup_type = BACKUP_EEPROM;
             eeprom_size = EEPROM_512_BYTE;
@@ -1831,8 +1696,7 @@ uint32_t load_backup(char *name)
         }
         return 1;
     }
-    else
-    {
+    else {
         backup_type = BACKUP_NONE;
         memset(gamepak_backup, 0xFF, 1024 * 128);
     }
@@ -1842,16 +1706,13 @@ uint32_t load_backup(char *name)
 
 uint32_t save_backup(char *name)
 {
-    if (backup_type != BACKUP_NONE)
-    {
+    if (backup_type != BACKUP_NONE) {
         file_open(backup_file, name, write);
 
-        if (file_check_valid(backup_file))
-        {
+        if (file_check_valid(backup_file)) {
             uint32_t backup_size = 0;
 
-            switch (backup_type)
-            {
+            switch (backup_type) {
             case BACKUP_SRAM:
                 if (sram_size == SRAM_SIZE_32KB)
                     backup_size = 0x8000;
@@ -1892,8 +1753,7 @@ void update_backup()
     if (backup_update != (write_backup_delay + 1))
         backup_update--;
 
-    if (backup_update == 0)
-    {
+    if (backup_update == 0) {
         save_backup(backup_filename);
         backup_update = write_backup_delay + 1;
     }
@@ -1933,8 +1793,7 @@ int32_t parse_config_line(char *current_line, char *current_variable, char *curr
     line_ptr_new = skip_spaces(line_ptr_new + 1);
     strcpy(current_value, line_ptr_new);
     line_ptr_new = current_value + strlen(current_value) - 1;
-    if (*line_ptr_new == '\n')
-    {
+    if (*line_ptr_new == '\n') {
         line_ptr_new--;
         *line_ptr_new = 0;
     }
@@ -1964,31 +1823,23 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
 
     config_file = fopen(config_path, "rb");
 
-    if (config_file)
-    {
-        while (fgets(current_line, 256, config_file))
-        {
-            if (parse_config_line(current_line, current_variable, current_value) != -1)
-            {
+    if (config_file) {
+        while (fgets(current_line, 256, config_file)) {
+            if (parse_config_line(current_line, current_variable, current_value) != -1) {
                 if (strcmp(current_variable, "game_name") || strcmp(current_value, gamepak_title))
                     continue;
 
-                if (!fgets(current_line, 256, config_file) ||
-                    (parse_config_line(current_line, current_variable, current_value) == -1) ||
-                    strcmp(current_variable, "game_code") || strcmp(current_value, gamepak_code))
+                if (!fgets(current_line, 256, config_file) || (parse_config_line(current_line, current_variable, current_value) == -1) || strcmp(current_variable, "game_code") ||
+                    strcmp(current_value, gamepak_code))
                     continue;
 
-                if (!fgets(current_line, 256, config_file) ||
-                    (parse_config_line(current_line, current_variable, current_value) == -1) ||
-                    strcmp(current_variable, "vender_code") || strcmp(current_value, gamepak_maker))
+                if (!fgets(current_line, 256, config_file) || (parse_config_line(current_line, current_variable, current_value) == -1) || strcmp(current_variable, "vender_code") ||
+                    strcmp(current_value, gamepak_maker))
                     continue;
 
-                while (fgets(current_line, 256, config_file))
-                {
-                    if (parse_config_line(current_line, current_variable, current_value) != -1)
-                    {
-                        if (!strcmp(current_variable, "game_name"))
-                        {
+                while (fgets(current_line, 256, config_file)) {
+                    if (parse_config_line(current_line, current_variable, current_value) != -1) {
+                        if (!strcmp(current_variable, "game_name")) {
                             fclose(config_file);
                             return 0;
                         }
@@ -1996,37 +1847,27 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
                         if (!strcmp(current_variable, "idle_loop_eliminate_target"))
                             idle_loop_target_pc = strtol(current_value, NULL, 16);
 
-                        if (!strcmp(current_variable, "translation_gate_target"))
-                        {
-                            if (translation_gate_targets < MAX_TRANSLATION_GATES)
-                            {
-                                translation_gate_target_pc[translation_gate_targets] =
-                                    strtol(current_value, NULL, 16);
+                        if (!strcmp(current_variable, "translation_gate_target")) {
+                            if (translation_gate_targets < MAX_TRANSLATION_GATES) {
+                                translation_gate_target_pc[translation_gate_targets] = strtol(current_value, NULL, 16);
                                 translation_gate_targets++;
                             }
                         }
 
-                        if (!strcmp(current_variable, "iwram_stack_optimize") &&
-                            !strcmp(current_value, "no\0")) /* \0 for broken toolchain workaround */
+                        if (!strcmp(current_variable, "iwram_stack_optimize") && !strcmp(current_value, "no\0")) /* \0 for broken toolchain workaround */
                         {
                             iwram_stack_optimize = 0;
                         }
 
-                        if (!strcmp(current_variable, "flash_rom_type") &&
-                            !strcmp(current_value, "128KB"))
-                        {
+                        if (!strcmp(current_variable, "flash_rom_type") && !strcmp(current_value, "128KB")) {
                             flash_device_id = FLASH_DEVICE_MACRONIX_128KB;
                         }
 
-                        if (!strcmp(current_variable, "bios_rom_hack_39") &&
-                            !strcmp(current_value, "yes"))
-                        {
+                        if (!strcmp(current_variable, "bios_rom_hack_39") && !strcmp(current_value, "yes")) {
                             bios_rom[0x39] = 0xC0;
                         }
 
-                        if (!strcmp(current_variable, "bios_rom_hack_2C") &&
-                            !strcmp(current_value, "yes"))
-                        {
+                        if (!strcmp(current_variable, "bios_rom_hack_2C") && !strcmp(current_value, "yes")) {
                             bios_rom[0x2C] = 0x02;
                         }
                     }
@@ -2048,8 +1889,7 @@ int32_t load_gamepak_raw(char *name)
 {
     file_open(gamepak_file, name, read);
 
-    if (file_check_valid(gamepak_file))
-    {
+    if (file_check_valid(gamepak_file)) {
         uint32_t file_size = file_length(name, gamepak_file);
 
         // First, close the last one if it was open, we won't
@@ -2059,16 +1899,14 @@ int32_t load_gamepak_raw(char *name)
 
         // If it's a big file size keep it, don't close it, we'll
         // probably want to load from it more later.
-        if (file_size <= gamepak_ram_buffer_size)
-        {
+        if (file_size <= gamepak_ram_buffer_size) {
             file_read(gamepak_file, gamepak_rom, file_size);
 
             file_close(gamepak_file);
 
             gamepak_file_large = NULL;
         }
-        else
-        {
+        else {
             // Read in just enough for the header
             file_read(gamepak_file, gamepak_rom, 0x100);
             gamepak_file_large = gamepak_file;
@@ -2098,16 +1936,14 @@ uint32_t load_gamepak(char *name)
 
     // A dumb April fool's joke was here once :o
 
-    if (file_size != -1)
-    {
+    if (file_size != -1) {
         gamepak_size = (file_size + 0x7FFF) & ~0x7FFF;
 
         strncpy(gamepak_filename, name, sizeof(gamepak_filename));
         gamepak_filename[sizeof(gamepak_filename) - 1] = 0;
 
         make_rpath(backup_filename, sizeof(backup_filename), ".sav");
-        if (!load_backup(backup_filename))
-        {
+        if (!load_backup(backup_filename)) {
             // try path used by older versions
             strcpy(backup_filename, name);
             change_ext(gamepak_filename, backup_filename, ".sav");
@@ -2121,8 +1957,8 @@ uint32_t load_gamepak(char *name)
         gamepak_code[4] = 0;
         gamepak_maker[2] = 0;
 
-        //load_game_config(gamepak_title, gamepak_code, gamepak_maker);
-        //load_game_config_file();
+        // load_game_config(gamepak_title, gamepak_code, gamepak_maker);
+        // load_game_config_file();
 
         change_ext(gamepak_filename, cheats_filename, ".cht");
         add_cheats(cheats_filename);
@@ -2137,8 +1973,7 @@ int32_t load_bios(char *name)
 {
     file_open(bios_file, name, read);
 
-    if (file_check_valid(bios_file))
-    {
+    if (file_check_valid(bios_file)) {
         file_read(bios_file, bios_rom, 0x4000);
 
         // This is a hack to get Zelda working, because emulating
@@ -2165,8 +2000,7 @@ int32_t load_bios(char *name)
 // The following map determines the region of each (assumes DMA access
 // is not done out of bounds)
 
-typedef enum
-{
+typedef enum {
     DMA_REGION_IWRAM,
     DMA_REGION_EWRAM,
     DMA_REGION_VRAM,
@@ -2208,9 +2042,8 @@ dma_region_type dma_region_map[16] = {
 
 #define dma_adjust_ptr_reload()
 
-#define dma_print(src_op, dest_op, transfer_size, wb)                                              \
-    printf("dma from %x (%s) to %x (%s) for %x (%s) (%s) (%d) (pc %x)\n", src_ptr, #src_op,        \
-           dest_ptr, #dest_op, length, #transfer_size, #wb, dma->irq, reg[15]);
+#define dma_print(src_op, dest_op, transfer_size, wb)                                                                                                                                                  \
+    printf("dma from %x (%s) to %x (%s) for %x (%s) (%s) (%d) (pc %x)\n", src_ptr, #src_op, dest_ptr, #dest_op, length, #transfer_size, #wb, dma->irq, reg[15]);
 
 #define dma_smc_vars_src()
 
@@ -2234,68 +2067,59 @@ dma_region_type dma_region_map[16] = {
 
 #define dma_segmented_load_dest() memory_map_write[dest_current_region]
 
-#define dma_vars_gamepak(type)                                                                     \
-    uint32_t type##_new_region;                                                                         \
-    uint32_t type##_current_region = type##_ptr >> 15;                                                  \
-    uint8_t *type##_address_block = dma_segmented_load_##type();                                        \
-    if (type##_address_block == NULL)                                                              \
-    {                                                                                              \
-        if ((type##_ptr & 0x1FFFFFF) >= gamepak_size)                                              \
-            break;                                                                                 \
-        type##_address_block = load_gamepak_page(type##_current_region & 0x3FF);                   \
+#define dma_vars_gamepak(type)                                                                                                                                                                         \
+    uint32_t type##_new_region;                                                                                                                                                                        \
+    uint32_t type##_current_region = type##_ptr >> 15;                                                                                                                                                 \
+    uint8_t *type##_address_block = dma_segmented_load_##type();                                                                                                                                       \
+    if (type##_address_block == NULL) {                                                                                                                                                                \
+        if ((type##_ptr & 0x1FFFFFF) >= gamepak_size)                                                                                                                                                  \
+            break;                                                                                                                                                                                     \
+        type##_address_block = load_gamepak_page(type##_current_region & 0x3FF);                                                                                                                       \
     }
 
-#define dma_vars_ewram(type)                                                                       \
-    dma_smc_vars_##type();                                                                         \
-    uint32_t type##_new_region;                                                                         \
-    uint32_t type##_current_region = type##_ptr >> 15;                                                  \
+#define dma_vars_ewram(type)                                                                                                                                                                           \
+    dma_smc_vars_##type();                                                                                                                                                                             \
+    uint32_t type##_new_region;                                                                                                                                                                        \
+    uint32_t type##_current_region = type##_ptr >> 15;                                                                                                                                                 \
     uint8_t *type##_address_block = dma_segmented_load_##type()
 
 #define dma_vars_bios(type)
 
 #define dma_vars_ext(type)
 
-#define dma_ewram_check_region(type)                                                               \
-    type##_new_region = (type##_ptr >> 15);                                                        \
-    if (type##_new_region != type##_current_region)                                                \
-    {                                                                                              \
-        type##_current_region = type##_new_region;                                                 \
-        type##_address_block = dma_segmented_load_##type();                                        \
+#define dma_ewram_check_region(type)                                                                                                                                                                   \
+    type##_new_region = (type##_ptr >> 15);                                                                                                                                                            \
+    if (type##_new_region != type##_current_region) {                                                                                                                                                  \
+        type##_current_region = type##_new_region;                                                                                                                                                     \
+        type##_address_block = dma_segmented_load_##type();                                                                                                                                            \
     }
 
-#define dma_gamepak_check_region(type)                                                             \
-    type##_new_region = (type##_ptr >> 15);                                                        \
-    if (type##_new_region != type##_current_region)                                                \
-    {                                                                                              \
-        type##_current_region = type##_new_region;                                                 \
-        type##_address_block = dma_segmented_load_##type();                                        \
-        if (type##_address_block == NULL)                                                          \
-        {                                                                                          \
-            type##_address_block = load_gamepak_page(type##_current_region & 0x3FF);               \
-        }                                                                                          \
+#define dma_gamepak_check_region(type)                                                                                                                                                                 \
+    type##_new_region = (type##_ptr >> 15);                                                                                                                                                            \
+    if (type##_new_region != type##_current_region) {                                                                                                                                                  \
+        type##_current_region = type##_new_region;                                                                                                                                                     \
+        type##_address_block = dma_segmented_load_##type();                                                                                                                                            \
+        if (type##_address_block == NULL) {                                                                                                                                                            \
+            type##_address_block = load_gamepak_page(type##_current_region & 0x3FF);                                                                                                                   \
+        }                                                                                                                                                                                              \
     }
 
-#define dma_read_iwram(type, transfer_size)                                                        \
-    read_value = address##transfer_size(iwram + 0x8000, type##_ptr & 0x7FFF)
+#define dma_read_iwram(type, transfer_size) read_value = address##transfer_size(iwram + 0x8000, type##_ptr & 0x7FFF)
 
-#define dma_read_vram(type, transfer_size)                                                         \
-    read_value = address##transfer_size(vram, type##_ptr & 0x1FFFF)
+#define dma_read_vram(type, transfer_size) read_value = address##transfer_size(vram, type##_ptr & 0x1FFFF)
 
-#define dma_read_io(type, transfer_size)                                                           \
-    read_value = address##transfer_size(io_registers, type##_ptr & 0x7FFF)
+#define dma_read_io(type, transfer_size) read_value = address##transfer_size(io_registers, type##_ptr & 0x7FFF)
 
-#define dma_read_oam_ram(type, transfer_size)                                                      \
-    read_value = address##transfer_size(oam_ram, type##_ptr & 0x3FF)
+#define dma_read_oam_ram(type, transfer_size) read_value = address##transfer_size(oam_ram, type##_ptr & 0x3FF)
 
-#define dma_read_palette_ram(type, transfer_size)                                                  \
-    read_value = address##transfer_size(palette_ram, type##_ptr & 0x3FF)
+#define dma_read_palette_ram(type, transfer_size) read_value = address##transfer_size(palette_ram, type##_ptr & 0x3FF)
 
-#define dma_read_ewram(type, transfer_size)                                                        \
-    dma_ewram_check_region(type);                                                                  \
+#define dma_read_ewram(type, transfer_size)                                                                                                                                                            \
+    dma_ewram_check_region(type);                                                                                                                                                                      \
     read_value = address##transfer_size(type##_address_block, type##_ptr & 0x7FFF)
 
-#define dma_read_gamepak(type, transfer_size)                                                      \
-    dma_gamepak_check_region(type);                                                                \
+#define dma_read_gamepak(type, transfer_size)                                                                                                                                                          \
+    dma_gamepak_check_region(type);                                                                                                                                                                    \
     read_value = address##transfer_size(type##_address_block, type##_ptr & 0x7FFF)
 
 // DMAing from the BIOS is funny, just returns 0..
@@ -2304,42 +2128,36 @@ dma_region_type dma_region_map[16] = {
 
 #define dma_read_ext(type, transfer_size) read_value = read_memory##transfer_size(type##_ptr)
 
-#define dma_write_iwram(type, transfer_size)                                                       \
-    address##transfer_size(iwram + 0x8000, type##_ptr & 0x7FFF) = read_value;                      \
+#define dma_write_iwram(type, transfer_size)                                                                                                                                                           \
+    address##transfer_size(iwram + 0x8000, type##_ptr & 0x7FFF) = read_value;                                                                                                                          \
     smc_trigger |= address##transfer_size(iwram, type##_ptr & 0x7FFF)
 
-#define dma_write_vram(type, transfer_size)                                                        \
-    address##transfer_size(vram, type##_ptr & 0x1FFFF) = read_value
+#define dma_write_vram(type, transfer_size) address##transfer_size(vram, type##_ptr & 0x1FFFF) = read_value
 
-#define dma_write_io(type, transfer_size)                                                          \
-    write_io_register##transfer_size(type##_ptr & 0x3FF, read_value)
+#define dma_write_io(type, transfer_size) write_io_register##transfer_size(type##_ptr & 0x3FF, read_value)
 
-#define dma_write_oam_ram(type, transfer_size)                                                     \
-    address##transfer_size(oam_ram, type##_ptr & 0x3FF) = read_value
+#define dma_write_oam_ram(type, transfer_size) address##transfer_size(oam_ram, type##_ptr & 0x3FF) = read_value
 
-#define dma_write_palette_ram(type, transfer_size)                                                 \
-    write_palette##transfer_size(type##_ptr & 0x3FF, read_value)
+#define dma_write_palette_ram(type, transfer_size) write_palette##transfer_size(type##_ptr & 0x3FF, read_value)
 
 #define dma_write_ext(type, transfer_size) write_memory##transfer_size(type##_ptr, read_value)
 
-#define dma_write_ewram(type, transfer_size)                                                       \
-    dma_ewram_check_region(type);                                                                  \
-                                                                                                   \
-    address##transfer_size(type##_address_block, type##_ptr & 0x7FFF) = read_value;                \
+#define dma_write_ewram(type, transfer_size)                                                                                                                                                           \
+    dma_ewram_check_region(type);                                                                                                                                                                      \
+                                                                                                                                                                                                       \
+    address##transfer_size(type##_address_block, type##_ptr & 0x7FFF) = read_value;                                                                                                                    \
     smc_trigger |= address##transfer_size(type##_address_block, (type##_ptr & 0x7FFF) - 0x8000)
 
-#define dma_epilogue_iwram()                                                                       \
-    if (smc_trigger)                                                                               \
-    {                                                                                              \
-        /* Special return code indicating to retranslate to the CPU code */                        \
-        return_value = CPU_ALERT_SMC;                                                              \
+#define dma_epilogue_iwram()                                                                                                                                                                           \
+    if (smc_trigger) {                                                                                                                                                                                 \
+        /* Special return code indicating to retranslate to the CPU code */                                                                                                                            \
+        return_value = CPU_ALERT_SMC;                                                                                                                                                                  \
     }
 
-#define dma_epilogue_ewram()                                                                       \
-    if (smc_trigger)                                                                               \
-    {                                                                                              \
-        /* Special return code indicating to retranslate to the CPU code */                        \
-        return_value = CPU_ALERT_SMC;                                                              \
+#define dma_epilogue_ewram()                                                                                                                                                                           \
+    if (smc_trigger) {                                                                                                                                                                                 \
+        /* Special return code indicating to retranslate to the CPU code */                                                                                                                            \
+        return_value = CPU_ALERT_SMC;                                                                                                                                                                  \
     }
 
 #define dma_epilogue_vram()
@@ -2356,278 +2174,273 @@ dma_region_type dma_region_map[16] = {
 
 #define print_line() dma_print(src_op, dest_op, transfer_size, wb);
 
-#define dma_transfer_loop_region(src_region_type, dest_region_type, src_op, dest_op,               \
-                                 transfer_size, wb)                                                \
-    {                                                                                              \
-        dma_vars_##src_region_type(src);                                                           \
-        dma_vars_##dest_region_type(dest);                                                         \
-                                                                                                   \
-        for (i = 0; i < length; i++)                                                               \
-        {                                                                                          \
-            dma_read_##src_region_type(src, transfer_size);                                        \
-            dma_write_##dest_region_type(dest, transfer_size);                                     \
-            dma_adjust_ptr_##src_op(src_ptr, transfer_size);                                       \
-            dma_adjust_ptr_##dest_op(dest_ptr, transfer_size);                                     \
-        }                                                                                          \
-        dma->source_address = src_ptr;                                                             \
-        dma_adjust_ptr_##wb();                                                                     \
-        dma_epilogue_##dest_region_type();                                                         \
-        break;                                                                                     \
+#define dma_transfer_loop_region(src_region_type, dest_region_type, src_op, dest_op, transfer_size, wb)                                                                                                \
+    {                                                                                                                                                                                                  \
+        dma_vars_##src_region_type(src);                                                                                                                                                               \
+        dma_vars_##dest_region_type(dest);                                                                                                                                                             \
+                                                                                                                                                                                                       \
+        for (i = 0; i < length; i++) {                                                                                                                                                                 \
+            dma_read_##src_region_type(src, transfer_size);                                                                                                                                            \
+            dma_write_##dest_region_type(dest, transfer_size);                                                                                                                                         \
+            dma_adjust_ptr_##src_op(src_ptr, transfer_size);                                                                                                                                           \
+            dma_adjust_ptr_##dest_op(dest_ptr, transfer_size);                                                                                                                                         \
+        }                                                                                                                                                                                              \
+        dma->source_address = src_ptr;                                                                                                                                                                 \
+        dma_adjust_ptr_##wb();                                                                                                                                                                         \
+        dma_epilogue_##dest_region_type();                                                                                                                                                             \
+        break;                                                                                                                                                                                         \
     }
 
-#define dma_transfer_loop(src_op, dest_op, transfer_size, wb)                                      \
-    ;                                                                                              \
-    {                                                                                              \
-        uint32_t src_region = src_ptr >> 24;                                                            \
-        uint32_t dest_region = dest_ptr >> 24;                                                          \
-        dma_region_type src_region_type = dma_region_map[src_region];                              \
-        dma_region_type dest_region_type = dma_region_map[dest_region];                            \
-                                                                                                   \
-        switch (src_region_type | (dest_region_type << 4))                                         \
-        {                                                                                          \
-        case (DMA_REGION_BIOS | (DMA_REGION_IWRAM << 4)):                                          \
-            dma_transfer_loop_region(bios, iwram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_IWRAM << 4)):                                         \
-            dma_transfer_loop_region(iwram, iwram, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_IWRAM << 4)):                                         \
-            dma_transfer_loop_region(ewram, iwram, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_IWRAM << 4)):                                          \
-            dma_transfer_loop_region(vram, iwram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_IWRAM << 4)):                                   \
-            dma_transfer_loop_region(palette_ram, iwram, src_op, dest_op, transfer_size, wb);      \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_IWRAM << 4)):                                       \
-            dma_transfer_loop_region(oam_ram, iwram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_IWRAM << 4)):                                            \
-            dma_transfer_loop_region(io, iwram, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_IWRAM << 4)):                                       \
-            dma_transfer_loop_region(gamepak, iwram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_IWRAM << 4)):                                           \
-            dma_transfer_loop_region(ext, iwram, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_EWRAM << 4)):                                          \
-            dma_transfer_loop_region(bios, ewram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_EWRAM << 4)):                                         \
-            dma_transfer_loop_region(iwram, ewram, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_EWRAM << 4)):                                         \
-            dma_transfer_loop_region(ewram, ewram, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_EWRAM << 4)):                                          \
-            dma_transfer_loop_region(vram, ewram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_EWRAM << 4)):                                   \
-            dma_transfer_loop_region(palette_ram, ewram, src_op, dest_op, transfer_size, wb);      \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_EWRAM << 4)):                                       \
-            dma_transfer_loop_region(oam_ram, ewram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_EWRAM << 4)):                                            \
-            dma_transfer_loop_region(io, ewram, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_EWRAM << 4)):                                       \
-            dma_transfer_loop_region(gamepak, ewram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_EWRAM << 4)):                                           \
-            dma_transfer_loop_region(ext, ewram, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_VRAM << 4)):                                           \
-            dma_transfer_loop_region(bios, vram, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_VRAM << 4)):                                          \
-            dma_transfer_loop_region(iwram, vram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_VRAM << 4)):                                          \
-            dma_transfer_loop_region(ewram, vram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_VRAM << 4)):                                           \
-            dma_transfer_loop_region(vram, vram, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_VRAM << 4)):                                    \
-            dma_transfer_loop_region(palette_ram, vram, src_op, dest_op, transfer_size, wb);       \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_VRAM << 4)):                                        \
-            dma_transfer_loop_region(oam_ram, vram, src_op, dest_op, transfer_size, wb);           \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_VRAM << 4)):                                             \
-            dma_transfer_loop_region(io, vram, src_op, dest_op, transfer_size, wb);                \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_VRAM << 4)):                                        \
-            dma_transfer_loop_region(gamepak, vram, src_op, dest_op, transfer_size, wb);           \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_VRAM << 4)):                                            \
-            dma_transfer_loop_region(ext, vram, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_PALETTE_RAM << 4)):                                    \
-            dma_transfer_loop_region(bios, palette_ram, src_op, dest_op, transfer_size, wb);       \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_PALETTE_RAM << 4)):                                   \
-            dma_transfer_loop_region(iwram, palette_ram, src_op, dest_op, transfer_size, wb);      \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_PALETTE_RAM << 4)):                                   \
-            dma_transfer_loop_region(ewram, palette_ram, src_op, dest_op, transfer_size, wb);      \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_PALETTE_RAM << 4)):                                    \
-            dma_transfer_loop_region(vram, palette_ram, src_op, dest_op, transfer_size, wb);       \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_PALETTE_RAM << 4)):                             \
-            dma_transfer_loop_region(palette_ram, palette_ram, src_op, dest_op, transfer_size,     \
-                                     wb);                                                          \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_PALETTE_RAM << 4)):                                 \
-            dma_transfer_loop_region(oam_ram, palette_ram, src_op, dest_op, transfer_size, wb);    \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_PALETTE_RAM << 4)):                                      \
-            dma_transfer_loop_region(io, palette_ram, src_op, dest_op, transfer_size, wb);         \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_PALETTE_RAM << 4)):                                 \
-            dma_transfer_loop_region(gamepak, palette_ram, src_op, dest_op, transfer_size, wb);    \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_PALETTE_RAM << 4)):                                     \
-            dma_transfer_loop_region(ext, palette_ram, src_op, dest_op, transfer_size, wb);        \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_OAM_RAM << 4)):                                        \
-            dma_transfer_loop_region(bios, oam_ram, src_op, dest_op, transfer_size, wb);           \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_OAM_RAM << 4)):                                       \
-            dma_transfer_loop_region(iwram, oam_ram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_OAM_RAM << 4)):                                       \
-            dma_transfer_loop_region(ewram, oam_ram, src_op, dest_op, transfer_size, wb);          \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_OAM_RAM << 4)):                                        \
-            dma_transfer_loop_region(vram, oam_ram, src_op, dest_op, transfer_size, wb);           \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_OAM_RAM << 4)):                                 \
-            dma_transfer_loop_region(palette_ram, oam_ram, src_op, dest_op, transfer_size, wb);    \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_OAM_RAM << 4)):                                     \
-            dma_transfer_loop_region(oam_ram, oam_ram, src_op, dest_op, transfer_size, wb);        \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_OAM_RAM << 4)):                                          \
-            dma_transfer_loop_region(io, oam_ram, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_OAM_RAM << 4)):                                     \
-            dma_transfer_loop_region(gamepak, oam_ram, src_op, dest_op, transfer_size, wb);        \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_OAM_RAM << 4)):                                         \
-            dma_transfer_loop_region(ext, oam_ram, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_IO << 4)):                                             \
-            dma_transfer_loop_region(bios, io, src_op, dest_op, transfer_size, wb);                \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_IO << 4)):                                            \
-            dma_transfer_loop_region(iwram, io, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_IO << 4)):                                            \
-            dma_transfer_loop_region(ewram, io, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_IO << 4)):                                             \
-            dma_transfer_loop_region(vram, io, src_op, dest_op, transfer_size, wb);                \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_IO << 4)):                                      \
-            dma_transfer_loop_region(palette_ram, io, src_op, dest_op, transfer_size, wb);         \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_IO << 4)):                                          \
-            dma_transfer_loop_region(oam_ram, io, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_IO << 4)):                                               \
-            dma_transfer_loop_region(io, io, src_op, dest_op, transfer_size, wb);                  \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_IO << 4)):                                          \
-            dma_transfer_loop_region(gamepak, io, src_op, dest_op, transfer_size, wb);             \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_IO << 4)):                                              \
-            dma_transfer_loop_region(ext, io, src_op, dest_op, transfer_size, wb);                 \
-                                                                                                   \
-        case (DMA_REGION_BIOS | (DMA_REGION_EXT << 4)):                                            \
-            dma_transfer_loop_region(bios, ext, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_IWRAM | (DMA_REGION_EXT << 4)):                                           \
-            dma_transfer_loop_region(iwram, ext, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_EWRAM | (DMA_REGION_EXT << 4)):                                           \
-            dma_transfer_loop_region(ewram, ext, src_op, dest_op, transfer_size, wb);              \
-                                                                                                   \
-        case (DMA_REGION_VRAM | (DMA_REGION_EXT << 4)):                                            \
-            dma_transfer_loop_region(vram, ext, src_op, dest_op, transfer_size, wb);               \
-                                                                                                   \
-        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_EXT << 4)):                                     \
-            dma_transfer_loop_region(palette_ram, ext, src_op, dest_op, transfer_size, wb);        \
-                                                                                                   \
-        case (DMA_REGION_OAM_RAM | (DMA_REGION_EXT << 4)):                                         \
-            dma_transfer_loop_region(oam_ram, ext, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_IO | (DMA_REGION_EXT << 4)):                                              \
-            dma_transfer_loop_region(io, ext, src_op, dest_op, transfer_size, wb);                 \
-                                                                                                   \
-        case (DMA_REGION_GAMEPAK | (DMA_REGION_EXT << 4)):                                         \
-            dma_transfer_loop_region(gamepak, ext, src_op, dest_op, transfer_size, wb);            \
-                                                                                                   \
-        case (DMA_REGION_EXT | (DMA_REGION_EXT << 3)):                                             \
-            dma_transfer_loop_region(ext, ext, src_op, dest_op, transfer_size, wb);                \
-        }                                                                                          \
-        break;                                                                                     \
+#define dma_transfer_loop(src_op, dest_op, transfer_size, wb)                                                                                                                                          \
+    ;                                                                                                                                                                                                  \
+    {                                                                                                                                                                                                  \
+        uint32_t src_region = src_ptr >> 24;                                                                                                                                                           \
+        uint32_t dest_region = dest_ptr >> 24;                                                                                                                                                         \
+        dma_region_type src_region_type = dma_region_map[src_region];                                                                                                                                  \
+        dma_region_type dest_region_type = dma_region_map[dest_region];                                                                                                                                \
+                                                                                                                                                                                                       \
+        switch (src_region_type | (dest_region_type << 4)) {                                                                                                                                           \
+        case (DMA_REGION_BIOS | (DMA_REGION_IWRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(bios, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_IWRAM << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(iwram, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_IWRAM << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(ewram, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_IWRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(vram, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_IWRAM << 4)):                                                                                                                                       \
+            dma_transfer_loop_region(palette_ram, iwram, src_op, dest_op, transfer_size, wb);                                                                                                          \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_IWRAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(oam_ram, iwram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_IWRAM << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(io, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_IWRAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(gamepak, iwram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_IWRAM << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(ext, iwram, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_EWRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(bios, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_EWRAM << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(iwram, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_EWRAM << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(ewram, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_EWRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(vram, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_EWRAM << 4)):                                                                                                                                       \
+            dma_transfer_loop_region(palette_ram, ewram, src_op, dest_op, transfer_size, wb);                                                                                                          \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_EWRAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(oam_ram, ewram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_EWRAM << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(io, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_EWRAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(gamepak, ewram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_EWRAM << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(ext, ewram, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_VRAM << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(bios, vram, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_VRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(iwram, vram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_VRAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(ewram, vram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_VRAM << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(vram, vram, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_VRAM << 4)):                                                                                                                                        \
+            dma_transfer_loop_region(palette_ram, vram, src_op, dest_op, transfer_size, wb);                                                                                                           \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_VRAM << 4)):                                                                                                                                            \
+            dma_transfer_loop_region(oam_ram, vram, src_op, dest_op, transfer_size, wb);                                                                                                               \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_VRAM << 4)):                                                                                                                                                 \
+            dma_transfer_loop_region(io, vram, src_op, dest_op, transfer_size, wb);                                                                                                                    \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_VRAM << 4)):                                                                                                                                            \
+            dma_transfer_loop_region(gamepak, vram, src_op, dest_op, transfer_size, wb);                                                                                                               \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_VRAM << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(ext, vram, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                        \
+            dma_transfer_loop_region(bios, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                           \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                       \
+            dma_transfer_loop_region(iwram, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                          \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                       \
+            dma_transfer_loop_region(ewram, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                          \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                        \
+            dma_transfer_loop_region(vram, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                           \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                 \
+            dma_transfer_loop_region(palette_ram, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                    \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                     \
+            dma_transfer_loop_region(oam_ram, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                        \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                          \
+            dma_transfer_loop_region(io, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                             \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                     \
+            dma_transfer_loop_region(gamepak, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                        \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_PALETTE_RAM << 4)):                                                                                                                                         \
+            dma_transfer_loop_region(ext, palette_ram, src_op, dest_op, transfer_size, wb);                                                                                                            \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                            \
+            dma_transfer_loop_region(bios, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                               \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(iwram, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                           \
+            dma_transfer_loop_region(ewram, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                              \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                            \
+            dma_transfer_loop_region(vram, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                               \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                     \
+            dma_transfer_loop_region(palette_ram, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                        \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                         \
+            dma_transfer_loop_region(oam_ram, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                            \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(io, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                         \
+            dma_transfer_loop_region(gamepak, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                            \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_OAM_RAM << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(ext, oam_ram, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_IO << 4)):                                                                                                                                                 \
+            dma_transfer_loop_region(bios, io, src_op, dest_op, transfer_size, wb);                                                                                                                    \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_IO << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(iwram, io, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_IO << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(ewram, io, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_IO << 4)):                                                                                                                                                 \
+            dma_transfer_loop_region(vram, io, src_op, dest_op, transfer_size, wb);                                                                                                                    \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_IO << 4)):                                                                                                                                          \
+            dma_transfer_loop_region(palette_ram, io, src_op, dest_op, transfer_size, wb);                                                                                                             \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_IO << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(oam_ram, io, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_IO << 4)):                                                                                                                                                   \
+            dma_transfer_loop_region(io, io, src_op, dest_op, transfer_size, wb);                                                                                                                      \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_IO << 4)):                                                                                                                                              \
+            dma_transfer_loop_region(gamepak, io, src_op, dest_op, transfer_size, wb);                                                                                                                 \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_IO << 4)):                                                                                                                                                  \
+            dma_transfer_loop_region(ext, io, src_op, dest_op, transfer_size, wb);                                                                                                                     \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_BIOS | (DMA_REGION_EXT << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(bios, ext, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IWRAM | (DMA_REGION_EXT << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(iwram, ext, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EWRAM | (DMA_REGION_EXT << 4)):                                                                                                                                               \
+            dma_transfer_loop_region(ewram, ext, src_op, dest_op, transfer_size, wb);                                                                                                                  \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_VRAM | (DMA_REGION_EXT << 4)):                                                                                                                                                \
+            dma_transfer_loop_region(vram, ext, src_op, dest_op, transfer_size, wb);                                                                                                                   \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_PALETTE_RAM | (DMA_REGION_EXT << 4)):                                                                                                                                         \
+            dma_transfer_loop_region(palette_ram, ext, src_op, dest_op, transfer_size, wb);                                                                                                            \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_OAM_RAM | (DMA_REGION_EXT << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(oam_ram, ext, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_IO | (DMA_REGION_EXT << 4)):                                                                                                                                                  \
+            dma_transfer_loop_region(io, ext, src_op, dest_op, transfer_size, wb);                                                                                                                     \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_GAMEPAK | (DMA_REGION_EXT << 4)):                                                                                                                                             \
+            dma_transfer_loop_region(gamepak, ext, src_op, dest_op, transfer_size, wb);                                                                                                                \
+                                                                                                                                                                                                       \
+        case (DMA_REGION_EXT | (DMA_REGION_EXT << 3)):                                                                                                                                                 \
+            dma_transfer_loop_region(ext, ext, src_op, dest_op, transfer_size, wb);                                                                                                                    \
+        }                                                                                                                                                                                              \
+        break;                                                                                                                                                                                         \
     }
 
-#define dma_transfer_expand(transfer_size)                                                         \
-    switch ((dma->dest_direction << 2) | dma->source_direction)                                    \
-    {                                                                                              \
-    case 0x00:                                                                                     \
-        dma_transfer_loop(inc, inc, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x01:                                                                                     \
-        dma_transfer_loop(dec, inc, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x02:                                                                                     \
-        dma_transfer_loop(fix, inc, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x03:                                                                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x04:                                                                                     \
-        dma_transfer_loop(inc, dec, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x05:                                                                                     \
-        dma_transfer_loop(dec, dec, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x06:                                                                                     \
-        dma_transfer_loop(fix, dec, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x07:                                                                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x08:                                                                                     \
-        dma_transfer_loop(inc, fix, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x09:                                                                                     \
-        dma_transfer_loop(dec, fix, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x0A:                                                                                     \
-        dma_transfer_loop(fix, fix, transfer_size, writeback);                                     \
-                                                                                                   \
-    case 0x0B:                                                                                     \
-        break;                                                                                     \
-                                                                                                   \
-    case 0x0C:                                                                                     \
-        dma_transfer_loop(inc, inc, transfer_size, reload);                                        \
-                                                                                                   \
-    case 0x0D:                                                                                     \
-        dma_transfer_loop(dec, inc, transfer_size, reload);                                        \
-                                                                                                   \
-    case 0x0E:                                                                                     \
-        dma_transfer_loop(fix, inc, transfer_size, reload);                                        \
-                                                                                                   \
-    case 0x0F:                                                                                     \
-        break;                                                                                     \
+#define dma_transfer_expand(transfer_size)                                                                                                                                                             \
+    switch ((dma->dest_direction << 2) | dma->source_direction) {                                                                                                                                      \
+    case 0x00:                                                                                                                                                                                         \
+        dma_transfer_loop(inc, inc, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x01:                                                                                                                                                                                         \
+        dma_transfer_loop(dec, inc, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x02:                                                                                                                                                                                         \
+        dma_transfer_loop(fix, inc, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x03:                                                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x04:                                                                                                                                                                                         \
+        dma_transfer_loop(inc, dec, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x05:                                                                                                                                                                                         \
+        dma_transfer_loop(dec, dec, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x06:                                                                                                                                                                                         \
+        dma_transfer_loop(fix, dec, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x07:                                                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x08:                                                                                                                                                                                         \
+        dma_transfer_loop(inc, fix, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x09:                                                                                                                                                                                         \
+        dma_transfer_loop(dec, fix, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0A:                                                                                                                                                                                         \
+        dma_transfer_loop(fix, fix, transfer_size, writeback);                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0B:                                                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case 0x0C:                                                                                                                                                                                         \
+        dma_transfer_loop(inc, inc, transfer_size, reload);                                                                                                                                            \
+                                                                                                                                                                                                       \
+    case 0x0D:                                                                                                                                                                                         \
+        dma_transfer_loop(dec, inc, transfer_size, reload);                                                                                                                                            \
+                                                                                                                                                                                                       \
+    case 0x0E:                                                                                                                                                                                         \
+        dma_transfer_loop(fix, inc, transfer_size, reload);                                                                                                                                            \
+                                                                                                                                                                                                       \
+    case 0x0F:                                                                                                                                                                                         \
+        break;                                                                                                                                                                                         \
     }
 
 cpu_alert_type dma_transfer(dma_transfer_type *dma)
@@ -2642,8 +2455,7 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
     // Technically this should be done for source and destination, but
     // chances are this is only ever used (probably mistakingly!) for dest.
     // The only game I know of that requires this is Lucky Luke.
-    if ((dest_ptr >> 24) != ((dest_ptr + length - 1) >> 24))
-    {
+    if ((dest_ptr >> 24) != ((dest_ptr + length - 1) >> 24)) {
         uint32_t first_length = ((dest_ptr & 0xFF000000) + 0x1000000) - dest_ptr;
         uint32_t second_length = length - first_length;
         dma->length = first_length;
@@ -2657,29 +2469,25 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
         src_ptr += first_length;
     }
 
-    if (dma->length_type == DMA_16BIT)
-    {
+    if (dma->length_type == DMA_16BIT) {
         src_ptr &= ~0x01;
         dest_ptr &= ~0x01;
         cycle_dma16_words += length;
         dma_transfer_expand(16);
     }
-    else
-    {
+    else {
         src_ptr &= ~0x03;
         dest_ptr &= ~0x03;
         cycle_dma32_words += length;
         dma_transfer_expand(32);
     }
 
-    if ((dma->repeat_type == DMA_NO_REPEAT) || (dma->start_type == DMA_START_IMMEDIATELY))
-    {
+    if ((dma->repeat_type == DMA_NO_REPEAT) || (dma->start_type == DMA_START_IMMEDIATELY)) {
         dma->start_type = DMA_INACTIVE;
         address16(io_registers, (dma->dma_channel * 12) + 0xBA) &= (~0x8000);
     }
 
-    if (dma->irq)
-    {
+    if (dma->irq) {
         raise_interrupt(IRQ_DMA0 << dma->dma_channel);
         return_value = CPU_ALERT_IRQ;
     }
@@ -2689,41 +2497,35 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
 
 // Be sure to do this after loading ROMs.
 
-#define map_region(type, start, end, mirror_blocks, region)                                        \
-    for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++)               \
-    {                                                                                              \
-        memory_map_##type[map_offset] = ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x8000);  \
+#define map_region(type, start, end, mirror_blocks, region)                                                                                                                                            \
+    for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++) {                                                                                                                 \
+        memory_map_##type[map_offset] = ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x8000);                                                                                                 \
     }
 
-#define map_null(type, start, end)                                                                 \
-    for (map_offset = start / 0x8000; map_offset < (end / 0x8000); map_offset++)                   \
-    {                                                                                              \
-        memory_map_##type[map_offset] = NULL;                                                      \
+#define map_null(type, start, end)                                                                                                                                                                     \
+    for (map_offset = start / 0x8000; map_offset < (end / 0x8000); map_offset++) {                                                                                                                     \
+        memory_map_##type[map_offset] = NULL;                                                                                                                                                          \
     }
 
-#define map_ram_region(type, start, end, mirror_blocks, region)                                    \
-    for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++)               \
-    {                                                                                              \
-        memory_map_##type[map_offset] =                                                            \
-            ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x10000) + 0x8000;                    \
+#define map_ram_region(type, start, end, mirror_blocks, region)                                                                                                                                        \
+    for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++) {                                                                                                                 \
+        memory_map_##type[map_offset] = ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x10000) + 0x8000;                                                                                       \
     }
 
-#define map_vram(type)                                                                             \
-    for (map_offset = 0x6000000 / 0x8000; map_offset < (0x7000000 / 0x8000); map_offset += 4)      \
-    {                                                                                              \
-        memory_map_##type[map_offset] = vram;                                                      \
-        memory_map_##type[map_offset + 1] = vram + 0x8000;                                         \
-        memory_map_##type[map_offset + 2] = vram + (0x8000 * 2);                                   \
-        memory_map_##type[map_offset + 3] = vram + (0x8000 * 2);                                   \
+#define map_vram(type)                                                                                                                                                                                 \
+    for (map_offset = 0x6000000 / 0x8000; map_offset < (0x7000000 / 0x8000); map_offset += 4) {                                                                                                        \
+        memory_map_##type[map_offset] = vram;                                                                                                                                                          \
+        memory_map_##type[map_offset + 1] = vram + 0x8000;                                                                                                                                             \
+        memory_map_##type[map_offset + 2] = vram + (0x8000 * 2);                                                                                                                                       \
+        memory_map_##type[map_offset + 3] = vram + (0x8000 * 2);                                                                                                                                       \
     }
 
-#define map_vram_firstpage(type)                                                                   \
-    for (map_offset = 0x6000000 / 0x8000; map_offset < (0x7000000 / 0x8000); map_offset += 4)      \
-    {                                                                                              \
-        memory_map_##type[map_offset] = vram;                                                      \
-        memory_map_##type[map_offset + 1] = NULL;                                                  \
-        memory_map_##type[map_offset + 2] = NULL;                                                  \
-        memory_map_##type[map_offset + 3] = NULL;                                                  \
+#define map_vram_firstpage(type)                                                                                                                                                                       \
+    for (map_offset = 0x6000000 / 0x8000; map_offset < (0x7000000 / 0x8000); map_offset += 4) {                                                                                                        \
+        memory_map_##type[map_offset] = vram;                                                                                                                                                          \
+        memory_map_##type[map_offset + 1] = NULL;                                                                                                                                                      \
+        memory_map_##type[map_offset + 2] = NULL;                                                                                                                                                      \
+        memory_map_##type[map_offset + 3] = NULL;                                                                                                                                                      \
     }
 
 // Picks a page to evict
@@ -2737,10 +2539,8 @@ uint32_t evict_gamepak_page()
     uint32_t smallest = gamepak_memory_map[0].page_timestamp;
     uint32_t i;
 
-    for (i = 1; i < gamepak_ram_pages; i++)
-    {
-        if (gamepak_memory_map[i].page_timestamp <= smallest)
-        {
+    for (i = 1; i < gamepak_ram_pages; i++) {
+        if (gamepak_memory_map[i].page_timestamp <= smallest) {
             smallest = gamepak_memory_map[i].page_timestamp;
             page_index = i;
         }
@@ -2775,8 +2575,7 @@ uint8_t *load_gamepak_page(uint32_t physical_index)
     memory_map_read[(0xC000000 / (32 * 1024)) + physical_index] = swap_location;
 
     // If RTC is active page the RTC register bytes so they can be read
-    if ((rtc_state != RTC_DISABLED) && (physical_index == 0))
-    {
+    if ((rtc_state != RTC_DISABLED) && (physical_index == 0)) {
         memcpy(swap_location + 0xC4, rtc_registers, sizeof(rtc_registers));
     }
 
@@ -2787,21 +2586,18 @@ void init_memory_gamepak()
 {
     uint32_t map_offset = 0;
 
-    if (gamepak_size > gamepak_ram_buffer_size)
-    {
+    if (gamepak_size > gamepak_ram_buffer_size) {
         // Large ROMs get special treatment because they
         // can't fit into the 16MB ROM buffer.
         uint32_t i;
-        for (i = 0; i < gamepak_ram_pages; i++)
-        {
+        for (i = 0; i < gamepak_ram_pages; i++) {
             gamepak_memory_map[i].page_timestamp = 0;
             gamepak_memory_map[i].physical_index = 0;
         }
 
         map_null(read, 0x8000000, 0xD000000);
     }
-    else
-    {
+    else {
         map_region(read, 0x8000000, 0x8000000 + gamepak_size, 1024, gamepak_rom);
         map_null(read, 0x8000000 + gamepak_size, 0xA000000);
         map_region(read, 0xA000000, 0xA000000 + gamepak_size, 1024, gamepak_rom);
@@ -2819,14 +2615,12 @@ void init_gamepak_buffer()
     gamepak_ram_buffer_size = 32 * 1024 * 1024;
     gamepak_rom = malloc(gamepak_ram_buffer_size);
 
-    if (gamepak_rom == NULL)
-    {
+    if (gamepak_rom == NULL) {
         // Try 16MB, for PSP, then lower in 2MB increments
         gamepak_ram_buffer_size = 16 * 1024 * 1024;
         gamepak_rom = malloc(gamepak_ram_buffer_size);
 
-        while (gamepak_rom == NULL)
-        {
+        while (gamepak_rom == NULL) {
             gamepak_ram_buffer_size -= (2 * 1024 * 1024);
             gamepak_rom = malloc(gamepak_ram_buffer_size);
         }
@@ -2906,12 +2700,10 @@ void init_memory()
 
     // However, it IS possible to directly map the first page no matter what because
     // there's 32kb of blank stuff sitting beneath it.
-    if (direct_map_vram)
-    {
+    if (direct_map_vram) {
         map_vram(write);
     }
-    else
-    {
+    else {
         map_null(write, 0x6000000, 0x7000000);
     }
 
@@ -2957,19 +2749,18 @@ void bios_region_read_allow() { memory_map_read[0] = bios_rom; }
 
 void bios_region_read_protect() { memory_map_read[0] = NULL; }
 
-#define savestate_block(type)                                                                      \
-    cpu_##type##_savestate(savestate_file);                                                        \
-    input_##type##_savestate(savestate_file);                                                      \
-    main_##type##_savestate(savestate_file);                                                       \
-    memory_##type##_savestate(savestate_file);                                                     \
-    sound_##type##_savestate(savestate_file);                                                      \
+#define savestate_block(type)                                                                                                                                                                          \
+    cpu_##type##_savestate(savestate_file);                                                                                                                                                            \
+    input_##type##_savestate(savestate_file);                                                                                                                                                          \
+    main_##type##_savestate(savestate_file);                                                                                                                                                           \
+    memory_##type##_savestate(savestate_file);                                                                                                                                                         \
+    sound_##type##_savestate(savestate_file);                                                                                                                                                          \
     video_##type##_savestate(savestate_file)
 
 void load_state(char *savestate_filename)
 {
     file_open(savestate_file, savestate_filename, read);
-    if (file_check_valid(savestate_file))
-    {
+    if (file_check_valid(savestate_file)) {
         char current_gamepak_filename[512];
         uint32_t i;
         uint32_t current_color;
@@ -2988,23 +2779,19 @@ void load_state(char *savestate_filename)
 
         oam_update = 1;
         gbc_sound_update = 1;
-        if (strcmp(current_gamepak_filename, gamepak_filename))
-        {
+        if (strcmp(current_gamepak_filename, gamepak_filename)) {
             uint32_t dot_position = strcspn(current_gamepak_filename, ".");
 
             // We'll let it slide if the filenames of the savestate and
             // the gamepak are similar enough.
             strcpy(gamepak_filename, current_gamepak_filename);
-            if (strncmp(savestate_filename, current_gamepak_filename, dot_position))
-            {
-                if (load_gamepak(gamepak_filename) != -1)
-                {
+            if (strncmp(savestate_filename, current_gamepak_filename, dot_position)) {
+                if (load_gamepak(gamepak_filename) != -1) {
                     reset_gba();
                     // Okay, so this takes a while, but for now it works.
                     load_state(savestate_filename);
                 }
-                else
-                {
+                else {
                     quit_main();
                 }
 
@@ -3012,18 +2799,16 @@ void load_state(char *savestate_filename)
             }
         }
 
-        for (i = 0; i < 512; i++)
-        {
+        for (i = 0; i < 512; i++) {
             current_color = palette_ram[i];
             palette_ram_converted[i] = convert_palette(current_color);
         }
 
         // Oops, these contain raw pointers
-        for (i = 0; i < 4; i++)
-        {
+        for (i = 0; i < 4; i++) {
             gbc_sound_channel[i].sample_data = square_pattern_duty[2];
         }
-        //current_debug_state = STEP;
+        // current_debug_state = STEP;
         instruction_count = 0;
 
         reg[CHANGED_PC_STATUS] = 1;
@@ -3037,8 +2822,7 @@ void save_state(char *savestate_filename, uint16_t *screen_capture)
 {
     write_mem_ptr = savestate_write_buffer;
     file_open(savestate_file, savestate_filename, write);
-    if (file_check_valid(savestate_file))
-    {
+    if (file_check_valid(savestate_file)) {
         time_t current_time;
         file_write_mem(savestate_file, screen_capture, 240 * 160 * 2);
 
@@ -3052,52 +2836,49 @@ void save_state(char *savestate_filename, uint16_t *screen_capture)
     }
 }
 
-#define memory_savestate_builder(type)                                                             \
-    void memory_##type##_savestate(FILE *savestate_file)                                   \
-    {                                                                                              \
-        uint32_t i;                                                                                     \
-                                                                                                   \
-        file_##type##_variable(savestate_file, backup_type);                                       \
-        file_##type##_variable(savestate_file, sram_size);                                         \
-        file_##type##_variable(savestate_file, flash_mode);                                        \
-        file_##type##_variable(savestate_file, flash_command_position);                            \
-        file_##type##_variable(savestate_file, flash_bank_ptr);                                    \
-        file_##type##_variable(savestate_file, flash_device_id);                                   \
-        file_##type##_variable(savestate_file, flash_manufacturer_id);                             \
-        file_##type##_variable(savestate_file, flash_size);                                        \
-        file_##type##_variable(savestate_file, eeprom_size);                                       \
-        file_##type##_variable(savestate_file, eeprom_mode);                                       \
-        file_##type##_variable(savestate_file, eeprom_address_length);                             \
-        file_##type##_variable(savestate_file, eeprom_address);                                    \
-        file_##type##_variable(savestate_file, eeprom_counter);                                    \
-        file_##type##_variable(savestate_file, rtc_state);                                         \
-        file_##type##_variable(savestate_file, rtc_write_mode);                                    \
-        file_##type##_array(savestate_file, rtc_registers);                                        \
-        file_##type##_variable(savestate_file, rtc_command);                                       \
-        file_##type##_array(savestate_file, rtc_data);                                             \
-        file_##type##_variable(savestate_file, rtc_status);                                        \
-        file_##type##_variable(savestate_file, rtc_data_bytes);                                    \
-        file_##type##_variable(savestate_file, rtc_bit_count);                                     \
-        file_##type##_array(savestate_file, eeprom_buffer);                                        \
-        file_##type##_array(savestate_file, gamepak_filename);                                     \
-        file_##type##_array(savestate_file, dma);                                                  \
-                                                                                                   \
-        file_##type(savestate_file, iwram + 0x8000, 0x8000);                                       \
-        for (i = 0; i < 8; i++)                                                                    \
-        {                                                                                          \
-            file_##type(savestate_file, ewram + (i * 0x10000) + 0x8000, 0x8000);                   \
-        }                                                                                          \
-        file_##type(savestate_file, vram, 0x18000);                                                \
-        file_##type(savestate_file, oam_ram, 0x400);                                               \
-        file_##type(savestate_file, palette_ram, 0x400);                                           \
-        file_##type(savestate_file, io_registers, 0x8000);                                         \
-                                                                                                   \
-        /* This is a hack, for now. */                                                             \
-        if ((flash_bank_ptr < gamepak_backup) ||                                                   \
-            (flash_bank_ptr > (gamepak_backup + (1024 * 64))))                                     \
-        {                                                                                          \
-            flash_bank_ptr = gamepak_backup;                                                       \
-        }                                                                                          \
+#define memory_savestate_builder(type)                                                                                                                                                                 \
+    void memory_##type##_savestate(FILE *savestate_file)                                                                                                                                               \
+    {                                                                                                                                                                                                  \
+        uint32_t i;                                                                                                                                                                                    \
+                                                                                                                                                                                                       \
+        file_##type##_variable(savestate_file, backup_type);                                                                                                                                           \
+        file_##type##_variable(savestate_file, sram_size);                                                                                                                                             \
+        file_##type##_variable(savestate_file, flash_mode);                                                                                                                                            \
+        file_##type##_variable(savestate_file, flash_command_position);                                                                                                                                \
+        file_##type##_variable(savestate_file, flash_bank_ptr);                                                                                                                                        \
+        file_##type##_variable(savestate_file, flash_device_id);                                                                                                                                       \
+        file_##type##_variable(savestate_file, flash_manufacturer_id);                                                                                                                                 \
+        file_##type##_variable(savestate_file, flash_size);                                                                                                                                            \
+        file_##type##_variable(savestate_file, eeprom_size);                                                                                                                                           \
+        file_##type##_variable(savestate_file, eeprom_mode);                                                                                                                                           \
+        file_##type##_variable(savestate_file, eeprom_address_length);                                                                                                                                 \
+        file_##type##_variable(savestate_file, eeprom_address);                                                                                                                                        \
+        file_##type##_variable(savestate_file, eeprom_counter);                                                                                                                                        \
+        file_##type##_variable(savestate_file, rtc_state);                                                                                                                                             \
+        file_##type##_variable(savestate_file, rtc_write_mode);                                                                                                                                        \
+        file_##type##_array(savestate_file, rtc_registers);                                                                                                                                            \
+        file_##type##_variable(savestate_file, rtc_command);                                                                                                                                           \
+        file_##type##_array(savestate_file, rtc_data);                                                                                                                                                 \
+        file_##type##_variable(savestate_file, rtc_status);                                                                                                                                            \
+        file_##type##_variable(savestate_file, rtc_data_bytes);                                                                                                                                        \
+        file_##type##_variable(savestate_file, rtc_bit_count);                                                                                                                                         \
+        file_##type##_array(savestate_file, eeprom_buffer);                                                                                                                                            \
+        file_##type##_array(savestate_file, gamepak_filename);                                                                                                                                         \
+        file_##type##_array(savestate_file, dma);                                                                                                                                                      \
+                                                                                                                                                                                                       \
+        file_##type(savestate_file, iwram + 0x8000, 0x8000);                                                                                                                                           \
+        for (i = 0; i < 8; i++) {                                                                                                                                                                      \
+            file_##type(savestate_file, ewram + (i * 0x10000) + 0x8000, 0x8000);                                                                                                                       \
+        }                                                                                                                                                                                              \
+        file_##type(savestate_file, vram, 0x18000);                                                                                                                                                    \
+        file_##type(savestate_file, oam_ram, 0x400);                                                                                                                                                   \
+        file_##type(savestate_file, palette_ram, 0x400);                                                                                                                                               \
+        file_##type(savestate_file, io_registers, 0x8000);                                                                                                                                             \
+                                                                                                                                                                                                       \
+        /* This is a hack, for now. */                                                                                                                                                                 \
+        if ((flash_bank_ptr < gamepak_backup) || (flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {                                                                                                  \
+            flash_bank_ptr = gamepak_backup;                                                                                                                                                           \
+        }                                                                                                                                                                                              \
     }
 
 memory_savestate_builder(read);

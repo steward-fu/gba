@@ -8,12 +8,12 @@
 
 int init_video(void);
 int quit_video(void);
-void update_scanline();
-void update_screen();
+void update_scanline(void);
+void update_screen(void);
 void clear_screen(uint16_t color);
 void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
 uint16_t *copy_screen(void);
-void flip_screen();
+void flip_screen(void);
 void video_write_mem_savestate(FILE *savestate_file);
 void video_read_savestate(FILE *savestate_file);
 

@@ -25,7 +25,7 @@
 
 extern dma_transfer_type dma[4];
 
-timer_type timer[4] = { 0 };
+timer_type timer[4] = {0};
 uint32_t breakpoint_value = 0x7c5000;
 uint32_t global_cycles_per_instruction = 1;
 
@@ -33,9 +33,7 @@ frameskip_type current_frameskip_type = auto_frameskip;
 uint32_t frameskip_value = 2;
 uint32_t frameskip_counter = 0;
 
-
 uint32_t skip_next_frame = 0;
-
 
 uint32_t cpu_ticks = 0;
 uint32_t frame_ticks = 0;
@@ -69,73 +67,62 @@ const uint32_t event_cycles_trigger = 60 * 5;
 static uint32_t fps = 60;
 static uint32_t frames_drawn = 60;
 
-
-
-
 void flush_cache(void *start, uint32_t size)
 {
 #ifdef __ARM_EABI__
     __asm__("mov  r0, %0 ;"
-        "mov  r1, %1 ;"
-        "mov  r2, #0 ;"
-        "mov  r7, %2 ;"
-        "swi  0"
-        :
-        : "r"(start), "r"(start + size), "r"(__ARM_NR_cacheflush)
-        : "r0", "r1", "r2", "r3", "r7");
+            "mov  r1, %1 ;"
+            "mov  r2, #0 ;"
+            "mov  r7, %2 ;"
+            "swi  0"
+            :
+            : "r"(start), "r"(start + size), "r"(__ARM_NR_cacheflush)
+            : "r0", "r1", "r2", "r3", "r7");
 #else
     __asm__("mov  r0, %0 ;"
-        "mov  r1, %1 ;"
-        "mov  r2, #0 ;"
-        "swi  %2"
-        :
-        : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
-        : "r0", "r1", "r2", "r3");
+            "mov  r1, %1 ;"
+            "mov  r2, #0 ;"
+            "swi  %2"
+            :
+            : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
+            : "r0", "r1", "r2", "r3");
 #endif
 }
 
-#define check_count(count_var)                                                                     \
-    if (count_var < execute_cycles)                                                                \
+#define check_count(count_var)                                                                                                                                                                         \
+    if (count_var < execute_cycles)                                                                                                                                                                    \
         execute_cycles = count_var;
 
-#define check_timer(timer_number)                                                                  \
-    if (timer[timer_number].status == TIMER_PRESCALE)                                              \
+#define check_timer(timer_number)                                                                                                                                                                      \
+    if (timer[timer_number].status == TIMER_PRESCALE)                                                                                                                                                  \
         check_count(timer[timer_number].count);
 
-#define update_timer(timer_number)                                                                 \
-    if (timer[timer_number].status != TIMER_INACTIVE)                                              \
-    {                                                                                              \
-        if (timer[timer_number].status != TIMER_CASCADE)                                           \
-        {                                                                                          \
-            timer[timer_number].count -= execute_cycles;                                           \
-            io_registers[REG_TM##timer_number##D] =                                                \
-                -(timer[timer_number].count >> timer[timer_number].prescale);                      \
-        }                                                                                          \
-                                                                                                   \
-        if (timer[timer_number].count <= 0)                                                        \
-        {                                                                                          \
-            if (timer[timer_number].irq == TIMER_TRIGGER_IRQ)                                      \
-                irq_raised |= IRQ_TIMER##timer_number;                                             \
-                                                                                                   \
-            if ((timer_number != 3) && (timer[timer_number + 1].status == TIMER_CASCADE))          \
-            {                                                                                      \
-                timer[timer_number + 1].count--;                                                   \
-                io_registers[REG_TM0D + (timer_number + 1) * 2] =                                  \
-                    -(timer[timer_number + 1].count);                                              \
-            }                                                                                      \
-                                                                                                   \
-            if (timer_number < 2)                                                                  \
-            {                                                                                      \
-                if (timer[timer_number].direct_sound_channels & 0x01)                              \
-                    sound_timer(timer[timer_number].frequency_step, 0);                            \
-                                                                                                   \
-                if (timer[timer_number].direct_sound_channels & 0x02)                              \
-                    sound_timer(timer[timer_number].frequency_step, 1);                            \
-            }                                                                                      \
-                                                                                                   \
-            timer[timer_number].count +=                                                           \
-                (timer[timer_number].reload << timer[timer_number].prescale);                      \
-        }                                                                                          \
+#define update_timer(timer_number)                                                                                                                                                                     \
+    if (timer[timer_number].status != TIMER_INACTIVE) {                                                                                                                                                \
+        if (timer[timer_number].status != TIMER_CASCADE) {                                                                                                                                             \
+            timer[timer_number].count -= execute_cycles;                                                                                                                                               \
+            io_registers[REG_TM##timer_number##D] = -(timer[timer_number].count >> timer[timer_number].prescale);                                                                                      \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        if (timer[timer_number].count <= 0) {                                                                                                                                                          \
+            if (timer[timer_number].irq == TIMER_TRIGGER_IRQ)                                                                                                                                          \
+                irq_raised |= IRQ_TIMER##timer_number;                                                                                                                                                 \
+                                                                                                                                                                                                       \
+            if ((timer_number != 3) && (timer[timer_number + 1].status == TIMER_CASCADE)) {                                                                                                            \
+                timer[timer_number + 1].count--;                                                                                                                                                       \
+                io_registers[REG_TM0D + (timer_number + 1) * 2] = -(timer[timer_number + 1].count);                                                                                                    \
+            }                                                                                                                                                                                          \
+                                                                                                                                                                                                       \
+            if (timer_number < 2) {                                                                                                                                                                    \
+                if (timer[timer_number].direct_sound_channels & 0x01)                                                                                                                                  \
+                    sound_timer(timer[timer_number].frequency_step, 0);                                                                                                                                \
+                                                                                                                                                                                                       \
+                if (timer[timer_number].direct_sound_channels & 0x02)                                                                                                                                  \
+                    sound_timer(timer[timer_number].frequency_step, 1);                                                                                                                                \
+            }                                                                                                                                                                                          \
+                                                                                                                                                                                                       \
+            timer[timer_number].count += (timer[timer_number].reload << timer[timer_number].prescale);                                                                                                 \
+        }                                                                                                                                                                                              \
     }
 
 static void ChangeWorkingDirectory(char *exe)
@@ -182,12 +169,12 @@ int init_main(void)
 int main(int argc, char *argv[])
 {
     int ret = 0;
-    char bios_filename[512] = { 0 };
+    char bios_filename[512] = {0};
 
     init_gamepak_buffer();
     ChangeWorkingDirectory(argv[0]);
     getcwd(main_path, sizeof(main_path));
-    //load_config_file();
+    // load_config_file();
 
     gamepak_filename[0] = 0;
 
@@ -212,7 +199,7 @@ int main(int argc, char *argv[])
         init_memory();
     }
     else {
-        char load_filename[512] = { 0 };
+        char load_filename[512] = {0};
 
         if (load_file(load_filename) == -1) {
             error("Failed to load rom\n");
@@ -231,7 +218,7 @@ int main(int argc, char *argv[])
 
     last_frame = 0;
     if (argc > 2) {
-        //current_debug_state = COUNTDOWN_BREAKPOINT;
+        // current_debug_state = COUNTDOWN_BREAKPOINT;
         breakpoint_value = strtol(argv[2], NULL, 16);
     }
 
@@ -244,18 +231,15 @@ int main(int argc, char *argv[])
 void print_memory_stats(uint32_t *counter, uint32_t *region_stats, char *stats_str)
 {
     uint32_t other_region_counter = region_stats[0x1] + region_stats[0xE] + region_stats[0xF];
-    uint32_t rom_region_counter = region_stats[0x8] + region_stats[0x9] + region_stats[0xA] +
-                             region_stats[0xB] + region_stats[0xC] + region_stats[0xD];
+    uint32_t rom_region_counter = region_stats[0x8] + region_stats[0x9] + region_stats[0xA] + region_stats[0xB] + region_stats[0xC] + region_stats[0xD];
     uint32_t _counter = *counter;
 
     printf("memory access stats: %s (out of %d)\n", stats_str, _counter);
-    printf("bios: %f%%\tiwram: %f%%\tewram: %f%%\tvram: %f\n", region_stats[0x0] * 100.0 / _counter,
-           region_stats[0x3] * 100.0 / _counter, region_stats[0x2] * 100.0 / _counter,
+    printf("bios: %f%%\tiwram: %f%%\tewram: %f%%\tvram: %f\n", region_stats[0x0] * 100.0 / _counter, region_stats[0x3] * 100.0 / _counter, region_stats[0x2] * 100.0 / _counter,
            region_stats[0x6] * 100.0 / _counter);
 
-    printf("oam: %f%%\tpalette: %f%%\trom: %f%%\tother: %f%%\n",
-           region_stats[0x7] * 100.0 / _counter, region_stats[0x5] * 100.0 / _counter,
-           rom_region_counter * 100.0 / _counter, other_region_counter * 100.0 / _counter);
+    printf("oam: %f%%\tpalette: %f%%\trom: %f%%\tother: %f%%\n", region_stats[0x7] * 100.0 / _counter, region_stats[0x5] * 100.0 / _counter, rom_region_counter * 100.0 / _counter,
+           other_region_counter * 100.0 / _counter);
 
     *counter = 0;
     memset(region_stats, 0, sizeof(uint32_t) * 16);
@@ -265,14 +249,12 @@ uint32_t update_gba()
 {
     irq_type irq_raised = IRQ_NONE;
 
-    do
-    {
+    do {
         cpu_ticks += execute_cycles;
 
         reg[CHANGED_PC_STATUS] = 0;
 
-        if (gbc_sound_update)
-        {
+        if (gbc_sound_update) {
             gbc_update_count++;
             update_gbc_sound(cpu_ticks);
             gbc_sound_update = 0;
@@ -285,31 +267,27 @@ uint32_t update_gba()
 
         video_count -= execute_cycles;
 
-        if (video_count <= 0)
-        {
+        if (video_count <= 0) {
             uint32_t vcount = io_registers[REG_VCOUNT];
             uint32_t dispstat = io_registers[REG_DISPSTAT];
 
-            if ((dispstat & 0x02) == 0)
-            {
+            if ((dispstat & 0x02) == 0) {
                 // Transition from hrefresh to hblank
                 video_count += (272);
                 dispstat |= 0x02;
 
-                if ((dispstat & 0x01) == 0)
-                {
+                if ((dispstat & 0x01) == 0) {
                     uint32_t i;
                     if (oam_update)
                         oam_update_count++;
 
-                    //if (no_alpha) {
-                        //io_registers[REG_BLDCNT] = 0;
+                    // if (no_alpha) {
+                    // io_registers[REG_BLDCNT] = 0;
                     //}
                     update_scanline();
 
                     // If in visible area also fire HDMA
-                    for (i = 0; i < 4; i++)
-                    {
+                    for (i = 0; i < 4; i++) {
                         if (dma[i].start_type == DMA_START_HBLANK)
                             dma_transfer(dma + i);
                     }
@@ -318,22 +296,19 @@ uint32_t update_gba()
                 if (dispstat & 0x10)
                     irq_raised |= IRQ_HBLANK;
             }
-            else
-            {
+            else {
                 // Transition from hblank to next line
                 video_count += 960;
                 dispstat &= ~0x02;
 
                 vcount++;
 
-                if (vcount == 160)
-                {
+                if (vcount == 160) {
                     // Transition from vrefresh to vblank
                     uint32_t i;
 
                     dispstat |= 0x01;
-                    if (dispstat & 0x8)
-                    {
+                    if (dispstat & 0x8) {
                         irq_raised |= IRQ_VBLANK;
                     }
 
@@ -342,16 +317,14 @@ uint32_t update_gba()
                     affine_reference_x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
                     affine_reference_y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
 
-                    for (i = 0; i < 4; i++)
-                    {
+                    for (i = 0; i < 4; i++) {
                         if (dma[i].start_type == DMA_START_VBLANK)
                             dma_transfer(dma + i);
                     }
                 }
                 else
 
-                    if (vcount == 228)
-                {
+                    if (vcount == 228) {
                     // Transition from vblank to next screen
                     dispstat &= ~0x01;
                     frame_ticks++;
@@ -362,37 +335,33 @@ uint32_t update_gba()
                     update_gbc_sound(cpu_ticks);
 
                     if (!synchronize_flag) {
-                        //print_string("-FF-", 0xFFFF, 0x000, 216, 0);
-                     }
+                        // print_string("-FF-", 0xFFFF, 0x000, 216, 0);
+                    }
 
                     update_screen();
 
                     synchronize();
 
-                        update_backup();
+                    update_backup();
 
                     process_cheats();
 
                     event_cycles++;
-                    if (event_cycles == event_cycles_trigger)
-                    {
+                    if (event_cycles == event_cycles_trigger) {
                         continue;
                     }
 
                     vcount = 0;
                 }
 
-                if (vcount == (dispstat >> 8))
-                {
+                if (vcount == (dispstat >> 8)) {
                     // vcount trigger
                     dispstat |= 0x04;
-                    if (dispstat & 0x20)
-                    {
+                    if (dispstat & 0x20) {
                         irq_raised |= IRQ_VCOUNT;
                     }
                 }
-                else
-                {
+                else {
                     dispstat &= ~0x04;
                 }
 
@@ -421,7 +390,7 @@ uint32_t num_skipped_frames = 0;
 uint32_t interval_skipped_frames;
 uint32_t frames;
 
-const uint32_t frame_interval = 60;
+//const uint32_t frame_interval = 60;
 
 void synchronize()
 {
@@ -435,29 +404,23 @@ void synchronize()
 
     real_frame_count = (new_ticks * 3) / 50000;
 
-    if (real_frame_count >= virtual_frame_count)
-    {
-        if ((real_frame_count > virtual_frame_count) &&
-            (current_frameskip_type == auto_frameskip) && (num_skipped_frames < frameskip_value))
-        {
+    if (real_frame_count >= virtual_frame_count) {
+        if ((real_frame_count > virtual_frame_count) && (current_frameskip_type == auto_frameskip) && (num_skipped_frames < frameskip_value)) {
             skip_next_frame = 1;
             num_skipped_frames++;
         }
-        else
-        {
+        else {
             virtual_frame_count = real_frame_count;
             num_skipped_frames = 0;
         }
     }
-    else if (synchronize_flag)
-    {
-        //fb_wait_vsync();
+    else if (synchronize_flag) {
+        // fb_wait_vsync();
     }
 
     frames++;
-
-    if (frames == frame_interval)
-    {
+/*
+    if (frames == frame_interval) {
         uint32_t new_fps;
         uint32_t new_frames_drawn;
         static uint64_t last_frame_interval_timestamp = 0;
@@ -473,10 +436,9 @@ void synchronize()
         last_frame_interval_timestamp = new_ticks;
         interval_skipped_frames = 0;
         frames = 0;
-    }
+    }*/
 
-    if (current_frameskip_type == manual_frameskip)
-    {
+    if (current_frameskip_type == manual_frameskip) {
         frameskip_counter = (frameskip_counter + 1) % (frameskip_value + 1);
         if (frameskip_counter) {
             skip_next_frame = 1;
@@ -554,15 +516,14 @@ void make_rpath(char *buff, size_t size, const char *ext)
     }
 }
 
-#define main_savestate_builder(type)                                                               \
-    void main_##type##_savestate(FILE* savestate_file)                                     \
-    {                                                                                              \
-        file_##type##_variable(savestate_file, cpu_ticks);                                         \
-        file_##type##_variable(savestate_file, execute_cycles);                                    \
-        file_##type##_variable(savestate_file, video_count);                                       \
-        file_##type##_array(savestate_file, timer);                                                \
+#define main_savestate_builder(type)                                                                                                                                                                   \
+    void main_##type##_savestate(FILE *savestate_file)                                                                                                                                                 \
+    {                                                                                                                                                                                                  \
+        file_##type##_variable(savestate_file, cpu_ticks);                                                                                                                                             \
+        file_##type##_variable(savestate_file, execute_cycles);                                                                                                                                        \
+        file_##type##_variable(savestate_file, video_count);                                                                                                                                           \
+        file_##type##_array(savestate_file, timer);                                                                                                                                                    \
     }
 
 main_savestate_builder(read);
 main_savestate_builder(write_mem);
-

@@ -22,34 +22,13 @@
 
 // System mode and user mode are represented as the same here
 
-typedef enum
-{
-    MODE_USER,
-    MODE_IRQ,
-    MODE_FIQ,
-    MODE_SUPERVISOR,
-    MODE_ABORT,
-    MODE_UNDEFINED,
-    MODE_INVALID
-} cpu_mode_type;
+typedef enum { MODE_USER, MODE_IRQ, MODE_FIQ, MODE_SUPERVISOR, MODE_ABORT, MODE_UNDEFINED, MODE_INVALID } cpu_mode_type;
 
-typedef enum
-{
-    CPU_ALERT_NONE,
-    CPU_ALERT_HALT,
-    CPU_ALERT_SMC,
-    CPU_ALERT_IRQ
-} cpu_alert_type;
+typedef enum { CPU_ALERT_NONE, CPU_ALERT_HALT, CPU_ALERT_SMC, CPU_ALERT_IRQ } cpu_alert_type;
 
-typedef enum
-{
-    CPU_ACTIVE,
-    CPU_HALT,
-    CPU_STOP
-} cpu_halt_type;
+typedef enum { CPU_ACTIVE, CPU_HALT, CPU_STOP } cpu_halt_type;
 
-typedef enum
-{
+typedef enum {
     IRQ_NONE = 0x0000,
     IRQ_VBLANK = 0x0001,
     IRQ_HBLANK = 0x0002,
@@ -67,8 +46,7 @@ typedef enum
     IRQ_GAMEPAK = 0x2000,
 } irq_type;
 
-typedef enum
-{
+typedef enum {
     REG_SP = 13,
     REG_LR = 14,
     REG_PC = 15,
@@ -85,27 +63,11 @@ typedef enum
     CHANGED_PC_STATUS = 31
 } ext_reg_numbers;
 
-typedef enum
-{
-    STEP,
-    PC_BREAKPOINT,
-    VCOUNT_BREAKPOINT,
-    Z_BREAKPOINT,
-    COUNTDOWN_BREAKPOINT,
-    COUNTDOWN_BREAKPOINT_B,
-    COUNTDOWN_BREAKPOINT_C,
-    STEP_RUN,
-    RUN
-} debug_state;
+typedef enum { STEP, PC_BREAKPOINT, VCOUNT_BREAKPOINT, Z_BREAKPOINT, COUNTDOWN_BREAKPOINT, COUNTDOWN_BREAKPOINT_B, COUNTDOWN_BREAKPOINT_C, STEP_RUN, RUN } debug_state;
 
-typedef enum
-{
-    TRANSLATION_REGION_RAM,
-    TRANSLATION_REGION_ROM,
-    TRANSLATION_REGION_BIOS
-} translation_region_type;
+typedef enum { TRANSLATION_REGION_RAM, TRANSLATION_REGION_ROM, TRANSLATION_REGION_BIOS } translation_region_type;
 
-//extern debug_state current_debug_state;
+// extern debug_state current_debug_state;
 extern uint32_t instruction_count;
 extern uint32_t last_instruction;
 
@@ -176,7 +138,7 @@ extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
 
-//extern uint32_t breakpoint_value;
+// extern uint32_t breakpoint_value;
 
 extern uint32_t memory_region_access_read_u8[16];
 extern uint32_t memory_region_access_read_s8[16];

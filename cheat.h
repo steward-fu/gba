@@ -19,15 +19,9 @@
 
 #define CHEAT_NAME_LENGTH 17
 
-typedef enum
-{
-    CHEAT_TYPE_GAMESHARK_V1,
-    CHEAT_TYPE_GAMESHARK_V3,
-    CHEAT_TYPE_INVALID
-} cheat_variant_enum;
+typedef enum { CHEAT_TYPE_GAMESHARK_V1, CHEAT_TYPE_GAMESHARK_V3, CHEAT_TYPE_INVALID } cheat_variant_enum;
 
-typedef struct
-{
+typedef struct {
     char cheat_name[CHEAT_NAME_LENGTH];
     uint32_t cheat_active;
     uint32_t cheat_codes[256];

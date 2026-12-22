@@ -38,8 +38,7 @@ void decrypt_gsa_code(uint32_t *address_ptr, uint32_t *value_ptr, cheat_variant_
     else
         seeds = seeds_v3;
 
-    for (i = 0; i < 32; i++)
-    {
+    for (i = 0; i < 32; i++) {
         value -= ((address << 4) + seeds[2]) ^ (address + r) ^ ((address >> 5) + seeds[3]);
         address -= ((value << 4) + seeds[0]) ^ (value + r) ^ ((value >> 5) + seeds[1]);
         r -= 0x9e3779b9;
@@ -64,52 +63,37 @@ void add_cheats(char *cheats_filename)
 
     cheats_file = fopen(cheats_filename, "rb");
 
-    if (cheats_file)
-    {
-        while (fgets(current_line, 256, cheats_file))
-        {
+    if (cheats_file) {
+        while (fgets(current_line, 256, cheats_file)) {
             // Get the header line first
             name_ptr = strchr(current_line, ' ');
-            if (name_ptr)
-            {
+            if (name_ptr) {
                 *name_ptr = 0;
                 name_ptr++;
             }
 
-            if (!strcasecmp(current_line, "gameshark_v1") ||
-                !strcasecmp(current_line, "gameshark_v2") || !strcasecmp(current_line, "PAR_v1") ||
-                !strcasecmp(current_line, "PAR_v2"))
-            {
+            if (!strcasecmp(current_line, "gameshark_v1") || !strcasecmp(current_line, "gameshark_v2") || !strcasecmp(current_line, "PAR_v1") || !strcasecmp(current_line, "PAR_v2")) {
                 current_cheat_variant = CHEAT_TYPE_GAMESHARK_V1;
             }
             else
 
-                if (!strcasecmp(current_line, "gameshark_v3") ||
-                    !strcasecmp(current_line, "PAR_v3"))
-            {
+                if (!strcasecmp(current_line, "gameshark_v3") || !strcasecmp(current_line, "PAR_v3")) {
                 current_cheat_variant = CHEAT_TYPE_GAMESHARK_V3;
             }
-            else
-            {
+            else {
                 current_cheat_variant = CHEAT_TYPE_INVALID;
             }
 
-            if (current_cheat_variant != CHEAT_TYPE_INVALID)
-            {
+            if (current_cheat_variant != CHEAT_TYPE_INVALID) {
                 strncpy(cheats[num_cheats].cheat_name, name_ptr, CHEAT_NAME_LENGTH - 1);
                 cheats[num_cheats].cheat_name[CHEAT_NAME_LENGTH - 1] = 0;
                 cheat_name_length = strlen(cheats[num_cheats].cheat_name);
-                if (cheat_name_length &&
-                    ((cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\n') ||
-                     (cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\r')))
-                {
+                if (cheat_name_length && ((cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\n') || (cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\r'))) {
                     cheats[num_cheats].cheat_name[cheat_name_length - 1] = 0;
                     cheat_name_length--;
                 }
 
-                if (cheat_name_length &&
-                    cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\r')
-                {
+                if (cheat_name_length && cheats[num_cheats].cheat_name[cheat_name_length - 1] == '\r') {
                     cheats[num_cheats].cheat_name[cheat_name_length - 1] = 0;
                 }
 
@@ -117,8 +101,7 @@ void add_cheats(char *cheats_filename)
                 cheat_code_ptr = cheats[num_cheats].cheat_codes;
                 num_cheat_lines = 0;
 
-                while (fgets(current_line, 256, cheats_file))
-                {
+                while (fgets(current_line, 256, cheats_file)) {
                     if (strlen(current_line) < 3)
                         break;
 
@@ -150,8 +133,7 @@ void process_cheat_gs1(cheat_type *cheat)
     uint32_t address, value;
     uint32_t i;
 
-    for (i = 0; i < cheat->num_cheat_lines; i++)
-    {
+    for (i = 0; i < cheat->num_cheat_lines; i++) {
         address = code_ptr[0];
         value = code_ptr[1];
 
@@ -160,8 +142,7 @@ void process_cheat_gs1(cheat_type *cheat)
         cheat_opcode = address >> 28;
         address &= 0xFFFFFFF;
 
-        switch (cheat_opcode)
-        {
+        switch (cheat_opcode) {
         case 0x0:
             write_memory8(address, value);
             break;
@@ -174,14 +155,12 @@ void process_cheat_gs1(cheat_type *cheat)
             write_memory32(address, value);
             break;
 
-        case 0x3:
-        {
+        case 0x3: {
             uint32_t num_addresses = address & 0xFFFF;
             uint32_t address1, address2;
             uint32_t i2;
 
-            for (i2 = 0; i2 < num_addresses; i2++)
-            {
+            for (i2 = 0; i2 < num_addresses; i2++) {
                 address1 = code_ptr[0];
                 address2 = code_ptr[1];
                 code_ptr += 2;
@@ -204,16 +183,14 @@ void process_cheat_gs1(cheat_type *cheat)
 
         // Reencryption (DEADFACE) not supported yet
         case 0xD:
-            if (read_memory16(address) != (value & 0xFFFF))
-            {
+            if (read_memory16(address) != (value & 0xFFFF)) {
                 code_ptr += 2;
                 i++;
             }
             break;
 
         case 0xE:
-            if (read_memory16(value & 0xFFFFFFF) != (address & 0xFFFF))
-            {
+            if (read_memory16(value & 0xFFFFFFF) != (address & 0xFFFF)) {
                 uint32_t skip = ((address >> 16) & 0x03);
                 code_ptr += skip * 2;
                 i += skip;
@@ -236,8 +213,7 @@ void process_cheat_gs3(cheat_type *cheat)
     uint32_t address, value;
     uint32_t i;
 
-    for (i = 0; i < cheat->num_cheat_lines; i++)
-    {
+    for (i = 0; i < cheat->num_cheat_lines; i++) {
         address = code_ptr[0];
         value = code_ptr[1];
 
@@ -246,37 +222,31 @@ void process_cheat_gs3(cheat_type *cheat)
         cheat_opcode = address >> 28;
         address &= 0xFFFFFFF;
 
-        switch (cheat_opcode)
-        {
+        switch (cheat_opcode) {
         case 0x0:
             cheat_opcode = address >> 24;
             address = (address & 0xFFFFF) + ((address << 4) & 0xF000000);
 
-            switch (cheat_opcode)
-            {
-            case 0x0:
-            {
+            switch (cheat_opcode) {
+            case 0x0: {
                 uint32_t iterations = value >> 24;
                 uint32_t i2;
 
                 value &= 0xFF;
 
-                for (i2 = 0; i2 <= iterations; i2++, address++)
-                {
+                for (i2 = 0; i2 <= iterations; i2++, address++) {
                     write_memory8(address, value);
                 }
                 break;
             }
 
-            case 0x2:
-            {
+            case 0x2: {
                 uint32_t iterations = value >> 16;
                 uint32_t i2;
 
                 value &= 0xFFFF;
 
-                for (i2 = 0; i2 <= iterations; i2++, address += 2)
-                {
+                for (i2 = 0; i2 <= iterations; i2++, address += 2) {
                     write_memory16(address, value);
                 }
                 break;
@@ -292,8 +262,7 @@ void process_cheat_gs3(cheat_type *cheat)
             cheat_opcode = address >> 24;
             address = (address & 0xFFFFF) + ((address << 4) & 0xF000000);
 
-            switch (cheat_opcode)
-            {
+            switch (cheat_opcode) {
             case 0x0:
                 address = read_memory32(address) + (value >> 24);
                 write_memory8(address, value & 0xFF);
@@ -315,8 +284,7 @@ void process_cheat_gs3(cheat_type *cheat)
             cheat_opcode = address >> 24;
             address = (address & 0xFFFFF) + ((address << 4) & 0xF000000);
 
-            switch (cheat_opcode)
-            {
+            switch (cheat_opcode) {
             case 0x0:
                 value = (value & 0xFF) + read_memory8(address);
                 write_memory8(address, value);
@@ -338,8 +306,7 @@ void process_cheat_gs3(cheat_type *cheat)
             cheat_opcode = address >> 24;
             address = (address & 0xFFFFFF) + 0x4000000;
 
-            switch (cheat_opcode)
-            {
+            switch (cheat_opcode) {
             case 0x6:
                 write_memory16(address, value);
                 break;
@@ -357,12 +324,9 @@ void process_cheats()
 {
     uint32_t i;
 
-    for (i = 0; i < num_cheats; i++)
-    {
-        if (cheats[i].cheat_active)
-        {
-            switch (cheats[i].cheat_variant)
-            {
+    for (i = 0; i < num_cheats; i++) {
+        if (cheats[i].cheat_active) {
+            switch (cheats[i].cheat_variant) {
             case CHEAT_TYPE_GAMESHARK_V1:
                 process_cheat_gs1(cheats + i);
                 break;

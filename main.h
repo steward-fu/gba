@@ -3,14 +3,16 @@
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
-#define RES_PATH   "res"
+#define RES_PATH "res"
 #define QSAVE_PATH "qsave"
 #define THUMB_PATH "thumbnails"
 
-#define error(...) { \
-    printf("[ERROR] %s, ", __func__); \
-    printf("%s, ", __func__); printf(__VA_ARGS__); \
-}
+#define error(...)                                                                                                                                                                                     \
+    {                                                                                                                                                                                                  \
+        printf("[ERROR] %s, ", __func__);                                                                                                                                                              \
+        printf("%s, ", __func__);                                                                                                                                                                      \
+        printf(__VA_ARGS__);                                                                                                                                                                           \
+    }
 
 #define PATH_SEPARATOR "/"
 #define PATH_SEPARATOR_CHAR '/'
@@ -18,7 +20,6 @@
 #define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
 #define address16(base, offset) *((uint16_t *)((uint8_t *)base + (offset)))
 #define address32(base, offset) *((uint32_t *)((uint8_t *)base + (offset)))
-
 
 #define file_open(filename_tag, filename, mode) FILE *filename_tag = fopen(filename, stdio_file_open_##mode)
 #define file_check_valid(filename_tag) (filename_tag)
@@ -31,34 +32,22 @@
 #define file_read_array(filename_tag, array) file_read(filename_tag, array, sizeof(array))
 #define file_write_array(filename_tag, array) file_write(filename_tag, array, sizeof(array))
 
-#define file_write_mem(filename_tag, buffer, size)                                                 \
-    {                                                                                              \
-        memcpy(write_mem_ptr, buffer, size);                                                       \
-        write_mem_ptr += size;                                                                     \
+#define file_write_mem(filename_tag, buffer, size)                                                                                                                                                     \
+    {                                                                                                                                                                                                  \
+        memcpy(write_mem_ptr, buffer, size);                                                                                                                                                           \
+        write_mem_ptr += size;                                                                                                                                                                         \
     }
 
 #define file_write_mem_array(filename_tag, array) file_write_mem(filename_tag, array, sizeof(array))
 #define file_write_mem_variable(filename_tag, variable) file_write_mem(filename_tag, &variable, sizeof(variable))
 
-    #define convert_palette(value) value = ((value & 0x1F) << 11) | ((value & 0x03E0) << 1) | (value >> 10)
+#define convert_palette(value) value = ((value & 0x1F) << 11) | ((value & 0x03E0) << 1) | (value >> 10)
 
-typedef enum {
-    TIMER_INACTIVE,
-    TIMER_PRESCALE,
-    TIMER_CASCADE
-} timer_status_type;
+typedef enum { TIMER_INACTIVE, TIMER_PRESCALE, TIMER_CASCADE } timer_status_type;
 
-typedef enum {
-    TIMER_NO_IRQ,
-    TIMER_TRIGGER_IRQ
-} timer_irq_type;
+typedef enum { TIMER_NO_IRQ, TIMER_TRIGGER_IRQ } timer_irq_type;
 
-typedef enum {
-    TIMER_DS_CHANNEL_NONE,
-    TIMER_DS_CHANNEL_A,
-    TIMER_DS_CHANNEL_B,
-    TIMER_DS_CHANNEL_BOTH
-} timer_ds_channel_type;
+typedef enum { TIMER_DS_CHANNEL_NONE, TIMER_DS_CHANNEL_A, TIMER_DS_CHANNEL_B, TIMER_DS_CHANNEL_BOTH } timer_ds_channel_type;
 
 typedef struct {
     int32_t count;
@@ -71,11 +60,7 @@ typedef struct {
     timer_status_type status;
 } timer_type;
 
-typedef enum {
-    auto_frameskip,
-    manual_frameskip,
-    no_frameskip
-} frameskip_type;
+typedef enum { auto_frameskip, manual_frameskip, no_frameskip } frameskip_type;
 
 extern uint32_t cpu_ticks;
 extern uint32_t frame_ticks;
@@ -124,66 +109,55 @@ extern uint32_t num_skipped_frames;
 extern timer_type timer[4];
 static uint32_t prescale_table[] = {0, 6, 8, 10};
 
-#define count_timer(timer_number)                                                                  \
-    timer[timer_number].reload = 0x10000 - value;                                                  \
-    if (timer_number < 2)                                                                          \
-    {                                                                                              \
-        uint32_t timer_reload = timer[timer_number].reload << timer[timer_number].prescale;             \
-        sound_update_frequency_step(timer_number);                                                 \
+#define count_timer(timer_number)                                                                                                                                                                      \
+    timer[timer_number].reload = 0x10000 - value;                                                                                                                                                      \
+    if (timer_number < 2) {                                                                                                                                                                            \
+        uint32_t timer_reload = timer[timer_number].reload << timer[timer_number].prescale;                                                                                                            \
+        sound_update_frequency_step(timer_number);                                                                                                                                                     \
     }
 
-#define adjust_sound_buffer(timer_number, channel)                                                 \
-    if (timer[timer_number].direct_sound_channels & (0x01 << channel))                             \
-    {                                                                                              \
-        direct_sound_channel[channel].buffer_index =                                               \
-            (gbc_sound_buffer_index + buffer_adjust) % BUFFER_SIZE;                                \
+#define adjust_sound_buffer(timer_number, channel)                                                                                                                                                     \
+    if (timer[timer_number].direct_sound_channels & (0x01 << channel)) {                                                                                                                               \
+        direct_sound_channel[channel].buffer_index = (gbc_sound_buffer_index + buffer_adjust) % BUFFER_SIZE;                                                                                           \
     }
 
-#define trigger_timer(timer_number)                                                                \
-    if (value & 0x80)                                                                              \
-    {                                                                                              \
-        if (timer[timer_number].status == TIMER_INACTIVE)                                          \
-        {                                                                                          \
-            uint32_t prescale = prescale_table[value & 0x03];                                           \
-            uint32_t timer_reload = timer[timer_number].reload;                                         \
-                                                                                                   \
-            if ((value >> 2) & 0x01)                                                               \
-                timer[timer_number].status = TIMER_CASCADE;                                        \
-            else                                                                                   \
-                timer[timer_number].status = TIMER_PRESCALE;                                       \
-                                                                                                   \
-            timer[timer_number].prescale = prescale;                                               \
-            timer[timer_number].irq = (value >> 6) & 0x01;                                         \
-                                                                                                   \
-            address16(io_registers, 0x100 + (timer_number * 4)) = -timer_reload;                   \
-                                                                                                   \
-            timer_reload <<= prescale;                                                             \
-            timer[timer_number].count = timer_reload;                                              \
-                                                                                                   \
-            if (timer_reload < execute_cycles)                                                     \
-                execute_cycles = timer_reload;                                                     \
-                                                                                                   \
-            if (timer_number < 2)                                                                  \
-            {                                                                                      \
-                uint32_t buffer_adjust =                                                                \
-                    (uint32_t)(((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency) /      \
-                          GBC_BASE_RATE) *                                                         \
-                    2;                                                                             \
-                                                                                                   \
-                sound_update_frequency_step(timer_number);                                         \
-                adjust_sound_buffer(timer_number, 0);                                              \
-                adjust_sound_buffer(timer_number, 1);                                              \
-            }                                                                                      \
-        }                                                                                          \
-    }                                                                                              \
-    else                                                                                           \
-    {                                                                                              \
-        if (timer[timer_number].status != TIMER_INACTIVE)                                          \
-        {                                                                                          \
-            timer[timer_number].status = TIMER_INACTIVE;                                           \
-            timer[timer_number].stop_cpu_ticks = cpu_ticks;                                        \
-        }                                                                                          \
-    }                                                                                              \
+#define trigger_timer(timer_number)                                                                                                                                                                    \
+    if (value & 0x80) {                                                                                                                                                                                \
+        if (timer[timer_number].status == TIMER_INACTIVE) {                                                                                                                                            \
+            uint32_t prescale = prescale_table[value & 0x03];                                                                                                                                          \
+            uint32_t timer_reload = timer[timer_number].reload;                                                                                                                                        \
+                                                                                                                                                                                                       \
+            if ((value >> 2) & 0x01)                                                                                                                                                                   \
+                timer[timer_number].status = TIMER_CASCADE;                                                                                                                                            \
+            else                                                                                                                                                                                       \
+                timer[timer_number].status = TIMER_PRESCALE;                                                                                                                                           \
+                                                                                                                                                                                                       \
+            timer[timer_number].prescale = prescale;                                                                                                                                                   \
+            timer[timer_number].irq = (value >> 6) & 0x01;                                                                                                                                             \
+                                                                                                                                                                                                       \
+            address16(io_registers, 0x100 + (timer_number * 4)) = -timer_reload;                                                                                                                       \
+                                                                                                                                                                                                       \
+            timer_reload <<= prescale;                                                                                                                                                                 \
+            timer[timer_number].count = timer_reload;                                                                                                                                                  \
+                                                                                                                                                                                                       \
+            if (timer_reload < execute_cycles)                                                                                                                                                         \
+                execute_cycles = timer_reload;                                                                                                                                                         \
+                                                                                                                                                                                                       \
+            if (timer_number < 2) {                                                                                                                                                                    \
+                uint32_t buffer_adjust = (uint32_t)(((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency) / GBC_BASE_RATE) * 2;                                                            \
+                                                                                                                                                                                                       \
+                sound_update_frequency_step(timer_number);                                                                                                                                             \
+                adjust_sound_buffer(timer_number, 0);                                                                                                                                                  \
+                adjust_sound_buffer(timer_number, 1);                                                                                                                                                  \
+            }                                                                                                                                                                                          \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
+    else {                                                                                                                                                                                             \
+        if (timer[timer_number].status != TIMER_INACTIVE) {                                                                                                                                            \
+            timer[timer_number].status = TIMER_INACTIVE;                                                                                                                                               \
+            timer[timer_number].stop_cpu_ticks = cpu_ticks;                                                                                                                                            \
+        }                                                                                                                                                                                              \
+    }                                                                                                                                                                                                  \
     address16(io_registers, 0x102 + (timer_number * 4)) = value;
 
 void change_ext(const char *src, char *buffer, const char *extension);

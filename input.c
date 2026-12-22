@@ -35,7 +35,6 @@ int SDL_ChangeShaderCode(const char *n);
 
 #define color16(red, green, blue) (red << 11) | (green << 5) | blue
 
-
 #define COLOR_ROM_INFO color16(22, 36, 26)
 #define COLOR_ACTIVE_ITEM color16(31, 63, 31)
 #define COLOR_INACTIVE_ITEM color16(13, 40, 18)
@@ -77,24 +76,35 @@ static int trigger_key(uint32_t key)
 uint32_t map_key(uint32_t k)
 {
     switch (k) {
-    case MYKEY_UP:     return BUTTON_UP;
-    case MYKEY_DOWN:   return BUTTON_DOWN;
-    case MYKEY_LEFT:   return BUTTON_LEFT;
-    case MYKEY_RIGHT:  return BUTTON_RIGHT;
-    case MYKEY_A:      return BUTTON_A;
-    case MYKEY_B:      return BUTTON_B;
-    case MYKEY_L:      return BUTTON_L;
-    case MYKEY_R:      return BUTTON_R;
-    case MYKEY_SELECT: return BUTTON_SELECT;
-    case MYKEY_START:  return BUTTON_START;
-    default:           return 0;
+    case MYKEY_UP:
+        return BUTTON_UP;
+    case MYKEY_DOWN:
+        return BUTTON_DOWN;
+    case MYKEY_LEFT:
+        return BUTTON_LEFT;
+    case MYKEY_RIGHT:
+        return BUTTON_RIGHT;
+    case MYKEY_A:
+        return BUTTON_A;
+    case MYKEY_B:
+        return BUTTON_B;
+    case MYKEY_L:
+        return BUTTON_L;
+    case MYKEY_R:
+        return BUTTON_R;
+    case MYKEY_SELECT:
+        return BUTTON_SELECT;
+    case MYKEY_START:
+        return BUTTON_START;
+    default:
+        return 0;
     }
 }
 
 uint32_t update_input(void)
 {
-    SDL_Event e = { 0 };
-    char buf[255] = { 0 };
+    SDL_Event e = {0};
+    char buf[255] = {0};
 
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
@@ -117,7 +127,7 @@ uint32_t update_input(void)
                 reg[CHANGED_PC_STATUS] = 1;
             }
             else if (e.key.keysym.sym == MYKEY_QSAVE) {
-                char f[255] = { 0 };
+                char f[255] = {0};
                 uint16_t *s = copy_screen();
 
                 show_qsave_info = 100;
@@ -126,7 +136,7 @@ uint32_t update_input(void)
                 free(s);
             }
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
-                char f[255] = { 0 };
+                char f[255] = {0};
 
                 show_qload_info = 100;
                 get_savestate_filename(savestate_slot, f);
@@ -157,13 +167,6 @@ uint32_t update_input(void)
     return 0;
 }
 
-void input_read_savestate(FILE *savestate_file)
-{
-    file_read_variable(savestate_file, cur_keys);
-}
+void input_read_savestate(FILE *savestate_file) { file_read_variable(savestate_file, cur_keys); }
 
-void input_write_mem_savestate(FILE *savestate_file)
-{
-    file_write_mem_variable(savestate_file, cur_keys);
-}
-
+void input_write_mem_savestate(FILE *savestate_file) { file_write_mem_variable(savestate_file, cur_keys); }

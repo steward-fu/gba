@@ -32,17 +32,16 @@
 // Huge thanks to pollux for the heads up on using native file I/O
 // functions on PSP for vastly improved memstick performance.
 
-    #include "SDL.h"
+#include "SDL.h"
 
-    #define function_cc
+#define function_cc
 
-    #include <stdint.h>
-    typedef unsigned long long int u64;
-    typedef signed long long int s64;
+#include <stdint.h>
+typedef unsigned long long int u64;
+typedef signed long long int s64;
 
-
-    #define stdio_file_open_read "rb"
-    #define stdio_file_open_write "wb"
+#define stdio_file_open_read "rb"
+#define stdio_file_open_write "wb"
 
 #define float_to_fp16_16(value) (uint32_t)((value)*65536.0)
 

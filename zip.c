@@ -23,15 +23,13 @@
 
 #define ZIP_BUFFER_SIZE (128 * 1024)
 
-struct SZIPFileDataDescriptor
-{
+struct SZIPFileDataDescriptor {
     int32_t CRC32;
     int32_t CompressedSize;
     int32_t UncompressedSize;
 } __attribute__((packed));
 
-struct SZIPFileHeader
-{
+struct SZIPFileHeader {
     char Sig[4]; // EDIT: Used to be int32_t Sig;
     int16_t VersionToExtract;
     int16_t GeneralBitFlag;
@@ -58,16 +56,13 @@ uint32_t load_file_zip(char *filename)
     if (!file_check_valid(fd))
         return -1;
 
-    while (1)
-    {
+    while (1) {
         ret = file_read(fd, &data, sizeof(data));
         if (ret != sizeof(data))
             break;
 
         // It checks for the following: 0x50 0x4B 0x03 0x04 (PK..)
-        if (data.Sig[0] != 0x50 || data.Sig[1] != 0x4B || data.Sig[2] != 0x03 ||
-            data.Sig[3] != 0x04)
-        {
+        if (data.Sig[0] != 0x50 || data.Sig[1] != 0x4B || data.Sig[2] != 0x03 || data.Sig[3] != 0x04) {
             break;
         }
 
@@ -80,8 +75,7 @@ uint32_t load_file_zip(char *filename)
         if (data.ExtraFieldLength)
             file_seek(fd, data.ExtraFieldLength, SEEK_CUR);
 
-        if (data.GeneralBitFlag & 0x0008)
-        {
+        if (data.GeneralBitFlag & 0x0008) {
             file_read(fd, &data.DataDescriptor, sizeof(struct SZIPFileDataDescriptor));
         }
 
@@ -91,20 +85,17 @@ uint32_t load_file_zip(char *filename)
         if (data.DataDescriptor.UncompressedSize > gamepak_ram_buffer_size)
             goto skip;
 
-        if (!strcasecmp(ext, "bin") || !strcasecmp(ext, "gba"))
-        {
+        if (!strcasecmp(ext, "bin") || !strcasecmp(ext, "gba")) {
             buffer = gamepak_rom;
 
             // ok, found
-            switch (data.CompressionMethod)
-            {
+            switch (data.CompressionMethod) {
             case 0:
                 retval = data.DataDescriptor.UncompressedSize;
                 file_read(fd, buffer, retval);
                 goto outcode;
 
-            case 8:
-            {
+            case 8: {
                 z_stream stream;
                 int32_t err;
 
@@ -126,13 +117,10 @@ uint32_t load_file_zip(char *filename)
 
                 file_read(fd, cbuffer, ZIP_BUFFER_SIZE);
 
-                if (err == Z_OK)
-                {
-                    while (err != Z_STREAM_END)
-                    {
+                if (err == Z_OK) {
+                    while (err != Z_STREAM_END) {
                         err = inflate(&stream, Z_SYNC_FLUSH);
-                        if (err == Z_BUF_ERROR)
-                        {
+                        if (err == Z_BUF_ERROR) {
                             stream.avail_in = ZIP_BUFFER_SIZE;
                             stream.next_in = (Bytef *)cbuffer;
                             file_read(fd, cbuffer, ZIP_BUFFER_SIZE);

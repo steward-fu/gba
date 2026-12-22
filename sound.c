@@ -9,7 +9,7 @@ uint32_t global_enable_audio = 1;
 direct_sound_struct direct_sound_channel[2];
 gbc_sound_struct gbc_sound_channel[4];
 
-uint32_t sound_frequency = 48000;//44100;
+uint32_t sound_frequency = 48000; // 44100;
 
 SDL_mutex *sound_mutex;
 static SDL_cond *sound_cv;
@@ -28,8 +28,8 @@ static uint32_t sound_exit_flag;
 
 // Queue 1, 2, or 4 samples to the top of the DS FIFO, wrap around circularly
 
-#define sound_timer_queue(size, value)                                                             \
-    *((int##size##_t *)(ds->fifo + ds->fifo_top)) = value;                                               \
+#define sound_timer_queue(size, value)                                                                                                                                                                 \
+    *((int##size##_t *)(ds->fifo + ds->fifo_top)) = value;                                                                                                                                             \
     ds->fifo_top = (ds->fifo_top + 1) % 32;
 
 void sound_timer_queue8(uint32_t channel, uint8_t value)
@@ -62,26 +62,20 @@ void sound_timer_queue32(uint32_t channel, uint32_t value)
 
 #define render_sample_null()
 
-#define render_sample_left()                                                                       \
-    sound_buffer[buffer_index] +=                                                                  \
-        current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
+#define render_sample_left() sound_buffer[buffer_index] += current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
 
-#define render_sample_right()                                                                      \
-    sound_buffer[buffer_index + 1] +=                                                              \
-        current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
+#define render_sample_right() sound_buffer[buffer_index + 1] += current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
 
-#define render_sample_both()                                                                       \
-    dest_sample =                                                                                  \
-        current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8));  \
-    sound_buffer[buffer_index] += dest_sample;                                                     \
+#define render_sample_both()                                                                                                                                                                           \
+    dest_sample = current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8));                                                                                            \
+    sound_buffer[buffer_index] += dest_sample;                                                                                                                                                         \
     sound_buffer[buffer_index + 1] += dest_sample
 
-#define render_samples(type)                                                                       \
-    while (fifo_fractional <= 0xFFFFFF)                                                            \
-    {                                                                                              \
-        render_sample_##type();                                                                    \
-        fifo_fractional += frequency_step;                                                         \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                           \
+#define render_samples(type)                                                                                                                                                                           \
+    while (fifo_fractional <= 0xFFFFFF) {                                                                                                                                                              \
+        render_sample_##type();                                                                                                                                                                        \
+        fifo_fractional += frequency_step;                                                                                                                                                             \
+        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
     }
 
 void sound_timer(uint32_t frequency_step, uint32_t channel)
@@ -96,16 +90,13 @@ void sound_timer(uint32_t frequency_step, uint32_t channel)
     ds->fifo_base = (ds->fifo_base + 1) % 32;
     next_sample = ds->fifo[ds->fifo_base] << 4;
 
-    if (sound_on == 1)
-    {
-        if (ds->volume == DIRECT_SOUND_VOLUME_50)
-        {
+    if (sound_on == 1) {
+        if (ds->volume == DIRECT_SOUND_VOLUME_50) {
             current_sample >>= 1;
             next_sample >>= 1;
         }
 
-        switch (ds->status)
-        {
+        switch (ds->status) {
         case DIRECT_SOUND_INACTIVE:
             render_samples(null);
             break;
@@ -123,16 +114,14 @@ void sound_timer(uint32_t frequency_step, uint32_t channel)
             break;
         }
     }
-    else
-    {
+    else {
         render_samples(null);
     }
 
     ds->buffer_index = buffer_index;
     ds->fifo_fractional = fp8_24_fractional_part(fifo_fractional);
 
-    if (((ds->fifo_top - ds->fifo_base) % 32) <= 16)
-    {
+    if (((ds->fifo_top - ds->fifo_base) % 32) <= 16) {
         if (dma[1].direct_sound_channel == channel)
             dma_transfer(dma + 1);
 
@@ -172,15 +161,12 @@ uint32_t noise_table7[4];
 
 uint32_t gbc_sound_master_volume_table[4] = {1, 2, 4, 0};
 
-uint32_t gbc_sound_channel_volume_table[8] = {
-    fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
-    fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12)};
+uint32_t gbc_sound_channel_volume_table[8] = {fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
+                                              fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12)};
 
-uint32_t gbc_sound_envelope_volume_table[16] = {
-    fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14),
-    fixed_div(4, 15, 14),  fixed_div(5, 15, 14),  fixed_div(6, 15, 14),  fixed_div(7, 15, 14),
-    fixed_div(8, 15, 14),  fixed_div(9, 15, 14),  fixed_div(10, 15, 14), fixed_div(11, 15, 14),
-    fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14)};
+uint32_t gbc_sound_envelope_volume_table[16] = {fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14), fixed_div(4, 15, 14),  fixed_div(5, 15, 14),
+                                                fixed_div(6, 15, 14),  fixed_div(7, 15, 14),  fixed_div(8, 15, 14),  fixed_div(9, 15, 14), fixed_div(10, 15, 14), fixed_div(11, 15, 14),
+                                                fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14)};
 
 uint32_t gbc_sound_buffer_index = 0;
 uint32_t gbc_sound_last_cpu_ticks = 0;
@@ -190,199 +176,169 @@ uint32_t gbc_sound_master_volume_left;
 uint32_t gbc_sound_master_volume_right;
 uint32_t gbc_sound_master_volume;
 
-#define update_volume_channel_envelope(channel)                                                    \
-    volume_##channel = gbc_sound_envelope_volume_table[envelope_volume] *                          \
-                       gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] *         \
-                       gbc_sound_master_volume_table[gbc_sound_master_volume]
+#define update_volume_channel_envelope(channel)                                                                                                                                                        \
+    volume_##channel = gbc_sound_envelope_volume_table[envelope_volume] * gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] * gbc_sound_master_volume_table[gbc_sound_master_volume]
 
-#define update_volume_channel_noenvelope(channel)                                                  \
-    volume_##channel = gs->wave_volume *                                                           \
-                       gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] *         \
-                       gbc_sound_master_volume_table[gbc_sound_master_volume]
+#define update_volume_channel_noenvelope(channel)                                                                                                                                                      \
+    volume_##channel = gs->wave_volume * gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] * gbc_sound_master_volume_table[gbc_sound_master_volume]
 
-#define update_volume(type)                                                                        \
-    update_volume_channel_##type(left);                                                            \
+#define update_volume(type)                                                                                                                                                                            \
+    update_volume_channel_##type(left);                                                                                                                                                                \
     update_volume_channel_##type(right)
 
-#define update_tone_sweep()                                                                        \
-    if (gs->sweep_status)                                                                          \
-    {                                                                                              \
-        uint32_t sweep_ticks = gs->sweep_ticks - 1;                                                     \
-                                                                                                   \
-        if (sweep_ticks == 0)                                                                      \
-        {                                                                                          \
-            uint32_t rate = gs->rate;                                                                   \
-                                                                                                   \
-            if (gs->sweep_direction)                                                               \
-                rate = rate - (rate >> gs->sweep_shift);                                           \
-            else                                                                                   \
-                rate = rate + (rate >> gs->sweep_shift);                                           \
-                                                                                                   \
-            if (rate > 2048)                                                                       \
-                rate = 2048;                                                                       \
-                                                                                                   \
-            frequency_step =                                                                       \
-                float_to_fp16_16(((131072.0f / (2048 - rate)) * 8.0f) / sound_frequency);          \
-                                                                                                   \
-            gs->frequency_step = frequency_step;                                                   \
-            gs->rate = rate;                                                                       \
-                                                                                                   \
-            sweep_ticks = gs->sweep_initial_ticks;                                                 \
-        }                                                                                          \
-        gs->sweep_ticks = sweep_ticks;                                                             \
+#define update_tone_sweep()                                                                                                                                                                            \
+    if (gs->sweep_status) {                                                                                                                                                                            \
+        uint32_t sweep_ticks = gs->sweep_ticks - 1;                                                                                                                                                    \
+                                                                                                                                                                                                       \
+        if (sweep_ticks == 0) {                                                                                                                                                                        \
+            uint32_t rate = gs->rate;                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+            if (gs->sweep_direction)                                                                                                                                                                   \
+                rate = rate - (rate >> gs->sweep_shift);                                                                                                                                               \
+            else                                                                                                                                                                                       \
+                rate = rate + (rate >> gs->sweep_shift);                                                                                                                                               \
+                                                                                                                                                                                                       \
+            if (rate > 2048)                                                                                                                                                                           \
+                rate = 2048;                                                                                                                                                                           \
+                                                                                                                                                                                                       \
+            frequency_step = float_to_fp16_16(((131072.0f / (2048 - rate)) * 8.0f) / sound_frequency);                                                                                                 \
+                                                                                                                                                                                                       \
+            gs->frequency_step = frequency_step;                                                                                                                                                       \
+            gs->rate = rate;                                                                                                                                                                           \
+                                                                                                                                                                                                       \
+            sweep_ticks = gs->sweep_initial_ticks;                                                                                                                                                     \
+        }                                                                                                                                                                                              \
+        gs->sweep_ticks = sweep_ticks;                                                                                                                                                                 \
     }
 
 #define update_tone_nosweep()
 
-#define update_tone_envelope()                                                                     \
-    if (gs->envelope_status)                                                                       \
-    {                                                                                              \
-        uint32_t envelope_ticks = gs->envelope_ticks - 1;                                               \
-        envelope_volume = gs->envelope_volume;                                                     \
-                                                                                                   \
-        if (envelope_ticks == 0)                                                                   \
-        {                                                                                          \
-            if (gs->envelope_direction)                                                            \
-            {                                                                                      \
-                if (envelope_volume != 15)                                                         \
-                    envelope_volume = gs->envelope_volume + 1;                                     \
-            }                                                                                      \
-            else                                                                                   \
-            {                                                                                      \
-                if (envelope_volume != 0)                                                          \
-                    envelope_volume = gs->envelope_volume - 1;                                     \
-            }                                                                                      \
-                                                                                                   \
-            update_volume(envelope);                                                               \
-                                                                                                   \
-            gs->envelope_volume = envelope_volume;                                                 \
-            gs->envelope_ticks = gs->envelope_initial_ticks;                                       \
-        }                                                                                          \
-        else                                                                                       \
-        {                                                                                          \
-            gs->envelope_ticks = envelope_ticks;                                                   \
-        }                                                                                          \
+#define update_tone_envelope()                                                                                                                                                                         \
+    if (gs->envelope_status) {                                                                                                                                                                         \
+        uint32_t envelope_ticks = gs->envelope_ticks - 1;                                                                                                                                              \
+        envelope_volume = gs->envelope_volume;                                                                                                                                                         \
+                                                                                                                                                                                                       \
+        if (envelope_ticks == 0) {                                                                                                                                                                     \
+            if (gs->envelope_direction) {                                                                                                                                                              \
+                if (envelope_volume != 15)                                                                                                                                                             \
+                    envelope_volume = gs->envelope_volume + 1;                                                                                                                                         \
+            }                                                                                                                                                                                          \
+            else {                                                                                                                                                                                     \
+                if (envelope_volume != 0)                                                                                                                                                              \
+                    envelope_volume = gs->envelope_volume - 1;                                                                                                                                         \
+            }                                                                                                                                                                                          \
+                                                                                                                                                                                                       \
+            update_volume(envelope);                                                                                                                                                                   \
+                                                                                                                                                                                                       \
+            gs->envelope_volume = envelope_volume;                                                                                                                                                     \
+            gs->envelope_ticks = gs->envelope_initial_ticks;                                                                                                                                           \
+        }                                                                                                                                                                                              \
+        else {                                                                                                                                                                                         \
+            gs->envelope_ticks = envelope_ticks;                                                                                                                                                       \
+        }                                                                                                                                                                                              \
     }
 
 #define update_tone_noenvelope()
 
-#define update_tone_counters(envelope_op, sweep_op)                                                \
-    tick_counter += gbc_sound_tick_step;                                                           \
-    if (tick_counter > 0xFFFF)                                                                     \
-    {                                                                                              \
-        if (gs->length_status)                                                                     \
-        {                                                                                          \
-            uint32_t length_ticks = gs->length_ticks - 1;                                               \
-            gs->length_ticks = length_ticks;                                                       \
-                                                                                                   \
-            if (length_ticks == 0)                                                                 \
-            {                                                                                      \
-                gs->active_flag = 0;                                                               \
-                break;                                                                             \
-            }                                                                                      \
-        }                                                                                          \
-                                                                                                   \
-        update_tone_##envelope_op();                                                               \
-        update_tone_##sweep_op();                                                                  \
-                                                                                                   \
-        tick_counter &= 0xFFFF;                                                                    \
+#define update_tone_counters(envelope_op, sweep_op)                                                                                                                                                    \
+    tick_counter += gbc_sound_tick_step;                                                                                                                                                               \
+    if (tick_counter > 0xFFFF) {                                                                                                                                                                       \
+        if (gs->length_status) {                                                                                                                                                                       \
+            uint32_t length_ticks = gs->length_ticks - 1;                                                                                                                                              \
+            gs->length_ticks = length_ticks;                                                                                                                                                           \
+                                                                                                                                                                                                       \
+            if (length_ticks == 0) {                                                                                                                                                                   \
+                gs->active_flag = 0;                                                                                                                                                                   \
+                break;                                                                                                                                                                                 \
+            }                                                                                                                                                                                          \
+        }                                                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        update_tone_##envelope_op();                                                                                                                                                                   \
+        update_tone_##sweep_op();                                                                                                                                                                      \
+                                                                                                                                                                                                       \
+        tick_counter &= 0xFFFF;                                                                                                                                                                        \
     }
 
-#define gbc_sound_render_sample_right()                                                            \
-    sound_buffer[buffer_index + 1] += (current_sample * volume_right) >> 22
+#define gbc_sound_render_sample_right() sound_buffer[buffer_index + 1] += (current_sample * volume_right) >> 22
 
-#define gbc_sound_render_sample_left()                                                             \
-    sound_buffer[buffer_index] += (current_sample * volume_left) >> 22
+#define gbc_sound_render_sample_left() sound_buffer[buffer_index] += (current_sample * volume_left) >> 22
 
-#define gbc_sound_render_sample_both()                                                             \
-    gbc_sound_render_sample_right();                                                               \
+#define gbc_sound_render_sample_both()                                                                                                                                                                 \
+    gbc_sound_render_sample_right();                                                                                                                                                                   \
     gbc_sound_render_sample_left()
 
-#define gbc_sound_render_samples(type, sample_length, envelope_op, sweep_op)                       \
-    for (i = 0; i < buffer_ticks; i++)                                                             \
-    {                                                                                              \
-        current_sample = sample_data[fp16_16_to_u32(sample_index) % sample_length];                \
-        gbc_sound_render_sample_##type();                                                          \
-                                                                                                   \
-        sample_index += frequency_step;                                                            \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                           \
-                                                                                                   \
-        update_tone_counters(envelope_op, sweep_op);                                               \
+#define gbc_sound_render_samples(type, sample_length, envelope_op, sweep_op)                                                                                                                           \
+    for (i = 0; i < buffer_ticks; i++) {                                                                                                                                                               \
+        current_sample = sample_data[fp16_16_to_u32(sample_index) % sample_length];                                                                                                                    \
+        gbc_sound_render_sample_##type();                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        sample_index += frequency_step;                                                                                                                                                                \
+        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
+                                                                                                                                                                                                       \
+        update_tone_counters(envelope_op, sweep_op);                                                                                                                                                   \
     }
 
 #define gbc_noise_wrap_full 32767
 
 #define gbc_noise_wrap_half 126
 
-#define get_noise_sample_full()                                                                    \
-    current_sample = ((int32_t)(noise_table15[fp16_16_to_u32(sample_index) >> 5]                       \
-                            << (fp16_16_to_u32(sample_index) & 0x1F)) >>                           \
-                      31) &                                                                        \
-                     0x0F
+#define get_noise_sample_full() current_sample = ((int32_t)(noise_table15[fp16_16_to_u32(sample_index) >> 5] << (fp16_16_to_u32(sample_index) & 0x1F)) >> 31) & 0x0F
 
-#define get_noise_sample_half()                                                                    \
-    current_sample = ((int32_t)(noise_table7[fp16_16_to_u32(sample_index) >> 5]                        \
-                            << (fp16_16_to_u32(sample_index) & 0x1F)) >>                           \
-                      31) &                                                                        \
-                     0x0F
+#define get_noise_sample_half() current_sample = ((int32_t)(noise_table7[fp16_16_to_u32(sample_index) >> 5] << (fp16_16_to_u32(sample_index) & 0x1F)) >> 31) & 0x0F
 
-#define gbc_sound_render_noise(type, noise_type, envelope_op, sweep_op)                            \
-    for (i = 0; i < buffer_ticks; i++)                                                             \
-    {                                                                                              \
-        get_noise_sample_##noise_type();                                                           \
-        gbc_sound_render_sample_##type();                                                          \
-                                                                                                   \
-        sample_index += frequency_step;                                                            \
-                                                                                                   \
-        if (sample_index >= u32_to_fp16_16(gbc_noise_wrap_##noise_type))                           \
-            sample_index -= u32_to_fp16_16(gbc_noise_wrap_##noise_type);                           \
-                                                                                                   \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                           \
-        update_tone_counters(envelope_op, sweep_op);                                               \
+#define gbc_sound_render_noise(type, noise_type, envelope_op, sweep_op)                                                                                                                                \
+    for (i = 0; i < buffer_ticks; i++) {                                                                                                                                                               \
+        get_noise_sample_##noise_type();                                                                                                                                                               \
+        gbc_sound_render_sample_##type();                                                                                                                                                              \
+                                                                                                                                                                                                       \
+        sample_index += frequency_step;                                                                                                                                                                \
+                                                                                                                                                                                                       \
+        if (sample_index >= u32_to_fp16_16(gbc_noise_wrap_##noise_type))                                                                                                                               \
+            sample_index -= u32_to_fp16_16(gbc_noise_wrap_##noise_type);                                                                                                                               \
+                                                                                                                                                                                                       \
+        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
+        update_tone_counters(envelope_op, sweep_op);                                                                                                                                                   \
     }
 
-#define gbc_sound_render_channel(type, sample_length, envelope_op, sweep_op)                       \
-    buffer_index = gbc_sound_buffer_index;                                                         \
-    sample_index = gs->sample_index;                                                               \
-    frequency_step = gs->frequency_step;                                                           \
-    tick_counter = gs->tick_counter;                                                               \
-                                                                                                   \
-    update_volume(envelope_op);                                                                    \
-                                                                                                   \
-    switch (gs->status)                                                                            \
-    {                                                                                              \
-    case GBC_SOUND_INACTIVE:                                                                       \
-        break;                                                                                     \
-                                                                                                   \
-    case GBC_SOUND_LEFT:                                                                           \
-        gbc_sound_render_##type(left, sample_length, envelope_op, sweep_op);                       \
-        break;                                                                                     \
-                                                                                                   \
-    case GBC_SOUND_RIGHT:                                                                          \
-        gbc_sound_render_##type(right, sample_length, envelope_op, sweep_op);                      \
-        break;                                                                                     \
-                                                                                                   \
-    case GBC_SOUND_LEFTRIGHT:                                                                      \
-        gbc_sound_render_##type(both, sample_length, envelope_op, sweep_op);                       \
-        break;                                                                                     \
-    }                                                                                              \
-                                                                                                   \
-    gs->sample_index = sample_index;                                                               \
+#define gbc_sound_render_channel(type, sample_length, envelope_op, sweep_op)                                                                                                                           \
+    buffer_index = gbc_sound_buffer_index;                                                                                                                                                             \
+    sample_index = gs->sample_index;                                                                                                                                                                   \
+    frequency_step = gs->frequency_step;                                                                                                                                                               \
+    tick_counter = gs->tick_counter;                                                                                                                                                                   \
+                                                                                                                                                                                                       \
+    update_volume(envelope_op);                                                                                                                                                                        \
+                                                                                                                                                                                                       \
+    switch (gs->status) {                                                                                                                                                                              \
+    case GBC_SOUND_INACTIVE:                                                                                                                                                                           \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case GBC_SOUND_LEFT:                                                                                                                                                                               \
+        gbc_sound_render_##type(left, sample_length, envelope_op, sweep_op);                                                                                                                           \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case GBC_SOUND_RIGHT:                                                                                                                                                                              \
+        gbc_sound_render_##type(right, sample_length, envelope_op, sweep_op);                                                                                                                          \
+        break;                                                                                                                                                                                         \
+                                                                                                                                                                                                       \
+    case GBC_SOUND_LEFTRIGHT:                                                                                                                                                                          \
+        gbc_sound_render_##type(both, sample_length, envelope_op, sweep_op);                                                                                                                           \
+        break;                                                                                                                                                                                         \
+    }                                                                                                                                                                                                  \
+                                                                                                                                                                                                       \
+    gs->sample_index = sample_index;                                                                                                                                                                   \
     gs->tick_counter = tick_counter;
 
-#define gbc_sound_load_wave_ram(bank)                                                              \
-    wave_bank = wave_samples + (bank * 32);                                                        \
-    for (i = 0, i2 = 0; i < 16; i++, i2 += 2)                                                      \
-    {                                                                                              \
-        current_sample = wave_ram[i];                                                              \
-        wave_bank[i2] = (((current_sample >> 4) & 0x0F) - 8);                                      \
-        wave_bank[i2 + 1] = ((current_sample & 0x0F) - 8);                                         \
+#define gbc_sound_load_wave_ram(bank)                                                                                                                                                                  \
+    wave_bank = wave_samples + (bank * 32);                                                                                                                                                            \
+    for (i = 0, i2 = 0; i < 16; i++, i2 += 2) {                                                                                                                                                        \
+        current_sample = wave_ram[i];                                                                                                                                                                  \
+        wave_bank[i2] = (((current_sample >> 4) & 0x0F) - 8);                                                                                                                                          \
+        wave_bank[i2 + 1] = ((current_sample & 0x0F) - 8);                                                                                                                                             \
     }
 
 void update_gbc_sound(uint32_t cpu_ticks)
 {
-    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) *
-                                               sound_frequency / GBC_BASE_RATE);
+    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency / GBC_BASE_RATE);
     uint32_t i, i2;
     gbc_sound_struct *gs = gbc_sound_channel;
     uint32_t sample_index, frequency_step;
@@ -399,25 +355,19 @@ void update_gbc_sound(uint32_t cpu_ticks)
     gbc_sound_partial_ticks += fp16_16_fractional_part(buffer_ticks);
     buffer_ticks = fp16_16_to_u32(buffer_ticks);
 
-    if (gbc_sound_partial_ticks > 0xFFFF)
-    {
+    if (gbc_sound_partial_ticks > 0xFFFF) {
         buffer_ticks += 1;
         gbc_sound_partial_ticks &= 0xFFFF;
     }
 
     SDL_LockMutex(sound_mutex);
-    if (synchronize_flag)
-    {
-        if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2))
-        {
-            while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >
-                   (audio_buffer_size * 3 / 2))
-            {
+    if (synchronize_flag) {
+        if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2)) {
+            while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) > (audio_buffer_size * 3 / 2)) {
                 SDL_CondWait(sound_cv, sound_mutex);
             }
 
-            if (current_frameskip_type == auto_frameskip)
-            {
+            if (current_frameskip_type == auto_frameskip) {
                 /*
                         u64 current_ticks;
                         u64 next_ticks;
@@ -434,11 +384,9 @@ void update_gbc_sound(uint32_t cpu_ticks)
             }
         }
     }
-    if (sound_on == 1)
-    {
+    if (sound_on == 1) {
         gs = gbc_sound_channel + 0;
-        if (gs->active_flag)
-        {
+        if (gs->active_flag) {
             sound_status |= 0x01;
             sample_data = gs->sample_data;
             envelope_volume = gs->envelope_volume;
@@ -446,8 +394,7 @@ void update_gbc_sound(uint32_t cpu_ticks)
         }
 
         gs = gbc_sound_channel + 1;
-        if (gs->active_flag)
-        {
+        if (gs->active_flag) {
             sound_status |= 0x02;
             sample_data = gs->sample_data;
             envelope_volume = gs->envelope_volume;
@@ -455,49 +402,40 @@ void update_gbc_sound(uint32_t cpu_ticks)
         }
 
         gs = gbc_sound_channel + 2;
-        if (gbc_sound_wave_update)
-        {
-            if (gs->wave_bank == 1)
-            {
+        if (gbc_sound_wave_update) {
+            if (gs->wave_bank == 1) {
                 gbc_sound_load_wave_ram(1);
             }
-            else
-            {
+            else {
                 gbc_sound_load_wave_ram(0);
             }
 
             gbc_sound_wave_update = 0;
         }
 
-        if ((gs->active_flag) && (gs->master_enable))
-        {
+        if ((gs->active_flag) && (gs->master_enable)) {
             sound_status |= 0x04;
             sample_data = wave_samples;
-            if (gs->wave_type == 0)
-            {
+            if (gs->wave_type == 0) {
                 if (gs->wave_bank == 1)
                     sample_data += 32;
 
                 gbc_sound_render_channel(samples, 32, noenvelope, nosweep);
             }
-            else
-            {
+            else {
                 gbc_sound_render_channel(samples, 64, noenvelope, nosweep);
             }
         }
 
         gs = gbc_sound_channel + 3;
-        if (gs->active_flag)
-        {
+        if (gs->active_flag) {
             sound_status |= 0x08;
             envelope_volume = gs->envelope_volume;
 
-            if (gs->noise_type == 1)
-            {
+            if (gs->noise_type == 1) {
                 gbc_sound_render_channel(noise, half, envelope, nosweep);
             }
-            else
-            {
+            else {
                 gbc_sound_render_channel(noise, full, envelope, nosweep);
             }
         }
@@ -515,28 +453,26 @@ void update_gbc_sound(uint32_t cpu_ticks)
 
 #define sound_copy_normal() current_sample = source[i]
 
-#define sound_copy(source_offset, length, render_type)                                             \
-    _length = (length) / 2;                                                                        \
-    source = (int16_t *)(sound_buffer + source_offset);                                                \
-    for (i = 0; i < _length; i++)                                                                  \
-    {                                                                                              \
-        sound_copy_##render_type();                                                                \
-        if (current_sample > 2047)                                                                 \
-            current_sample = 2047;                                                                 \
-        if (current_sample < -2048)                                                                \
-            current_sample = -2048;                                                                \
-                                                                                                   \
-        stream_base[i] = current_sample << 4;                                                      \
-        source[i] = 0;                                                                             \
+#define sound_copy(source_offset, length, render_type)                                                                                                                                                 \
+    _length = (length) / 2;                                                                                                                                                                            \
+    source = (int16_t *)(sound_buffer + source_offset);                                                                                                                                                \
+    for (i = 0; i < _length; i++) {                                                                                                                                                                    \
+        sound_copy_##render_type();                                                                                                                                                                    \
+        if (current_sample > 2047)                                                                                                                                                                     \
+            current_sample = 2047;                                                                                                                                                                     \
+        if (current_sample < -2048)                                                                                                                                                                    \
+            current_sample = -2048;                                                                                                                                                                    \
+                                                                                                                                                                                                       \
+        stream_base[i] = current_sample << 4;                                                                                                                                                          \
+        source[i] = 0;                                                                                                                                                                                 \
     }
 
-#define sound_copy_null(source_offset, length)                                                     \
-    _length = (length) / 2;                                                                        \
-    source = (int16_t *)(sound_buffer + source_offset);                                                \
-    for (i = 0; i < _length; i++)                                                                  \
-    {                                                                                              \
-        stream_base[i] = 0;                                                                        \
-        source[i] = 0;                                                                             \
+#define sound_copy_null(source_offset, length)                                                                                                                                                         \
+    _length = (length) / 2;                                                                                                                                                                            \
+    source = (int16_t *)(sound_buffer + source_offset);                                                                                                                                                \
+    for (i = 0; i < _length; i++) {                                                                                                                                                                    \
+        stream_base[i] = 0;                                                                                                                                                                            \
+        source[i] = 0;                                                                                                                                                                                 \
     }
 
 void sound_callback(void *userdata, Uint8 *stream, int length)
@@ -550,40 +486,32 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
 
     SDL_LockMutex(sound_mutex);
 
-    while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) < length &&
-           !sound_exit_flag)
-    {
+    while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) < length && !sound_exit_flag) {
         SDL_CondWait(sound_cv, sound_mutex);
     }
 
-    if (global_enable_audio)
-    {
-        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE)
-        {
+    if (global_enable_audio) {
+        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE) {
             uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
             sound_copy(sound_buffer_base, partial_length, normal);
             source = (int16_t *)sound_buffer;
             sound_copy(0, length - partial_length, normal);
             sound_buffer_base = (length - partial_length) / 2;
         }
-        else
-        {
+        else {
             sound_copy(sound_buffer_base, length, normal);
             sound_buffer_base += sample_length;
         }
     }
-    else
-    {
-        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE)
-        {
+    else {
+        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE) {
             uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
             sound_copy_null(sound_buffer_base, partial_length);
             source = (int16_t *)sound_buffer;
             sound_copy(0, length - partial_length, normal);
             sound_buffer_base = (length - partial_length) / 2;
         }
-        else
-        {
+        else {
             sound_copy_null(sound_buffer_base, length);
             sound_buffer_base += sample_length;
         }
@@ -611,15 +539,12 @@ void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
     // Bits are stored in reverse order so they can be more easily moved to
     // bit 31, for sign extended shift down.
 
-    for (table_pos = 0; table_pos < table_period; table_pos++)
-    {
+    for (table_pos = 0; table_pos < table_period; table_pos++) {
         current_entry = 0;
-        for (bit_pos = 31; bit_pos >= 0; bit_pos--)
-        {
+        for (bit_pos = 31; bit_pos >= 0; bit_pos--) {
             current_entry |= (shift_register & 0x01) << bit_pos;
 
-            shift_register = ((1 & (shift_register ^ (shift_register >> 1))) << bit_length) |
-                             ((shift_register >> 1) & mask);
+            shift_register = ((1 & (shift_register ^ (shift_register >> 1))) << bit_length) | ((shift_register >> 1) & mask);
         }
 
         table[table_pos] = current_entry;
@@ -639,8 +564,7 @@ void reset_sound()
     sound_last_cpu_ticks = 0;
     memset(sound_buffer, 0, sizeof(sound_buffer));
 
-    for (i = 0; i < 2; i++, ds++)
-    {
+    for (i = 0; i < 2; i++, ds++) {
         ds->buffer_index = 0;
         ds->status = DIRECT_SOUND_INACTIVE;
         ds->fifo_top = 0;
@@ -659,8 +583,7 @@ void reset_sound()
     gbc_sound_master_volume = 0;
     memset(wave_samples, 0, 64);
 
-    for (i = 0; i < 4; i++, gs++)
-    {
+    for (i = 0; i < 4; i++, gs++) {
         gs->status = GBC_SOUND_INACTIVE;
         gs->sample_data = square_pattern_duty[2];
         gs->active_flag = 0;
@@ -678,10 +601,10 @@ void quit_sound()
     sound_exit_flag = 1;
     SDL_CondBroadcast(sound_cv);
     SDL_UnlockMutex(sound_mutex);
-     SDL_CloseAudio();
-     SDL_DestroyMutex(sound_mutex);
-     sound_mutex = NULL;
-     SDL_DestroyCond(sound_cv);
+    SDL_CloseAudio();
+    SDL_DestroyMutex(sound_mutex);
+    sound_mutex = NULL;
+    SDL_DestroyCond(sound_cv);
 }
 
 void init_sound(int need_reset)
@@ -691,8 +614,7 @@ void init_sound(int need_reset)
     sound_exit_flag = 0;
     audio_buffer_size = 4096;
 
-    SDL_AudioSpec desired_spec = {sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0,
-                                  sound_callback,  NULL};
+    SDL_AudioSpec desired_spec = {sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0, sound_callback, NULL};
 
     sound_mutex = SDL_CreateMutex();
     sound_cv = SDL_CreateCond();
@@ -713,21 +635,21 @@ void init_sound(int need_reset)
     SDL_PauseAudio(0);
 }
 
-#define sound_savestate_builder(type)                                                              \
-    void sound_##type##_savestate(FILE* savestate_file)                                    \
-    {                                                                                              \
-        file_##type##_variable(savestate_file, sound_on);                                          \
-        file_##type##_variable(savestate_file, sound_buffer_base);                                 \
-        file_##type##_variable(savestate_file, sound_last_cpu_ticks);                              \
-        file_##type##_variable(savestate_file, gbc_sound_buffer_index);                            \
-        file_##type##_variable(savestate_file, gbc_sound_last_cpu_ticks);                          \
-        file_##type##_variable(savestate_file, gbc_sound_partial_ticks);                           \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume_left);                      \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume_right);                     \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume);                           \
-        file_##type##_array(savestate_file, wave_samples);                                         \
-        file_##type##_array(savestate_file, direct_sound_channel);                                 \
-        file_##type##_array(savestate_file, gbc_sound_channel);                                    \
+#define sound_savestate_builder(type)                                                                                                                                                                  \
+    void sound_##type##_savestate(FILE *savestate_file)                                                                                                                                                \
+    {                                                                                                                                                                                                  \
+        file_##type##_variable(savestate_file, sound_on);                                                                                                                                              \
+        file_##type##_variable(savestate_file, sound_buffer_base);                                                                                                                                     \
+        file_##type##_variable(savestate_file, sound_last_cpu_ticks);                                                                                                                                  \
+        file_##type##_variable(savestate_file, gbc_sound_buffer_index);                                                                                                                                \
+        file_##type##_variable(savestate_file, gbc_sound_last_cpu_ticks);                                                                                                                              \
+        file_##type##_variable(savestate_file, gbc_sound_partial_ticks);                                                                                                                               \
+        file_##type##_variable(savestate_file, gbc_sound_master_volume_left);                                                                                                                          \
+        file_##type##_variable(savestate_file, gbc_sound_master_volume_right);                                                                                                                         \
+        file_##type##_variable(savestate_file, gbc_sound_master_volume);                                                                                                                               \
+        file_##type##_array(savestate_file, wave_samples);                                                                                                                                             \
+        file_##type##_array(savestate_file, direct_sound_channel);                                                                                                                                     \
+        file_##type##_array(savestate_file, gbc_sound_channel);                                                                                                                                        \
     }
 
 sound_savestate_builder(read);

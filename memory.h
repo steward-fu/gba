@@ -20,50 +20,19 @@
 #ifndef MEMORY_H
 #define MEMORY_H
 
-typedef enum
-{
-    DMA_START_IMMEDIATELY,
-    DMA_START_VBLANK,
-    DMA_START_HBLANK,
-    DMA_START_SPECIAL,
-    DMA_INACTIVE
-} dma_start_type;
+typedef enum { DMA_START_IMMEDIATELY, DMA_START_VBLANK, DMA_START_HBLANK, DMA_START_SPECIAL, DMA_INACTIVE } dma_start_type;
 
-typedef enum
-{
-    DMA_16BIT,
-    DMA_32BIT
-} dma_length_type;
+typedef enum { DMA_16BIT, DMA_32BIT } dma_length_type;
 
-typedef enum
-{
-    DMA_NO_REPEAT,
-    DMA_REPEAT
-} dma_repeat_type;
+typedef enum { DMA_NO_REPEAT, DMA_REPEAT } dma_repeat_type;
 
-typedef enum
-{
-    DMA_INCREMENT,
-    DMA_DECREMENT,
-    DMA_FIXED,
-    DMA_RELOAD
-} dma_increment_type;
+typedef enum { DMA_INCREMENT, DMA_DECREMENT, DMA_FIXED, DMA_RELOAD } dma_increment_type;
 
-typedef enum
-{
-    DMA_NO_IRQ,
-    DMA_TRIGGER_IRQ
-} dma_irq_type;
+typedef enum { DMA_NO_IRQ, DMA_TRIGGER_IRQ } dma_irq_type;
 
-typedef enum
-{
-    DMA_DIRECT_SOUND_A,
-    DMA_DIRECT_SOUND_B,
-    DMA_NO_DIRECT_SOUND
-} dma_ds_type;
+typedef enum { DMA_DIRECT_SOUND_A, DMA_DIRECT_SOUND_B, DMA_NO_DIRECT_SOUND } dma_ds_type;
 
-typedef struct
-{
+typedef struct {
     uint32_t dma_channel;
     uint32_t source_address;
     uint32_t dest_address;
@@ -77,8 +46,7 @@ typedef struct
     dma_irq_type irq;
 } dma_transfer_type;
 
-typedef enum
-{
+typedef enum {
     REG_DISPCNT = 0x000,
     REG_DISPSTAT = 0x002,
     REG_VCOUNT = 0x003,
@@ -136,8 +104,7 @@ typedef enum
     REG_HALTCNT = 0x180
 } hardware_register;
 
-typedef enum
-{
+typedef enum {
     FLASH_DEVICE_MACRONIX_64KB = 0x1C,
     FLASH_DEVICE_AMTEL_64KB = 0x3D,
     FLASH_DEVICE_SST_64K = 0xD4,
@@ -145,13 +112,7 @@ typedef enum
     FLASH_DEVICE_MACRONIX_128KB = 0x09
 } flash_device_id_type;
 
-typedef enum
-{
-    FLASH_MANUFACTURER_MACRONIX = 0xC2,
-    FLASH_MANUFACTURER_AMTEL = 0x1F,
-    FLASH_MANUFACTURER_PANASONIC = 0x32,
-    FLASH_MANUFACTURER_SST = 0xBF
-} flash_manufacturer_id_type;
+typedef enum { FLASH_MANUFACTURER_MACRONIX = 0xC2, FLASH_MANUFACTURER_AMTEL = 0x1F, FLASH_MANUFACTURER_PANASONIC = 0x32, FLASH_MANUFACTURER_SST = 0xBF } flash_manufacturer_id_type;
 
 uint8_t read_memory8(uint32_t address);
 uint32_t read_memory16(uint32_t address);

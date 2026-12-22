@@ -23,7 +23,6 @@ OBJS   = main.o \
 		 zip.o \
 		 cpu.o \
 		 menu.o \
-		 warm.o \
 		 input.o \
 		 video.o \
 		 sound.o \

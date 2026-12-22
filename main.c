@@ -14,6 +14,7 @@
  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
  */
 
+#include <sys/syscall.h>
 #include <SDL.h>
 #include <SDL_ttf.h>
 #include <SDL_image.h>
@@ -78,6 +79,30 @@ uint32_t synchronize_flag = 1;
 
 uint32_t update_backup_flag = 1;
 char main_path[255];
+
+void flush_cache(void *start, uint32_t size)
+{
+#ifdef __ARM_EABI__
+    int num = __ARM_NR_cacheflush;
+    __asm__("mov  r0, %0 ;"
+            "mov  r1, %1 ;"
+            "mov  r2, #0 ;"
+            "mov  r7, %2 ;"
+            "swi  0"
+            :
+            : "r"(start), "r"(start + size), "r"(num)
+            : "r0", "r1", "r2", "r3", "r7");
+#else
+    /* OABI */
+    __asm__("mov  r0, %0 ;"
+            "mov  r1, %1 ;"
+            "mov  r2, #0 ;"
+            "swi  %2"
+            :
+            : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
+            : "r0", "r1", "r2", "r3");
+#endif
+}
 
 void trigger_ext_event();
 

@@ -209,10 +209,6 @@ typedef uint32_t fixed8_24;
 #include "zip.h"
 #include "cheats.h"
 
-#ifdef ARM_ARCH
-#include "warm.h"
-#endif
-
 int SDL_ChangeShaderCode(const char *n);
 
 #endif

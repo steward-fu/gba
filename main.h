@@ -179,5 +179,6 @@ void change_ext(const char *src, char *buffer, const char *extension);
 void make_rpath(char *buff, size_t size, const char *ext);
 
 void set_clock_speed();
+void flush_cache(void *start, uint32_t size);
 
 #endif

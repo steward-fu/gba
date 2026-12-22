@@ -608,9 +608,8 @@ uint8_t *last_bios_translation_ptr = bios_translation_cache;
 #define translate_invalidate_dcache_one(which)                                                     \
     if (which##_translation_ptr > last_##which##_translation_ptr)                                  \
     {                                                                                              \
-        warm_cache_op_range(WOP_D_CLEAN, last_##which##_translation_ptr,                           \
-                            which##_translation_ptr - last_##which##_translation_ptr);             \
-        warm_cache_op_range(WOP_I_INVALIDATE, last_##which##_translation_ptr, 32);                 \
+        flush_cache(last_##which##_translation_ptr, which##_translation_ptr - last_##which##_translation_ptr);             \
+        flush_cache(last_##which##_translation_ptr, 32);                 \
         last_##which##_translation_ptr = which##_translation_ptr;                                  \
     }
 
@@ -620,7 +619,7 @@ uint8_t *last_bios_translation_ptr = bios_translation_cache;
             translate_invalidate_dcache_one(bios)                                                  \
     }
 
-#define invalidate_icache_region(addr, size) warm_cache_op_range(WOP_I_INVALIDATE, addr, size)
+#define invalidate_icache_region(addr, size) flush_cache(addr, size)
 
 #define block_prologue_size 0
 

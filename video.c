@@ -27,17 +27,17 @@
 extern SDL_Surface *screen;
 extern TTF_Font *font_info;
 
-static u16 *screen_pixels = NULL;
+static uint16_t *screen_pixels = NULL;
 
 #define get_screen_pixels() screen_pixels
 
 #define get_screen_pitch() resolution_width
 
-static void render_scanline_conditional_tile(u32 start, u32 end, u16 *scanline, u32 enable_flags,
-                                             u32 dispcnt, u32 bldcnt,
+static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags,
+                                             uint32_t dispcnt, uint32_t bldcnt,
                                              const tile_layer_render_struct *layer_renderers);
-static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline, u32 enable_flags,
-                                               u32 dispcnt, u32 bldcnt,
+static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags,
+                                               uint32_t dispcnt, uint32_t bldcnt,
                                                const bitmap_layer_render_struct *layer_renderers);
 
 #define no_op
@@ -232,15 +232,15 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_right_noflip_8bpp(combine_op, alpha_op)                                       \
     if (partial_tile_offset >= 4)                                                                  \
     {                                                                                              \
-        current_pixels = *((u32 *)(tile_ptr + 4)) >> ((partial_tile_offset - 4) * 8);              \
+        current_pixels = *((uint32_t *)(tile_ptr + 4)) >> ((partial_tile_offset - 4) * 8);              \
         partial_tile_8bpp(combine_op, alpha_op);                                                   \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
         partial_tile_run -= 4;                                                                     \
-        current_pixels = *((u32 *)tile_ptr) >> (partial_tile_offset * 8);                          \
+        current_pixels = *((uint32_t *)tile_ptr) >> (partial_tile_offset * 8);                          \
         partial_tile_8bpp(combine_op, alpha_op);                                                   \
-        current_pixels = *((u32 *)(tile_ptr + 4));                                                 \
+        current_pixels = *((uint32_t *)(tile_ptr + 4));                                                 \
         tile_8bpp_draw_four_##combine_op(0, alpha_op, noflip);                                     \
         advance_dest_ptr_##combine_op(4);                                                          \
     }
@@ -251,19 +251,19 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_mid_noflip_8bpp(combine_op, alpha_op)                                         \
     if (partial_tile_offset >= 4)                                                                  \
     {                                                                                              \
-        current_pixels = *((u32 *)(tile_ptr + 4)) >> ((partial_tile_offset - 4) * 8);              \
+        current_pixels = *((uint32_t *)(tile_ptr + 4)) >> ((partial_tile_offset - 4) * 8);              \
         partial_tile_8bpp(combine_op, alpha_op);                                                   \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
-        current_pixels = *((u32 *)tile_ptr) >> (partial_tile_offset * 8);                          \
+        current_pixels = *((uint32_t *)tile_ptr) >> (partial_tile_offset * 8);                          \
         if ((partial_tile_offset + partial_tile_run) > 4)                                          \
         {                                                                                          \
-            u32 old_run = partial_tile_run;                                                        \
+            uint32_t old_run = partial_tile_run;                                                        \
             partial_tile_run = 4 - partial_tile_offset;                                            \
             partial_tile_8bpp(combine_op, alpha_op);                                               \
             partial_tile_run = old_run - partial_tile_run;                                         \
-            current_pixels = *((u32 *)(tile_ptr + 4));                                             \
+            current_pixels = *((uint32_t *)(tile_ptr + 4));                                             \
             partial_tile_8bpp(combine_op, alpha_op);                                               \
         }                                                                                          \
         else                                                                                       \
@@ -278,22 +278,22 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_left_noflip_8bpp(combine_op, alpha_op)                                        \
     if (partial_tile_run >= 4)                                                                     \
     {                                                                                              \
-        current_pixels = *((u32 *)tile_ptr);                                                       \
+        current_pixels = *((uint32_t *)tile_ptr);                                                       \
         tile_8bpp_draw_four_##combine_op(0, alpha_op, noflip);                                     \
         advance_dest_ptr_##combine_op(4);                                                          \
         tile_ptr += 4;                                                                             \
         partial_tile_run -= 4;                                                                     \
     }                                                                                              \
                                                                                                    \
-    current_pixels = *((u32 *)(tile_ptr));                                                         \
+    current_pixels = *((uint32_t *)(tile_ptr));                                                         \
     partial_tile_8bpp(combine_op, alpha_op)
 
 // Draws a non-clipped (complete) 8bpp tile.
 
 #define tile_noflip_8bpp(combine_op, alpha_op)                                                     \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     tile_8bpp_draw_four_##combine_op(0, alpha_op, noflip);                                         \
-    current_pixels = *((u32 *)(tile_ptr + 4));                                                     \
+    current_pixels = *((uint32_t *)(tile_ptr + 4));                                                     \
     tile_8bpp_draw_four_##combine_op(4, alpha_op, noflip)
 
 // Like the above versions but draws flipped tiles.
@@ -309,15 +309,15 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_right_flip_8bpp(combine_op, alpha_op)                                         \
     if (partial_tile_offset >= 4)                                                                  \
     {                                                                                              \
-        current_pixels = *((u32 *)tile_ptr) << ((partial_tile_offset - 4) * 8);                    \
+        current_pixels = *((uint32_t *)tile_ptr) << ((partial_tile_offset - 4) * 8);                    \
         partial_tile_flip_8bpp(combine_op, alpha_op);                                              \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
         partial_tile_run -= 4;                                                                     \
-        current_pixels = *((u32 *)(tile_ptr + 4)) << ((partial_tile_offset - 4) * 8);              \
+        current_pixels = *((uint32_t *)(tile_ptr + 4)) << ((partial_tile_offset - 4) * 8);              \
         partial_tile_flip_8bpp(combine_op, alpha_op);                                              \
-        current_pixels = *((u32 *)tile_ptr);                                                       \
+        current_pixels = *((uint32_t *)tile_ptr);                                                       \
         tile_8bpp_draw_four_##combine_op(0, alpha_op, flip);                                       \
         advance_dest_ptr_##combine_op(4);                                                          \
     }
@@ -325,20 +325,20 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_mid_flip_8bpp(combine_op, alpha_op)                                           \
     if (partial_tile_offset >= 4)                                                                  \
     {                                                                                              \
-        current_pixels = *((u32 *)tile_ptr) << ((partial_tile_offset - 4) * 8);                    \
+        current_pixels = *((uint32_t *)tile_ptr) << ((partial_tile_offset - 4) * 8);                    \
         partial_tile_flip_8bpp(combine_op, alpha_op);                                              \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
-        current_pixels = *((u32 *)(tile_ptr + 4)) << ((partial_tile_offset - 4) * 8);              \
+        current_pixels = *((uint32_t *)(tile_ptr + 4)) << ((partial_tile_offset - 4) * 8);              \
                                                                                                    \
         if ((partial_tile_offset + partial_tile_run) > 4)                                          \
         {                                                                                          \
-            u32 old_run = partial_tile_run;                                                        \
+            uint32_t old_run = partial_tile_run;                                                        \
             partial_tile_run = 4 - partial_tile_offset;                                            \
             partial_tile_flip_8bpp(combine_op, alpha_op);                                          \
             partial_tile_run = old_run - partial_tile_run;                                         \
-            current_pixels = *((u32 *)(tile_ptr));                                                 \
+            current_pixels = *((uint32_t *)(tile_ptr));                                                 \
             partial_tile_flip_8bpp(combine_op, alpha_op);                                          \
         }                                                                                          \
         else                                                                                       \
@@ -350,20 +350,20 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define partial_tile_left_flip_8bpp(combine_op, alpha_op)                                          \
     if (partial_tile_run >= 4)                                                                     \
     {                                                                                              \
-        current_pixels = *((u32 *)(tile_ptr + 4));                                                 \
+        current_pixels = *((uint32_t *)(tile_ptr + 4));                                                 \
         tile_8bpp_draw_four_##combine_op(0, alpha_op, flip);                                       \
         advance_dest_ptr_##combine_op(4);                                                          \
         tile_ptr -= 4;                                                                             \
         partial_tile_run -= 4;                                                                     \
     }                                                                                              \
                                                                                                    \
-    current_pixels = *((u32 *)(tile_ptr + 4));                                                     \
+    current_pixels = *((uint32_t *)(tile_ptr + 4));                                                     \
     partial_tile_flip_8bpp(combine_op, alpha_op)
 
 #define tile_flip_8bpp(combine_op, alpha_op)                                                       \
-    current_pixels = *((u32 *)(tile_ptr + 4));                                                     \
+    current_pixels = *((uint32_t *)(tile_ptr + 4));                                                     \
     tile_8bpp_draw_four_##combine_op(0, alpha_op, flip);                                           \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     tile_8bpp_draw_four_##combine_op(4, alpha_op, flip)
 
 // Operations for isolating 4bpp tiles in a 32bit block
@@ -544,7 +544,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 // how many to draw.
 
 #define partial_tile_right_noflip_4bpp(combine_op, alpha_op)                                       \
-    current_pixels = *((u32 *)tile_ptr) >> (partial_tile_offset * 4);                              \
+    current_pixels = *((uint32_t *)tile_ptr) >> (partial_tile_offset * 4);                              \
     partial_tile_4bpp(combine_op, alpha_op)
 
 // Draws a 4bpp tile clipped against both edges of the screen, same as right.
@@ -556,12 +556,12 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 // partial_tile_offset is how many to draw.
 
 #define partial_tile_left_noflip_4bpp(combine_op, alpha_op)                                        \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     partial_tile_4bpp(combine_op, alpha_op)
 
 // Draws a complete 4bpp tile row (not clipped)
 #define tile_noflip_4bpp(combine_op, alpha_op)                                                     \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     tile_4bpp_draw_eight_##combine_op(alpha_op, noflip)
 
 // Like the above, but draws flipped tiles.
@@ -575,18 +575,18 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
     }
 
 #define partial_tile_right_flip_4bpp(combine_op, alpha_op)                                         \
-    current_pixels = *((u32 *)tile_ptr) << (partial_tile_offset * 4);                              \
+    current_pixels = *((uint32_t *)tile_ptr) << (partial_tile_offset * 4);                              \
     partial_tile_flip_4bpp(combine_op, alpha_op)
 
 #define partial_tile_mid_flip_4bpp(combine_op, alpha_op)                                           \
     partial_tile_right_flip_4bpp(combine_op, alpha_op)
 
 #define partial_tile_left_flip_4bpp(combine_op, alpha_op)                                          \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     partial_tile_flip_4bpp(combine_op, alpha_op)
 
 #define tile_flip_4bpp(combine_op, alpha_op)                                                       \
-    current_pixels = *((u32 *)tile_ptr);                                                           \
+    current_pixels = *((uint32_t *)tile_ptr);                                                           \
     tile_4bpp_draw_eight_##combine_op(alpha_op, flip)
 
 // Draws a single (partial or complete) tile from the tilemap, flipping
@@ -683,7 +683,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 
 #define tile_extra_variables_8bpp()
 
-#define tile_extra_variables_4bpp() u32 current_palette
+#define tile_extra_variables_4bpp() uint32_t current_palette
 
 // Byte lengths of complete tiles and tile rows in 4bpp and 8bpp.
 
@@ -696,14 +696,14 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 
 #define tile_render(color_depth, combine_op, alpha_op)                                             \
     {                                                                                              \
-        u32 vertical_pixel_offset = (vertical_offset % 8) * tile_width_##color_depth;              \
-        u32 vertical_pixel_flip =                                                                  \
+        uint32_t vertical_pixel_offset = (vertical_offset % 8) * tile_width_##color_depth;              \
+        uint32_t vertical_pixel_flip =                                                                  \
             ((tile_size_##color_depth - tile_width_##color_depth) - vertical_pixel_offset) -       \
             vertical_pixel_offset;                                                                 \
         tile_extra_variables_##color_depth();                                                      \
-        u8 *tile_base = vram + (((bg_control >> 2) & 0x03) * (1024 * 16)) + vertical_pixel_offset; \
-        u32 pixel_run = 256 - (horizontal_offset % 256);                                           \
-        u32 current_tile;                                                                          \
+        uint8_t *tile_base = vram + (((bg_control >> 2) & 0x03) * (1024 * 16)) + vertical_pixel_offset; \
+        uint32_t pixel_run = 256 - (horizontal_offset % 256);                                           \
+        uint32_t current_tile;                                                                          \
                                                                                                    \
         map_base += ((vertical_offset % 256) / 8) * 32;                                            \
         partial_tile_offset = (horizontal_offset % 8);                                             \
@@ -759,14 +759,14 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
         }                                                                                          \
     }
 
-#define render_scanline_dest_normal u16
-#define render_scanline_dest_alpha u32
-#define render_scanline_dest_alpha_obj u32
-#define render_scanline_dest_color16 u16
-#define render_scanline_dest_color32 u32
-#define render_scanline_dest_partial_alpha u32
-#define render_scanline_dest_copy_tile u16
-#define render_scanline_dest_copy_bitmap u16
+#define render_scanline_dest_normal uint16_t
+#define render_scanline_dest_alpha uint32_t
+#define render_scanline_dest_alpha_obj uint32_t
+#define render_scanline_dest_color16 uint16_t
+#define render_scanline_dest_color32 uint32_t
+#define render_scanline_dest_partial_alpha uint32_t
+#define render_scanline_dest_copy_tile uint16_t
+#define render_scanline_dest_copy_bitmap uint16_t
 
 // If rendering a scanline that is not a target A then there's no point in
 // keeping what's underneath it because it can't blend with it.
@@ -780,22 +780,22 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 
 #ifdef RENDER_COLOR16_NORMAL
 
-#define render_scanline_extra_variables_base_normal(bg_type) const u32 pixel_combine = 0
+#define render_scanline_extra_variables_base_normal(bg_type) const uint32_t pixel_combine = 0
 
 #else
 
-#define render_scanline_extra_variables_base_normal(bg_type) u16 *palette = palette_ram_converted
+#define render_scanline_extra_variables_base_normal(bg_type) uint16_t *palette = palette_ram_converted
 
 #endif
 
 #define render_scanline_extra_variables_base_alpha(bg_type)                                        \
-    u32 bg_combine = color_combine_mask(5);                                                        \
-    u32 pixel_combine = color_combine_mask(layer) | (bg_combine << 16);                            \
+    uint32_t bg_combine = color_combine_mask(5);                                                        \
+    uint32_t pixel_combine = color_combine_mask(layer) | (bg_combine << 16);                            \
     render_scanline_skip_alpha(bg_type, base)
 
 #define render_scanline_extra_variables_base_color()                                               \
-    u32 bg_combine = color_combine_mask(5);                                                        \
-    u32 pixel_combine = color_combine_mask(layer)
+    uint32_t bg_combine = color_combine_mask(5);                                                        \
+    uint32_t pixel_combine = color_combine_mask(layer)
 
 #define render_scanline_extra_variables_base_color16(bg_type)                                      \
     render_scanline_extra_variables_base_color()
@@ -807,11 +807,11 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
     render_scanline_extra_variables_base_normal(bg_type)
 
 #define render_scanline_extra_variables_transparent_alpha(bg_type)                                 \
-    u32 pixel_combine = color_combine_mask(layer);                                                 \
+    uint32_t pixel_combine = color_combine_mask(layer);                                                 \
     render_scanline_skip_alpha(bg_type, transparent)
 
 #define render_scanline_extra_variables_transparent_color()                                        \
-    u32 pixel_combine = color_combine_mask(layer)
+    uint32_t pixel_combine = color_combine_mask(layer)
 
 #define render_scanline_extra_variables_transparent_color16(bg_type)                               \
     render_scanline_extra_variables_transparent_color()
@@ -819,33 +819,33 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 #define render_scanline_extra_variables_transparent_color32(bg_type)                               \
     render_scanline_extra_variables_transparent_color()
 
-static const u32 map_widths[] = {256, 512, 256, 512};
+static const uint32_t map_widths[] = {256, 512, 256, 512};
 
 // Build text scanline rendering functions.
 
 #define render_scanline_text_builder(combine_op, alpha_op)                                         \
-    static void render_scanline_text_##combine_op##_##alpha_op(u32 layer, u32 start, u32 end,      \
+    static void render_scanline_text_##combine_op##_##alpha_op(uint32_t layer, uint32_t start, uint32_t end,      \
                                                                void *scanline)                     \
     {                                                                                              \
         render_scanline_extra_variables_##combine_op##_##alpha_op(text);                           \
-        u32 bg_control = io_registers[REG_BG0CNT + layer];                                         \
-        u32 map_size = (bg_control >> 14) & 0x03;                                                  \
-        u32 map_width = map_widths[map_size];                                                      \
-        u32 horizontal_offset = (io_registers[REG_BG0HOFS + (layer * 2)] + start) % 512;           \
-        u32 vertical_offset =                                                                      \
+        uint32_t bg_control = io_registers[REG_BG0CNT + layer];                                         \
+        uint32_t map_size = (bg_control >> 14) & 0x03;                                                  \
+        uint32_t map_width = map_widths[map_size];                                                      \
+        uint32_t horizontal_offset = (io_registers[REG_BG0HOFS + (layer * 2)] + start) % 512;           \
+        uint32_t vertical_offset =                                                                      \
             (io_registers[REG_VCOUNT] + io_registers[REG_BG0VOFS + (layer * 2)]) % 512;            \
-        u32 current_pixel;                                                                         \
-        u32 current_pixels;                                                                        \
-        u32 partial_tile_run = 0;                                                                  \
-        u32 partial_tile_offset;                                                                   \
-        u32 tile_run;                                                                              \
-        u32 i;                                                                                     \
+        uint32_t current_pixel;                                                                         \
+        uint32_t current_pixels;                                                                        \
+        uint32_t partial_tile_run = 0;                                                                  \
+        uint32_t partial_tile_offset;                                                                   \
+        uint32_t tile_run;                                                                              \
+        uint32_t i;                                                                                     \
         render_scanline_dest_##alpha_op *dest_ptr =                                                \
             ((render_scanline_dest_##alpha_op *)scanline) + start;                                 \
                                                                                                    \
-        u16 *map_base = (u16 *)(vram + ((bg_control >> 8) & 0x1F) * (1024 * 2));                   \
-        u16 *map_ptr, *second_ptr;                                                                 \
-        u8 *tile_ptr;                                                                              \
+        uint16_t *map_base = (uint16_t *)(vram + ((bg_control >> 8) & 0x1F) * (1024 * 2));                   \
+        uint16_t *map_ptr, *second_ptr;                                                                 \
+        uint8_t *tile_ptr;                                                                              \
                                                                                                    \
         end -= start;                                                                              \
                                                                                                    \
@@ -898,8 +898,8 @@ render_scanline_text_builder(transparent, color32);
 render_scanline_text_builder(base, alpha);
 render_scanline_text_builder(transparent, alpha);
 
-s32 affine_reference_x[2];
-s32 affine_reference_y[2];
+int32_t affine_reference_x[2];
+int32_t affine_reference_y[2];
 
 #define affine_render_bg_pixel_normal() current_pixel = palette_ram_converted[0]
 
@@ -957,16 +957,16 @@ s32 affine_reference_y[2];
 #define affine_render_scale(combine_op, alpha_op)                                                  \
     {                                                                                              \
         pixel_y = source_y >> 8;                                                                   \
-        u32 i = 0;                                                                                 \
+        uint32_t i = 0;                                                                                 \
         affine_render_bg_pixel_##combine_op(alpha_op);                                             \
-        if ((u32)pixel_y < (u32)width_height)                                                      \
+        if ((uint32_t)pixel_y < (uint32_t)width_height)                                                      \
         {                                                                                          \
             affine_render_scale_offset();                                                          \
             for (; i < end; i++)                                                                   \
             {                                                                                      \
                 pixel_x = source_x >> 8;                                                           \
                                                                                                    \
-                if ((u32)pixel_x < (u32)width_height)                                              \
+                if ((uint32_t)pixel_x < (uint32_t)width_height)                                              \
                 {                                                                                  \
                     break;                                                                         \
                 }                                                                                  \
@@ -979,7 +979,7 @@ s32 affine_reference_y[2];
             {                                                                                      \
                 pixel_x = source_x >> 8;                                                           \
                                                                                                    \
-                if ((u32)pixel_x >= (u32)width_height)                                             \
+                if ((uint32_t)pixel_x >= (uint32_t)width_height)                                             \
                     break;                                                                         \
                                                                                                    \
                 affine_render_scale_pixel(combine_op, alpha_op);                                   \
@@ -990,9 +990,9 @@ s32 affine_reference_y[2];
 
 #define affine_render_scale_wrap(combine_op, alpha_op)                                             \
     {                                                                                              \
-        u32 wrap_mask = width_height - 1;                                                          \
+        uint32_t wrap_mask = width_height - 1;                                                          \
         pixel_y = (source_y >> 8) & wrap_mask;                                                     \
-        if ((u32)pixel_y < (u32)width_height)                                                      \
+        if ((uint32_t)pixel_y < (uint32_t)width_height)                                                      \
         {                                                                                          \
             affine_render_scale_offset();                                                          \
             for (i = 0; i < end; i++)                                                              \
@@ -1023,7 +1023,7 @@ s32 affine_reference_y[2];
             pixel_x = source_x >> 8;                                                               \
             pixel_y = source_y >> 8;                                                               \
                                                                                                    \
-            if (((u32)pixel_x < (u32)width_height) && ((u32)pixel_y < (u32)width_height))          \
+            if (((uint32_t)pixel_x < (uint32_t)width_height) && ((uint32_t)pixel_y < (uint32_t)width_height))          \
             {                                                                                      \
                 break;                                                                             \
             }                                                                                      \
@@ -1036,7 +1036,7 @@ s32 affine_reference_y[2];
             pixel_x = source_x >> 8;                                                               \
             pixel_y = source_y >> 8;                                                               \
                                                                                                    \
-            if (((u32)pixel_x >= (u32)width_height) || ((u32)pixel_y >= (u32)width_height))        \
+            if (((uint32_t)pixel_x >= (uint32_t)width_height) || ((uint32_t)pixel_y >= (uint32_t)width_height))        \
             {                                                                                      \
                 affine_render_bg_remainder_##combine_op(alpha_op);                                 \
                 break;                                                                             \
@@ -1048,7 +1048,7 @@ s32 affine_reference_y[2];
 
 #define affine_render_rotate_wrap(combine_op, alpha_op)                                            \
     {                                                                                              \
-        u32 wrap_mask = width_height - 1;                                                          \
+        uint32_t wrap_mask = width_height - 1;                                                          \
         for (i = 0; i < end; i++)                                                                  \
         {                                                                                          \
             pixel_x = (source_x >> 8) & wrap_mask;                                                 \
@@ -1061,29 +1061,29 @@ s32 affine_reference_y[2];
 // Build affine background renderers.
 
 #define render_scanline_affine_builder(combine_op, alpha_op)                                       \
-    void render_scanline_affine_##combine_op##_##alpha_op(u32 layer, u32 start, u32 end,           \
+    void render_scanline_affine_##combine_op##_##alpha_op(uint32_t layer, uint32_t start, uint32_t end,           \
                                                           void *scanline)                          \
     {                                                                                              \
         render_scanline_extra_variables_##combine_op##_##alpha_op(affine);                         \
-        u32 bg_control = io_registers[REG_BG0CNT + layer];                                         \
-        u32 current_pixel;                                                                         \
-        s32 source_x, source_y;                                                                    \
-        u32 pixel_x, pixel_y;                                                                      \
-        u32 layer_offset = (layer - 2) * 8;                                                        \
-        s32 dx, dy;                                                                                \
-        u32 map_size = (bg_control >> 14) & 0x03;                                                  \
-        u32 width_height = 1 << (7 + map_size);                                                    \
-        u32 map_pitch = map_size + 4;                                                              \
-        u8 *map_base = vram + (((bg_control >> 8) & 0x1F) * (1024 * 2));                           \
-        u8 *tile_base = vram + (((bg_control >> 2) & 0x03) * (1024 * 16));                         \
-        u8 *tile_ptr = NULL;                                                                       \
-        u32 map_offset, last_map_offset = (u32)-1;                                                 \
-        u32 i;                                                                                     \
+        uint32_t bg_control = io_registers[REG_BG0CNT + layer];                                         \
+        uint32_t current_pixel;                                                                         \
+        int32_t source_x, source_y;                                                                    \
+        uint32_t pixel_x, pixel_y;                                                                      \
+        uint32_t layer_offset = (layer - 2) * 8;                                                        \
+        int32_t dx, dy;                                                                                \
+        uint32_t map_size = (bg_control >> 14) & 0x03;                                                  \
+        uint32_t width_height = 1 << (7 + map_size);                                                    \
+        uint32_t map_pitch = map_size + 4;                                                              \
+        uint8_t *map_base = vram + (((bg_control >> 8) & 0x1F) * (1024 * 2));                           \
+        uint8_t *tile_base = vram + (((bg_control >> 2) & 0x03) * (1024 * 16));                         \
+        uint8_t *tile_ptr = NULL;                                                                       \
+        uint32_t map_offset, last_map_offset = (uint32_t)-1;                                                 \
+        uint32_t i;                                                                                     \
         render_scanline_dest_##alpha_op *dest_ptr =                                                \
             ((render_scanline_dest_##alpha_op *)scanline) + start;                                 \
                                                                                                    \
-        dx = (s16)io_registers[REG_BG2PA + layer_offset];                                          \
-        dy = (s16)io_registers[REG_BG2PC + layer_offset];                                          \
+        dx = (int16_t)io_registers[REG_BG2PA + layer_offset];                                          \
+        dy = (int16_t)io_registers[REG_BG2PC + layer_offset];                                          \
         source_x = affine_reference_x[layer - 2] + (start * dx);                                   \
         source_y = affine_reference_y[layer - 2] + (start * dy);                                   \
                                                                                                    \
@@ -1128,7 +1128,7 @@ render_scanline_affine_builder(transparent, alpha);
 
 #define bitmap_render_scale(type, alpha_op, width, height)                                         \
     pixel_y = (source_y >> 8);                                                                     \
-    if ((u32)pixel_y < (u32)height)                                                                \
+    if ((uint32_t)pixel_y < (uint32_t)height)                                                                \
     {                                                                                              \
         pixel_x = (source_x >> 8);                                                                 \
         src_ptr += (pixel_y * width);                                                              \
@@ -1150,7 +1150,7 @@ render_scanline_affine_builder(transparent, alpha);
             if ((pixel_x + end) >= width)                                                          \
                 end = (width - pixel_x);                                                           \
                                                                                                    \
-            for (i = 0; (s32)i < (s32)end; i++)                                                    \
+            for (i = 0; (int32_t)i < (int32_t)end; i++)                                                    \
             {                                                                                      \
                 current_pixel = *src_ptr;                                                          \
                 bitmap_render_pixel_##type(alpha_op);                                              \
@@ -1160,13 +1160,13 @@ render_scanline_affine_builder(transparent, alpha);
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
-            if ((u32)(source_y >> 8) < (u32)height)                                                \
+            if ((uint32_t)(source_y >> 8) < (uint32_t)height)                                                \
             {                                                                                      \
                 for (i = 0; i < end; i++)                                                          \
                 {                                                                                  \
                     pixel_x = (source_x >> 8);                                                     \
                                                                                                    \
-                    if ((u32)pixel_x < (u32)width)                                                 \
+                    if ((uint32_t)pixel_x < (uint32_t)width)                                                 \
                         break;                                                                     \
                                                                                                    \
                     source_x += dx;                                                                \
@@ -1177,7 +1177,7 @@ render_scanline_affine_builder(transparent, alpha);
                 {                                                                                  \
                     pixel_x = (source_x >> 8);                                                     \
                                                                                                    \
-                    if ((u32)pixel_x >= (u32)width)                                                \
+                    if ((uint32_t)pixel_x >= (uint32_t)width)                                                \
                         break;                                                                     \
                                                                                                    \
                     current_pixel = src_ptr[pixel_x];                                              \
@@ -1196,7 +1196,7 @@ render_scanline_affine_builder(transparent, alpha);
         pixel_x = source_x >> 8;                                                                   \
         pixel_y = source_y >> 8;                                                                   \
                                                                                                    \
-        if (((u32)pixel_x < (u32)width) && ((u32)pixel_y < (u32)height))                           \
+        if (((uint32_t)pixel_x < (uint32_t)width) && ((uint32_t)pixel_y < (uint32_t)height))                           \
             break;                                                                                 \
                                                                                                    \
         source_x += dx;                                                                            \
@@ -1209,7 +1209,7 @@ render_scanline_affine_builder(transparent, alpha);
         pixel_x = (source_x >> 8);                                                                 \
         pixel_y = (source_y >> 8);                                                                 \
                                                                                                    \
-        if (((u32)pixel_x >= (u32)width) || ((u32)pixel_y >= (u32)height))                         \
+        if (((uint32_t)pixel_x >= (uint32_t)width) || ((uint32_t)pixel_y >= (uint32_t)height))                         \
             break;                                                                                 \
                                                                                                    \
         current_pixel = src_ptr[pixel_x + (pixel_y * width)];                                      \
@@ -1220,20 +1220,20 @@ render_scanline_affine_builder(transparent, alpha);
         dest_ptr++;                                                                                \
     }
 
-#define render_scanline_vram_setup_mode3() u16 *src_ptr = (u16 *)vram
+#define render_scanline_vram_setup_mode3() uint16_t *src_ptr = (uint16_t *)vram
 
 #define render_scanline_vram_setup_mode5()                                                         \
-    u16 *src_ptr;                                                                                  \
+    uint16_t *src_ptr;                                                                                  \
     if (io_registers[REG_DISPCNT] & 0x10)                                                          \
-        src_ptr = (u16 *)(vram + 0xA000);                                                          \
+        src_ptr = (uint16_t *)(vram + 0xA000);                                                          \
     else                                                                                           \
-        src_ptr = (u16 *)vram
+        src_ptr = (uint16_t *)vram
 
 #ifdef RENDER_COLOR16_NORMAL
 
 #define render_scanline_vram_setup_mode4()                                                         \
-    const u32 pixel_combine = 0;                                                                   \
-    u8 *src_ptr;                                                                                   \
+    const uint32_t pixel_combine = 0;                                                                   \
+    uint8_t *src_ptr;                                                                                   \
     if (io_registers[REG_DISPCNT] & 0x10)                                                          \
         src_ptr = vram + 0xA000;                                                                   \
     else                                                                                           \
@@ -1242,8 +1242,8 @@ render_scanline_affine_builder(transparent, alpha);
 #else
 
 #define render_scanline_vram_setup_mode4()                                                         \
-    u16 *palette = palette_ram_converted;                                                          \
-    u8 *src_ptr;                                                                                   \
+    uint16_t *palette = palette_ram_converted;                                                          \
+    uint8_t *src_ptr;                                                                                   \
     if (io_registers[REG_DISPCNT] & 0x10)                                                          \
         src_ptr = vram + 0xA000;                                                                   \
     else                                                                                           \
@@ -1254,16 +1254,16 @@ render_scanline_affine_builder(transparent, alpha);
 // Build bitmap scanline rendering functions.
 
 #define render_scanline_bitmap_builder(type, alpha_op, width, height)                              \
-    static void render_scanline_bitmap_##type##_##alpha_op(u32 start, u32 end, void *scanline)     \
+    static void render_scanline_bitmap_##type##_##alpha_op(uint32_t start, uint32_t end, void *scanline)     \
     {                                                                                              \
-        u32 current_pixel;                                                                         \
-        s32 source_x, source_y;                                                                    \
-        s32 pixel_x, pixel_y;                                                                      \
+        uint32_t current_pixel;                                                                         \
+        int32_t source_x, source_y;                                                                    \
+        int32_t pixel_x, pixel_y;                                                                      \
                                                                                                    \
-        s32 dx = (s16)io_registers[REG_BG2PA];                                                     \
-        s32 dy = (s16)io_registers[REG_BG2PC];                                                     \
+        int32_t dx = (int16_t)io_registers[REG_BG2PA];                                                     \
+        int32_t dy = (int16_t)io_registers[REG_BG2PC];                                                     \
                                                                                                    \
-        u32 i;                                                                                     \
+        uint32_t i;                                                                                     \
                                                                                                    \
         render_scanline_dest_##alpha_op *dest_ptr =                                                \
             ((render_scanline_dest_##alpha_op *)scanline) + start;                                 \
@@ -1374,11 +1374,11 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
         obj_get_palette_##color_depth();                                                           \
         obj_tile_offset_##map_space(color_depth, flip_op);                                         \
                                                                                                    \
-        if (obj_x < (s32)start)                                                                    \
+        if (obj_x < (int32_t)start)                                                                    \
         {                                                                                          \
             dest_ptr = scanline + start;                                                           \
             pixel_run = obj_width - (start - obj_x);                                               \
-            if ((s32)pixel_run > 0)                                                                \
+            if ((int32_t)pixel_run > 0)                                                                \
             {                                                                                      \
                 if ((obj_x + obj_width) >= end)                                                    \
                 {                                                                                  \
@@ -1390,9 +1390,9 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
                     if (partial_tile_offset)                                                       \
                     {                                                                              \
                         partial_tile_run = 8 - partial_tile_offset;                                \
-                        if ((s32)pixel_run < (s32)partial_tile_run)                                \
+                        if ((int32_t)pixel_run < (int32_t)partial_tile_run)                                \
                         {                                                                          \
-                            if ((s32)pixel_run > 0)                                                \
+                            if ((int32_t)pixel_run > 0)                                                \
                             {                                                                      \
                                 partial_tile_run = pixel_run;                                      \
                                 partial_tile_mid_obj(combine_op, color_depth, alpha_op, flip_op);  \
@@ -1433,7 +1433,7 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             if ((obj_x + obj_width) >= end)                                                        \
         {                                                                                          \
             pixel_run = end - obj_x;                                                               \
-            if ((s32)pixel_run > 0)                                                                \
+            if ((int32_t)pixel_run > 0)                                                                \
             {                                                                                      \
                 dest_ptr = scanline + obj_x;                                                       \
                 tile_run = pixel_run / 8;                                                          \
@@ -1482,10 +1482,10 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
 
 #define obj_render_scale(combine_op, color_depth, alpha_op, map_space)                             \
     {                                                                                              \
-        u32 vertical_offset;                                                                       \
+        uint32_t vertical_offset;                                                                       \
         source_y += (y_delta * dmy);                                                               \
         vertical_offset = (source_y >> 8);                                                         \
-        if ((u32)vertical_offset < (u32)max_y)                                                     \
+        if ((uint32_t)vertical_offset < (uint32_t)max_y)                                                     \
         {                                                                                          \
             obj_scale_offset_##map_space(color_depth);                                             \
             source_x += (y_delta * dmx) - (middle_x * dx);                                         \
@@ -1494,7 +1494,7 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             {                                                                                      \
                 tile_x = (source_x >> 8);                                                          \
                                                                                                    \
-                if ((u32)tile_x < (u32)max_x)                                                      \
+                if ((uint32_t)tile_x < (uint32_t)max_x)                                                      \
                     break;                                                                         \
                                                                                                    \
                 source_x += dx;                                                                    \
@@ -1505,7 +1505,7 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             {                                                                                      \
                 tile_x = (source_x >> 8);                                                          \
                                                                                                    \
-                if ((u32)tile_x >= (u32)max_x)                                                     \
+                if ((uint32_t)tile_x >= (uint32_t)max_x)                                                     \
                     break;                                                                         \
                                                                                                    \
                 tile_map_offset = (tile_x >> 3) * tile_size_##color_depth;                         \
@@ -1555,7 +1555,7 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             tile_x = (source_x >> 8);                                                              \
             tile_y = (source_y >> 8);                                                              \
                                                                                                    \
-            if (((u32)tile_x < (u32)max_x) && ((u32)tile_y < (u32)max_y))                          \
+            if (((uint32_t)tile_x < (uint32_t)max_x) && ((uint32_t)tile_y < (uint32_t)max_y))                          \
                 break;                                                                             \
                                                                                                    \
             source_x += dx;                                                                        \
@@ -1568,7 +1568,7 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             tile_x = (source_x >> 8);                                                              \
             tile_y = (source_y >> 8);                                                              \
                                                                                                    \
-            if (((u32)tile_x >= (u32)max_x) || ((u32)tile_y >= (u32)max_y))                        \
+            if (((uint32_t)tile_x >= (uint32_t)max_x) || ((uint32_t)tile_y >= (uint32_t)max_y))                        \
                 break;                                                                             \
                                                                                                    \
             tile_map_offset =                                                                      \
@@ -1585,21 +1585,21 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
 
 #define obj_render_affine(combine_op, color_depth, alpha_op, map_space)                            \
     {                                                                                              \
-        s16 *params = (s16 *)oam_ram + (((obj_attribute_1 >> 9) & 0x1F) * 16);                     \
-        s32 dx = params[3];                                                                        \
-        s32 dmx = params[7];                                                                       \
-        s32 dy = params[11];                                                                       \
-        s32 dmy = params[15];                                                                      \
-        s32 source_x, source_y;                                                                    \
-        s32 tile_x, tile_y;                                                                        \
-        u32 tile_map_offset;                                                                       \
-        s32 middle_x;                                                                              \
-        s32 middle_y;                                                                              \
-        s32 max_x = obj_width;                                                                     \
-        s32 max_y = obj_height;                                                                    \
-        s32 y_delta;                                                                               \
-        u32 obj_pitch = tile_width_##color_depth;                                                  \
-        u32 obj_tile_pitch;                                                                        \
+        int16_t *params = (int16_t *)oam_ram + (((obj_attribute_1 >> 9) & 0x1F) * 16);                     \
+        int32_t dx = params[3];                                                                        \
+        int32_t dmx = params[7];                                                                       \
+        int32_t dy = params[11];                                                                       \
+        int32_t dmy = params[15];                                                                      \
+        int32_t source_x, source_y;                                                                    \
+        int32_t tile_x, tile_y;                                                                        \
+        uint32_t tile_map_offset;                                                                       \
+        int32_t middle_x;                                                                              \
+        int32_t middle_y;                                                                              \
+        int32_t max_x = obj_width;                                                                     \
+        int32_t max_y = obj_height;                                                                    \
+        int32_t y_delta;                                                                               \
+        uint32_t obj_pitch = tile_width_##color_depth;                                                  \
+        uint32_t obj_tile_pitch;                                                                        \
                                                                                                    \
         middle_x = (obj_width / 2);                                                                \
         middle_y = (obj_height / 2);                                                               \
@@ -1615,22 +1615,22 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
             middle_y *= 2;                                                                         \
         }                                                                                          \
                                                                                                    \
-        if ((s32)obj_x < (s32)start)                                                               \
+        if ((int32_t)obj_x < (int32_t)start)                                                               \
         {                                                                                          \
-            u32 x_delta = start - obj_x;                                                           \
+            uint32_t x_delta = start - obj_x;                                                           \
             middle_x -= x_delta;                                                                   \
             obj_width -= x_delta;                                                                  \
             obj_x = start;                                                                         \
                                                                                                    \
-            if ((s32)obj_width <= 0)                                                               \
+            if ((int32_t)obj_width <= 0)                                                               \
                 continue;                                                                          \
         }                                                                                          \
                                                                                                    \
-        if ((s32)(obj_x + obj_width) >= (s32)end)                                                  \
+        if ((int32_t)(obj_x + obj_width) >= (int32_t)end)                                                  \
         {                                                                                          \
             obj_width = end - obj_x;                                                               \
                                                                                                    \
-            if ((s32)obj_width <= 0)                                                               \
+            if ((int32_t)obj_width <= 0)                                                               \
                 continue;                                                                          \
         }                                                                                          \
         dest_ptr = scanline + obj_x;                                                               \
@@ -1649,32 +1649,32 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {
         }                                                                                          \
     }
 
-static const u32 obj_width_table[] = {8, 16, 32, 64, 16, 32, 32, 64, 8, 8, 16, 32};
-static const u32 obj_height_table[] = {8, 16, 32, 64, 8, 8, 16, 32, 16, 32, 32, 64};
+static const uint32_t obj_width_table[] = {8, 16, 32, 64, 16, 32, 32, 64, 8, 8, 16, 32};
+static const uint32_t obj_height_table[] = {8, 16, 32, 64, 8, 8, 16, 32, 16, 32, 32, 64};
 
-static u8 obj_priority_list[5][160][128];
-static u32 obj_priority_count[5][160];
-static u32 obj_alpha_count[160];
+static uint8_t obj_priority_list[5][160][128];
+static uint32_t obj_priority_count[5][160];
+static uint32_t obj_alpha_count[160];
 
 // Build obj rendering functions
 
 #ifdef RENDER_COLOR16_NORMAL
 
-#define render_scanline_obj_extra_variables_normal(bg_type) const u32 pixel_combine = (1 << 8)
+#define render_scanline_obj_extra_variables_normal(bg_type) const uint32_t pixel_combine = (1 << 8)
 
 #else
 
 #define render_scanline_obj_extra_variables_normal(bg_type)                                        \
-    u16 *palette = palette_ram_converted + 256
+    uint16_t *palette = palette_ram_converted + 256
 
 #endif
 
 #define render_scanline_obj_extra_variables_color()                                                \
-    u32 pixel_combine = color_combine_mask(4) | (1 << 8)
+    uint32_t pixel_combine = color_combine_mask(4) | (1 << 8)
 
 #define render_scanline_obj_extra_variables_alpha_obj(map_space)                                   \
     render_scanline_obj_extra_variables_color();                                                   \
-    u32 dest;                                                                                      \
+    uint32_t dest;                                                                                      \
     if ((pixel_combine & 0x00000200) == 0)                                                         \
     {                                                                                              \
         render_scanline_obj_color32_##map_space(priority, start, end, scanline);                   \
@@ -1689,17 +1689,17 @@ static u32 obj_alpha_count[160];
 
 #define render_scanline_obj_extra_variables_partial_alpha(map_space)                               \
     render_scanline_obj_extra_variables_color();                                                   \
-    u32 base_pixel_combine = pixel_combine;                                                        \
-    u32 dest
+    uint32_t base_pixel_combine = pixel_combine;                                                        \
+    uint32_t dest
 
 #define render_scanline_obj_extra_variables_copy(type)                                             \
-    u32 bldcnt = io_registers[REG_BLDCNT];                                                         \
-    u32 dispcnt = io_registers[REG_DISPCNT];                                                       \
-    u32 obj_enable = io_registers[REG_WINOUT] >> 8;                                                \
+    uint32_t bldcnt = io_registers[REG_BLDCNT];                                                         \
+    uint32_t dispcnt = io_registers[REG_DISPCNT];                                                       \
+    uint32_t obj_enable = io_registers[REG_WINOUT] >> 8;                                                \
     render_scanline_layer_functions_##type();                                                      \
-    u32 copy_start, copy_end;                                                                      \
-    u16 copy_buffer[240];                                                                          \
-    u16 *copy_ptr
+    uint32_t copy_start, copy_end;                                                                      \
+    uint16_t copy_buffer[240];                                                                          \
+    uint16_t *copy_ptr
 
 #define render_scanline_obj_extra_variables_copy_tile(map_space)                                   \
     render_scanline_obj_extra_variables_copy(tile)
@@ -1794,28 +1794,28 @@ static u32 obj_alpha_count[160];
 
 #define render_scanline_obj_builder(combine_op, alpha_op, map_space, partial_alpha_op)             \
     static void render_scanline_obj_##alpha_op##_##map_space(                                      \
-        u32 priority, u32 start, u32 end, render_scanline_dest_##alpha_op *scanline)               \
+        uint32_t priority, uint32_t start, uint32_t end, render_scanline_dest_##alpha_op *scanline)               \
     {                                                                                              \
         render_scanline_obj_extra_variables_##alpha_op(map_space);                                 \
-        s32 obj_num, i;                                                                            \
-        s32 obj_x, obj_y;                                                                          \
-        s32 obj_size;                                                                              \
-        s32 obj_width, obj_height;                                                                 \
-        u32 obj_attribute_0, obj_attribute_1, obj_attribute_2;                                     \
-        s32 vcount = io_registers[REG_VCOUNT];                                                     \
-        u32 tile_run;                                                                              \
-        u32 current_pixels;                                                                        \
-        u32 current_pixel;                                                                         \
-        u32 current_palette;                                                                       \
-        u32 vertical_offset;                                                                       \
-        u32 partial_tile_run, partial_tile_offset;                                                 \
-        u32 pixel_run;                                                                             \
-        u16 *oam_ptr;                                                                              \
+        int32_t obj_num, i;                                                                            \
+        int32_t obj_x, obj_y;                                                                          \
+        int32_t obj_size;                                                                              \
+        int32_t obj_width, obj_height;                                                                 \
+        uint32_t obj_attribute_0, obj_attribute_1, obj_attribute_2;                                     \
+        int32_t vcount = io_registers[REG_VCOUNT];                                                     \
+        uint32_t tile_run;                                                                              \
+        uint32_t current_pixels;                                                                        \
+        uint32_t current_pixel;                                                                         \
+        uint32_t current_palette;                                                                       \
+        uint32_t vertical_offset;                                                                       \
+        uint32_t partial_tile_run, partial_tile_offset;                                                 \
+        uint32_t pixel_run;                                                                             \
+        uint16_t *oam_ptr;                                                                              \
         render_scanline_dest_##alpha_op *dest_ptr;                                                 \
-        u8 *tile_base = vram + 0x10000;                                                            \
-        u8 *tile_ptr;                                                                              \
-        u32 obj_count = obj_priority_count[priority][vcount];                                      \
-        u8 *obj_list = obj_priority_list[priority][vcount];                                        \
+        uint8_t *tile_base = vram + 0x10000;                                                            \
+        uint8_t *tile_ptr;                                                                              \
+        uint32_t obj_count = obj_priority_count[priority][vcount];                                      \
+        uint8_t *obj_list = obj_priority_list[priority][vcount];                                        \
                                                                                                    \
         for (obj_num = 0; obj_num < obj_count; obj_num++)                                          \
         {                                                                                          \
@@ -1825,7 +1825,7 @@ static u32 obj_alpha_count[160];
             obj_attribute_2 = oam_ptr[2];                                                          \
             obj_size = ((obj_attribute_0 >> 12) & 0x0C) | (obj_attribute_1 >> 14);                 \
                                                                                                    \
-            obj_x = (s32)(obj_attribute_1 << 23) >> 23;                                            \
+            obj_x = (int32_t)(obj_attribute_1 << 23) >> 23;                                            \
             obj_width = obj_width_table[obj_size];                                                 \
                                                                                                    \
             render_scanline_obj_prologue_##combine_op(alpha_op);                                   \
@@ -1855,16 +1855,16 @@ render_scanline_obj_builder(copy, copy_tile, 2D, no_partial_alpha);
 render_scanline_obj_builder(copy, copy_bitmap, 1D, no_partial_alpha);
 render_scanline_obj_builder(copy, copy_bitmap, 2D, no_partial_alpha);
 
-static void order_obj(u32 video_mode)
+static void order_obj(uint32_t video_mode)
 {
-    s32 obj_num, priority, row;
-    s32 obj_x, obj_y;
-    s32 obj_size, obj_mode;
-    s32 obj_width, obj_height;
-    u32 obj_priority;
-    u32 obj_attribute_0, obj_attribute_1, obj_attribute_2;
-    u32 current_count;
-    u16 *oam_ptr = oam_ram + 508;
+    int32_t obj_num, priority, row;
+    int32_t obj_x, obj_y;
+    int32_t obj_size, obj_mode;
+    int32_t obj_width, obj_height;
+    uint32_t obj_priority;
+    uint32_t obj_attribute_0, obj_attribute_1, obj_attribute_2;
+    uint32_t current_count;
+    uint16_t *oam_ptr = oam_ram + 508;
 
     for (priority = 0; priority < 5; priority++)
     {
@@ -1907,7 +1907,7 @@ static void order_obj(u32 video_mode)
 
             if (((obj_y + obj_height) > 0) && (obj_y < 160))
             {
-                obj_x = (s32)(obj_attribute_1 << 23) >> 23;
+                obj_x = (int32_t)(obj_attribute_1 << 23) >> 23;
 
                 if (((obj_x + obj_width) > 0) && (obj_x < 240))
                 {
@@ -1952,12 +1952,12 @@ static void order_obj(u32 video_mode)
     }
 }
 
-u32 layer_order[16];
-u32 layer_count;
+uint32_t layer_order[16];
+uint32_t layer_count;
 
-static void order_layers(u32 layer_flags)
+static void order_layers(uint32_t layer_flags)
 {
-    s32 priority, layer_number;
+    int32_t priority, layer_number;
     layer_count = 0;
 
     for (priority = 3; priority >= 0; priority--)
@@ -1981,7 +1981,7 @@ static void order_layers(u32 layer_flags)
 }
 
 #define fill_line(_start, _end)                                                                    \
-    u32 i;                                                                                         \
+    uint32_t i;                                                                                         \
                                                                                                    \
     for (i = _start; i < _end; i++)                                                                \
     {                                                                                              \
@@ -1997,8 +1997,8 @@ static void order_layers(u32 layer_flags)
 #define fill_line_color_color32()
 
 #define fill_line_builder(type)                                                                    \
-    static void fill_line_##type(u16 color, render_scanline_dest_##type *dest_ptr, u32 start,      \
-                                 u32 end)                                                          \
+    static void fill_line_##type(uint16_t color, render_scanline_dest_##type *dest_ptr, uint32_t start,      \
+                                 uint32_t end)                                                          \
     {                                                                                              \
         fill_line_color_##type();                                                                  \
         fill_line(start, end);                                                                     \
@@ -2121,9 +2121,9 @@ fill_line_builder(color32);
 
 #ifndef ARM_ARCH
 
-void expand_normal(u16 *screen_ptr, u32 start, u32 end)
+void expand_normal(uint16_t *screen_ptr, uint32_t start, uint32_t end)
 {
-    u32 i, pixel_source;
+    uint32_t i, pixel_source;
     screen_ptr += start;
 
     return;
@@ -2147,18 +2147,18 @@ void expand_normal(u16 *screen_ptr, u32 start, u32 end)
 
 #endif
 
-void expand_blend(u32 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, u32 end);
+void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
 
 #ifndef ARM_ARCH
 
-void expand_blend(u32 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, u32 end)
+void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end)
 {
-    u32 pixel_pair;
-    u32 pixel_top, pixel_bottom;
-    u32 bldalpha = io_registers[REG_BLDALPHA];
-    u32 blend_a = bldalpha & 0x1F;
-    u32 blend_b = (bldalpha >> 8) & 0x1F;
-    u32 i;
+    uint32_t pixel_pair;
+    uint32_t pixel_top, pixel_bottom;
+    uint32_t bldalpha = io_registers[REG_BLDALPHA];
+    uint32_t blend_a = bldalpha & 0x1F;
+    uint32_t blend_b = (bldalpha >> 8) & 0x1F;
+    uint32_t i;
 
     if (blend_a > 16)
         blend_a = 16;
@@ -2182,11 +2182,11 @@ void expand_blend(u32 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, u32 end)
 
 // Blend scanline with white.
 
-static void expand_darken(u16 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, u32 end)
+static void expand_darken(uint16_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end)
 {
-    u32 pixel_top;
-    s32 blend = 16 - (io_registers[REG_BLDY] & 0x1F);
-    u32 i;
+    uint32_t pixel_top;
+    int32_t blend = 16 - (io_registers[REG_BLDY] & 0x1F);
+    uint32_t i;
 
     if (blend < 0)
         blend = 0;
@@ -2196,12 +2196,12 @@ static void expand_darken(u16 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, 
 
 // Blend scanline with black.
 
-static void expand_brighten(u16 *screen_src_ptr, u16 *screen_dest_ptr, u32 start, u32 end)
+static void expand_brighten(uint16_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end)
 {
-    u32 pixel_top;
-    u32 blend = io_registers[REG_BLDY] & 0x1F;
-    u32 upper;
-    u32 i;
+    uint32_t pixel_top;
+    uint32_t blend = io_registers[REG_BLDY] & 0x1F;
+    uint32_t upper;
+    uint32_t i;
 
     if (blend > 16)
         blend = 16;
@@ -2215,16 +2215,16 @@ static void expand_brighten(u16 *screen_src_ptr, u16 *screen_dest_ptr, u32 start
 // Expand scanline such that if both top and bottom pass it's alpha,
 // if only top passes it's as specified, and if neither pass it's normal.
 
-static void expand_darken_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_ptr, u32 start,
-                                        u32 end)
+static void expand_darken_partial_alpha(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start,
+                                        uint32_t end)
 {
-    s32 blend = 16 - (io_registers[REG_BLDY] & 0x1F);
-    u32 pixel_pair;
-    u32 pixel_top, pixel_bottom;
-    u32 bldalpha = io_registers[REG_BLDALPHA];
-    u32 blend_a = bldalpha & 0x1F;
-    u32 blend_b = (bldalpha >> 8) & 0x1F;
-    u32 i;
+    int32_t blend = 16 - (io_registers[REG_BLDY] & 0x1F);
+    uint32_t pixel_pair;
+    uint32_t pixel_top, pixel_bottom;
+    uint32_t bldalpha = io_registers[REG_BLDALPHA];
+    uint32_t blend_a = bldalpha & 0x1F;
+    uint32_t blend_b = (bldalpha >> 8) & 0x1F;
+    uint32_t i;
 
     if (blend < 0)
         blend = 0;
@@ -2238,17 +2238,17 @@ static void expand_darken_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_pt
     expand_partial_alpha(darken);
 }
 
-static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_ptr, u32 start,
-                                          u32 end)
+static void expand_brighten_partial_alpha(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start,
+                                          uint32_t end)
 {
-    s32 blend = io_registers[REG_BLDY] & 0x1F;
-    u32 pixel_pair;
-    u32 pixel_top, pixel_bottom;
-    u32 bldalpha = io_registers[REG_BLDALPHA];
-    u32 blend_a = bldalpha & 0x1F;
-    u32 blend_b = (bldalpha >> 8) & 0x1F;
-    u32 upper;
-    u32 i;
+    int32_t blend = io_registers[REG_BLDY] & 0x1F;
+    uint32_t pixel_pair;
+    uint32_t pixel_top, pixel_bottom;
+    uint32_t bldalpha = io_registers[REG_BLDALPHA];
+    uint32_t blend_a = bldalpha & 0x1F;
+    uint32_t blend_b = (bldalpha >> 8) & 0x1F;
+    uint32_t upper;
+    uint32_t i;
 
     if (blend > 16)
         blend = 16;
@@ -2328,7 +2328,7 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
             if (obj_alpha_count[io_registers[REG_VCOUNT]] > 0)                                     \
             {                                                                                      \
                 /* Render based on special effects mode. */                                        \
-                u32 screen_buffer[240];                                                            \
+                uint32_t screen_buffer[240];                                                            \
                 switch ((bldcnt >> 6) & 0x03)                                                      \
                 {                                                                                  \
                 /* Alpha blend */                                                                  \
@@ -2381,7 +2381,7 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
                 {                                                                                  \
                     if (alpha_condition)                                                           \
                     {                                                                              \
-                        u32 screen_buffer[240];                                                    \
+                        uint32_t screen_buffer[240];                                                    \
                         renderer(alpha, alpha_obj, screen_buffer);                                 \
                         expand_blend(screen_buffer, scanline, _start, _end);                       \
                         return;                                                                    \
@@ -2420,7 +2420,7 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
-            u32 pixel_top = palette_ram_converted[0];                                              \
+            uint32_t pixel_top = palette_ram_converted[0];                                              \
             switch ((bldcnt >> 6) & 0x03)                                                          \
             {                                                                                      \
             /* Fade to white */                                                                    \
@@ -2428,8 +2428,8 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
             {                                                                                      \
                 if (color_combine_mask_a(5))                                                       \
                 {                                                                                  \
-                    u32 blend = io_registers[REG_BLDY] & 0x1F;                                     \
-                    u32 upper;                                                                     \
+                    uint32_t blend = io_registers[REG_BLDY] & 0x1F;                                     \
+                    uint32_t upper;                                                                     \
                                                                                                    \
                     if (blend > 16)                                                                \
                         blend = 16;                                                                \
@@ -2447,7 +2447,7 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
             {                                                                                      \
                 if (color_combine_mask_a(5))                                                       \
                 {                                                                                  \
-                    s32 blend = 16 - (io_registers[REG_BLDY] & 0x1F);                              \
+                    int32_t blend = 16 - (io_registers[REG_BLDY] & 0x1F);                              \
                                                                                                    \
                     if (blend < 0)                                                                 \
                         blend = 0;                                                                 \
@@ -2463,22 +2463,22 @@ static void expand_brighten_partial_alpha(u32 *screen_src_ptr, u16 *screen_dest_
 
 // Renders an entire scanline from 0 to 240, based on current color mode.
 
-static void render_scanline_tile(u16 *scanline, u32 dispcnt)
+static void render_scanline_tile(uint16_t *scanline, uint32_t dispcnt)
 {
-    u32 current_layer;
-    u32 layer_order_pos;
-    u32 bldcnt = io_registers[REG_BLDCNT];
+    uint32_t current_layer;
+    uint32_t layer_order_pos;
+    uint32_t bldcnt = io_registers[REG_BLDCNT];
     render_scanline_layer_functions_tile();
 
     render_layers_color_effect(render_layers, layer_count, render_condition_alpha,
                                render_condition_fade, 0, 240);
 }
 
-static void render_scanline_bitmap(u16 *scanline, u32 dispcnt)
+static void render_scanline_bitmap(uint16_t *scanline, uint32_t dispcnt)
 {
     render_scanline_layer_functions_bitmap();
-    u32 current_layer;
-    u32 layer_order_pos;
+    uint32_t current_layer;
+    uint32_t layer_order_pos;
 
     fill_line_bg(normal, scanline, 0, 240);
 
@@ -2592,12 +2592,12 @@ static void render_scanline_bitmap(u16 *scanline, u32 dispcnt)
 // Render all of the BG and OBJ in a tiled scanline from start to end ONLY if
 // enable_flag allows that layer/OBJ. Also conditionally render color effects.
 
-static void render_scanline_conditional_tile(u32 start, u32 end, u16 *scanline, u32 enable_flags,
-                                             u32 dispcnt, u32 bldcnt,
+static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags,
+                                             uint32_t dispcnt, uint32_t bldcnt,
                                              const tile_layer_render_struct *layer_renderers)
 {
-    u32 current_layer;
-    u32 layer_order_pos = 0;
+    uint32_t current_layer;
+    uint32_t layer_order_pos = 0;
 
     render_layers_color_effect(render_layers_conditional, (layer_count && (enable_flags & 0x1F)),
                                ((enable_flags & 0x20) && render_condition_alpha),
@@ -2607,12 +2607,12 @@ static void render_scanline_conditional_tile(u32 start, u32 end, u16 *scanline, 
 // Render the BG and OBJ in a bitmap scanline from start to end ONLY if
 // enable_flag allows that layer/OBJ. Also conditionally render color effects.
 
-static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline, u32 enable_flags,
-                                               u32 dispcnt, u32 bldcnt,
+static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags,
+                                               uint32_t dispcnt, uint32_t bldcnt,
                                                const bitmap_layer_render_struct *layer_renderers)
 {
-    u32 current_layer;
-    u32 layer_order_pos;
+    uint32_t current_layer;
+    uint32_t layer_order_pos;
 
     fill_line_bg(normal, scanline, start, end);
 
@@ -2646,9 +2646,9 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
     window_##window_number##_x2 = 240
 
 #define window_coords(window_number)                                                               \
-    u32 window_##window_number##_x1, window_##window_number##_x2;                                  \
-    u32 window_##window_number##_y1, window_##window_number##_y2;                                  \
-    u32 window_##window_number##_enable = 0;                                                       \
+    uint32_t window_##window_number##_x1, window_##window_number##_x2;                                  \
+    uint32_t window_##window_number##_y1, window_##window_number##_y2;                                  \
+    uint32_t window_##window_number##_enable = 0;                                                       \
     window_##window_number##_y1 = io_registers[REG_WIN##window_number##V] >> 8;                    \
     window_##window_number##_y2 = io_registers[REG_WIN##window_number##V] & 0xFF;                  \
                                                                                                    \
@@ -2811,7 +2811,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
     }
 
 #define render_window_single(type, window_number)                                                  \
-    u32 winin = io_registers[REG_WININ];                                                           \
+    uint32_t winin = io_registers[REG_WININ];                                                           \
     window_coords(window_number);                                                                  \
     if (window_##window_number##_x1 > window_##window_number##_x2)                                 \
     {                                                                                              \
@@ -2843,12 +2843,12 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
     }
 
 #define render_scanline_window_builder(type)                                                       \
-    static void render_scanline_window_##type(u16 *scanline, u32 dispcnt)                          \
+    static void render_scanline_window_##type(uint16_t *scanline, uint32_t dispcnt)                          \
     {                                                                                              \
-        u32 vcount = io_registers[REG_VCOUNT];                                                     \
-        u32 winout = io_registers[REG_WINOUT];                                                     \
-        u32 bldcnt = io_registers[REG_BLDCNT];                                                     \
-        u32 window_out_enable = winout & 0x3F;                                                     \
+        uint32_t vcount = io_registers[REG_VCOUNT];                                                     \
+        uint32_t winout = io_registers[REG_WINOUT];                                                     \
+        uint32_t bldcnt = io_registers[REG_BLDCNT];                                                     \
+        uint32_t window_out_enable = winout & 0x3F;                                                     \
                                                                                                    \
         render_scanline_layer_functions_##type();                                                  \
                                                                                                    \
@@ -2871,7 +2871,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
         /* Windows 1 and 2 */                                                                      \
         case 0x03:                                                                                 \
         {                                                                                          \
-            u32 winin = io_registers[REG_WININ];                                                   \
+            uint32_t winin = io_registers[REG_WININ];                                                   \
             window_coords(0);                                                                      \
             window_coords(1);                                                                      \
             render_window_multi(type, 0, 1);                                                       \
@@ -2888,7 +2888,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
         /* Window 0 and OBJ window */                                                              \
         case 0x05:                                                                                 \
         {                                                                                          \
-            u32 winin = io_registers[REG_WININ];                                                   \
+            uint32_t winin = io_registers[REG_WININ];                                                   \
             window_coords(0);                                                                      \
             render_window_multi(type, 0, obj);                                                     \
             break;                                                                                 \
@@ -2897,7 +2897,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
         /* Window 1 and OBJ window */                                                              \
         case 0x06:                                                                                 \
         {                                                                                          \
-            u32 winin = io_registers[REG_WININ];                                                   \
+            uint32_t winin = io_registers[REG_WININ];                                                   \
             window_coords(1);                                                                      \
             render_window_multi(type, 1, obj);                                                     \
             break;                                                                                 \
@@ -2906,7 +2906,7 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
         /* Window 0, 1, and OBJ window */                                                          \
         case 0x07:                                                                                 \
         {                                                                                          \
-            u32 winin = io_registers[REG_WININ];                                                   \
+            uint32_t winin = io_registers[REG_WININ];                                                   \
             window_coords(0);                                                                      \
             window_coords(1);                                                                      \
             render_window_multi(type, 0, 1_obj);                                                   \
@@ -2918,19 +2918,19 @@ static void render_scanline_conditional_bitmap(u32 start, u32 end, u16 *scanline
 render_scanline_window_builder(tile);
 render_scanline_window_builder(bitmap);
 
-static const u32 active_layers[6] = {0x1F, 0x17, 0x1C, 0x14, 0x14, 0x14};
+static const uint32_t active_layers[6] = {0x1F, 0x17, 0x1C, 0x14, 0x14, 0x14};
 
-u32 small_resolution_width = 240;
-u32 small_resolution_height = 160;
-u32 resolution_width, resolution_height;
+uint32_t small_resolution_width = 240;
+uint32_t small_resolution_height = 160;
+uint32_t resolution_width, resolution_height;
 
 void update_scanline()
 {
-    u32 pitch = get_screen_pitch();
-    u32 dispcnt = io_registers[REG_DISPCNT];
-    u32 vcount = io_registers[REG_VCOUNT];
-    u16 *screen_offset = get_screen_pixels() + (vcount * pitch);
-    u32 video_mode = dispcnt & 0x07;
+    uint32_t pitch = get_screen_pitch();
+    uint32_t dispcnt = io_registers[REG_DISPCNT];
+    uint32_t vcount = io_registers[REG_VCOUNT];
+    uint16_t *screen_offset = get_screen_pixels() + (vcount * pitch);
+    uint32_t video_mode = dispcnt & 0x07;
 
     // If OAM has been modified since the last scanline has been updated then
     // reorder and reprofile the OBJ lists.
@@ -2994,27 +2994,27 @@ void update_scanline()
         }
     }
 
-    affine_reference_x[0] += (s16)io_registers[REG_BG2PB];
-    affine_reference_y[0] += (s16)io_registers[REG_BG2PD];
-    affine_reference_x[1] += (s16)io_registers[REG_BG3PB];
-    affine_reference_y[1] += (s16)io_registers[REG_BG3PD];
+    affine_reference_x[0] += (int16_t)io_registers[REG_BG2PB];
+    affine_reference_y[0] += (int16_t)io_registers[REG_BG2PD];
+    affine_reference_x[1] += (int16_t)io_registers[REG_BG3PB];
+    affine_reference_y[1] += (int16_t)io_registers[REG_BG3PD];
 }
 
 #ifdef PSP_BUILD
 
-u32 screen_flip = 0;
+uint32_t screen_flip = 0;
 
 void flip_screen()
 {
     if (video_direct == 0)
     {
-        u32 *old_ge_cmd_ptr = ge_cmd_ptr;
+        uint32_t *old_ge_cmd_ptr = ge_cmd_ptr;
         sceKernelDcacheWritebackAll();
 
         // Render the current screen
         ge_cmd_ptr = ge_cmd + 2;
-        GE_CMD(TBP0, ((u32)screen_pixels & 0x00FFFFFF));
-        GE_CMD(TBW0, (((u32)screen_pixels & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
+        GE_CMD(TBP0, ((uint32_t)screen_pixels & 0x00FFFFFF));
+        GE_CMD(TBW0, (((uint32_t)screen_pixels & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
         ge_cmd_ptr = old_ge_cmd_ptr;
 
         sceGeListEnQueue(ge_cmd, ge_cmd_ptr, gecbid, NULL);
@@ -3056,7 +3056,7 @@ void flip_screen()
 
 no_clean:
     pollux_video_flip();
-    screen_pixels = (u16 *)gpsp_gp2x_screen + screen_offset;
+    screen_pixels = (uint16_t *)gpsp_gp2x_screen + screen_offset;
 }
 
 #elif defined(PND_BUILD) || defined(RPI_BUILD) || defined(XT897_BUILD)
@@ -3144,13 +3144,13 @@ void flip_screen()
 {
     if ((video_scale != 1) && (current_scale != unscaled))
     {
-        s32 x, y;
-        s32 x2, y2;
-        u16 *screen_ptr = get_screen_pixels();
-        u16 *current_scanline_ptr = screen_ptr;
-        u32 pitch = get_screen_pitch();
-        u16 current_pixel;
-        u32 i;
+        int32_t x, y;
+        int32_t x2, y2;
+        uint16_t *screen_ptr = get_screen_pixels();
+        uint16_t *current_scanline_ptr = screen_ptr;
+        uint32_t pitch = get_screen_pitch();
+        uint16_t current_pixel;
+        uint32_t i;
 
         switch (video_scale)
         {
@@ -3218,7 +3218,7 @@ void flip_screen()
 
 #endif
 
-u32 frame_to_render;
+uint32_t frame_to_render;
 
 void update_screen()
 {
@@ -3281,11 +3281,11 @@ void init_video()
     screen_vertex[9] = 0;
 
     // Set framebuffer to PSP VRAM
-    GE_CMD(FBP, ((u32)psp_gu_vram_base & 0x00FFFFFF));
-    GE_CMD(FBW, (((u32)psp_gu_vram_base & 0xFF000000) >> 8) | PSP_LINE_SIZE);
+    GE_CMD(FBP, ((uint32_t)psp_gu_vram_base & 0x00FFFFFF));
+    GE_CMD(FBW, (((uint32_t)psp_gu_vram_base & 0xFF000000) >> 8) | PSP_LINE_SIZE);
     // Set texture 0 to the screen texture
-    GE_CMD(TBP0, ((u32)screen_texture & 0x00FFFFFF));
-    GE_CMD(TBW0, (((u32)screen_texture & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
+    GE_CMD(TBP0, ((uint32_t)screen_texture & 0x00FFFFFF));
+    GE_CMD(TBW0, (((uint32_t)screen_texture & 0xFF000000) >> 8) | GBA_SCREEN_WIDTH);
     // Set the texture size to 256 by 256 (2^8 by 2^8)
     GE_CMD(TSIZE0, (8 << 8) | 8);
     // Flush the texture cache
@@ -3298,9 +3298,9 @@ void init_video()
     // Set the rest of index list pointer to 0 (not being used)
     GE_CMD(IADDR, 0);
     // Set the base of the screen vertex list pointer
-    GE_CMD(BASE, ((u32)screen_vertex & 0xFF000000) >> 8);
+    GE_CMD(BASE, ((uint32_t)screen_vertex & 0xFF000000) >> 8);
     // Set the rest of the screen vertex list pointer
-    GE_CMD(VADDR, ((u32)screen_vertex & 0x00FFFFFF));
+    GE_CMD(VADDR, ((uint32_t)screen_vertex & 0x00FFFFFF));
     // Primitive kick: render sprite (primitive 6), 2 vertices
     GE_CMD(PRIM, (6 << 16) | 2);
     // Done with commands
@@ -3367,30 +3367,30 @@ void video_resolution_small()
 
 void set_gba_resolution(video_scale_type scale) { screen_scale = scale; }
 
-void clear_screen(u16 color)
+void clear_screen(uint16_t color)
 {
-    u32 col = ((u32)color << 16) | color;
-    u32 *p = (u32 *)get_screen_pixels();
+    uint32_t col = ((uint32_t)color << 16) | color;
+    uint32_t *p = (uint32_t *)get_screen_pixels();
     int c = resolution_width * resolution_height / 2;
     while (c-- > 0)
         *p++ = col;
 }
 
-u16 *copy_screen()
+uint16_t *copy_screen()
 {
-    u16 *copy = malloc(240 * 160 * 2);
+    uint16_t *copy = malloc(240 * 160 * 2);
     memcpy(copy, get_screen_pixels(), 240 * 160 * 2);
     return copy;
 }
 
-void blit_to_screen(u16 *src, u32 w, u32 h, u32 dest_x, u32 dest_y)
+void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t dest_x, uint32_t dest_y)
 {
-    u32 pitch = get_screen_pitch();
-    u16 *dest_ptr = get_screen_pixels() + dest_x + (dest_y * pitch);
+    uint32_t pitch = get_screen_pitch();
+    uint16_t *dest_ptr = get_screen_pixels() + dest_x + (dest_y * pitch);
 
-    s32 w1 = dest_x + w > pitch ? pitch - dest_x : w;
-    u16 *src_ptr = src;
-    s32 x, y;
+    int32_t w1 = dest_x + w > pitch ? pitch - dest_x : w;
+    uint16_t *src_ptr = src;
+    int32_t x, y;
 
     for (y = 0; y < h; y++)
     {
@@ -3403,16 +3403,16 @@ void blit_to_screen(u16 *src, u32 w, u32 h, u32 dest_x, u32 dest_y)
     }
 }
 
-void print_string_ext(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, void *_dest_ptr,
-                      u32 pitch, u32 pad, u32 h_offset, u32 height)
+void print_string_ext(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, void *_dest_ptr,
+                      uint32_t pitch, uint32_t pad, uint32_t h_offset, uint32_t height)
 {
-    u16 *dest_ptr = (u16 *)_dest_ptr + (y * pitch) + x;
-    u8 current_char = str[0];
-    u32 current_row;
-    u32 glyph_offset;
-    u32 i = 0, i2, i3, h;
-    u32 str_index = 1;
-    u32 current_x = x;
+    uint16_t *dest_ptr = (uint16_t *)_dest_ptr + (y * pitch) + x;
+    uint8_t current_char = str[0];
+    uint32_t current_row;
+    uint32_t glyph_offset;
+    uint32_t i = 0, i2, i3, h;
+    uint32_t str_index = 1;
+    uint32_t current_x = x;
 
     if (y + height > resolution_height)
         return;
@@ -3469,7 +3469,7 @@ void print_string_ext(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y,
     }
 }
 
-void print_string(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y)
+void print_string(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y)
 {
 #ifdef WIZ_BUILD
     if ((screen_scale == unscaled_rot || screen_scale == scaled_aspect_rot) &&
@@ -3484,14 +3484,14 @@ void print_string(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y)
                      FONT_HEIGHT);
 }
 
-void print_string_pad(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, u32 pad)
+void print_string_pad(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, uint32_t pad)
 {
     print_string_ext(str, fg_color, bg_color, x, y, get_screen_pixels(), get_screen_pitch(), pad, 0,
                      FONT_HEIGHT);
 }
 
-u32 debug_cursor_x = 0;
-u32 debug_cursor_y = 0;
+uint32_t debug_cursor_x = 0;
+uint32_t debug_cursor_y = 0;
 
 #ifdef STDIO_DEBUG
 
@@ -3512,7 +3512,7 @@ void debug_screen_printf(const char *format, ...)
     va_end(ap);
 }
 
-void debug_screen_newline(u32 count) { printf("\n"); }
+void debug_screen_newline(uint32_t count) { printf("\n"); }
 
 #else
 
@@ -3536,7 +3536,7 @@ void debug_screen_update() { flip_screen(); }
 void debug_screen_printf(const char *format, ...)
 {
     char str_buffer[512];
-    u32 str_buffer_length;
+    uint32_t str_buffer_length;
     va_list ap;
 
     va_start(ap, format);
@@ -3549,7 +3549,7 @@ void debug_screen_printf(const char *format, ...)
     debug_cursor_x += FONT_WIDTH * str_buffer_length;
 }
 
-void debug_screen_newline(u32 count)
+void debug_screen_newline(uint32_t count)
 {
     debug_cursor_x = 0;
     debug_cursor_y += FONT_HEIGHT * count;

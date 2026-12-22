@@ -25,31 +25,31 @@
 
 struct SZIPFileDataDescriptor
 {
-    s32 CRC32;
-    s32 CompressedSize;
-    s32 UncompressedSize;
+    int32_t CRC32;
+    int32_t CompressedSize;
+    int32_t UncompressedSize;
 } __attribute__((packed));
 
 struct SZIPFileHeader
 {
-    char Sig[4]; // EDIT: Used to be s32 Sig;
-    s16 VersionToExtract;
-    s16 GeneralBitFlag;
-    s16 CompressionMethod;
-    s16 LastModFileTime;
-    s16 LastModFileDate;
+    char Sig[4]; // EDIT: Used to be int32_t Sig;
+    int16_t VersionToExtract;
+    int16_t GeneralBitFlag;
+    int16_t CompressionMethod;
+    int16_t LastModFileTime;
+    int16_t LastModFileDate;
     struct SZIPFileDataDescriptor DataDescriptor;
-    s16 FilenameLength;
-    s16 ExtraFieldLength;
+    int16_t FilenameLength;
+    int16_t ExtraFieldLength;
 } __attribute__((packed));
 
-u32 load_file_zip(char *filename)
+uint32_t load_file_zip(char *filename)
 {
     struct SZIPFileHeader data;
     char tmp[1024];
-    s32 retval = -1;
-    u8 *buffer = NULL;
-    u8 *cbuffer;
+    int32_t retval = -1;
+    uint8_t *buffer = NULL;
+    uint8_t *cbuffer;
     char *ext;
     int ret;
 
@@ -106,17 +106,17 @@ u32 load_file_zip(char *filename)
             case 8:
             {
                 z_stream stream;
-                s32 err;
+                int32_t err;
 
                 cbuffer = malloc(ZIP_BUFFER_SIZE);
 
                 stream.next_in = (Bytef *)cbuffer;
-                stream.avail_in = (u32)ZIP_BUFFER_SIZE;
+                stream.avail_in = (uint32_t)ZIP_BUFFER_SIZE;
 
                 stream.next_out = (Bytef *)buffer;
 
                 // EDIT: Now uses proper conversion of data types for retval.
-                retval = (u32)data.DataDescriptor.UncompressedSize;
+                retval = (uint32_t)data.DataDescriptor.UncompressedSize;
                 stream.avail_out = data.DataDescriptor.UncompressedSize;
 
                 stream.zalloc = (alloc_func)0;

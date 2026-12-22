@@ -22,36 +22,36 @@
 
 #include "arm_codegen.h"
 
-u32 arm_update_gba_arm(u32 pc);
-u32 arm_update_gba_thumb(u32 pc);
-u32 arm_update_gba_idle_arm(u32 pc);
-u32 arm_update_gba_idle_thumb(u32 pc);
+uint32_t arm_update_gba_arm(uint32_t pc);
+uint32_t arm_update_gba_thumb(uint32_t pc);
+uint32_t arm_update_gba_idle_arm(uint32_t pc);
+uint32_t arm_update_gba_idle_thumb(uint32_t pc);
 
 // Although these are defined as a function, don't call them as
 // such (jump to it instead)
-void arm_indirect_branch_arm(u32 address);
-void arm_indirect_branch_thumb(u32 address);
-void arm_indirect_branch_dual_arm(u32 address);
-void arm_indirect_branch_dual_thumb(u32 address);
+void arm_indirect_branch_arm(uint32_t address);
+void arm_indirect_branch_thumb(uint32_t address);
+void arm_indirect_branch_dual_arm(uint32_t address);
+void arm_indirect_branch_dual_thumb(uint32_t address);
 
-void execute_store_cpsr(u32 new_cpsr, u32 store_mask, u32 address);
-u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address);
-void execute_store_spsr(u32 new_cpsr, u32 store_mask);
-u32 execute_read_spsr();
-u32 execute_spsr_restore(u32 address);
+void execute_store_cpsr(uint32_t new_cpsr, uint32_t store_mask, uint32_t address);
+uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t address);
+void execute_store_spsr(uint32_t new_cpsr, uint32_t store_mask);
+uint32_t execute_read_spsr();
+uint32_t execute_spsr_restore(uint32_t address);
 
-void execute_swi_arm(u32 pc);
-void execute_swi_thumb(u32 pc);
+void execute_swi_arm(uint32_t pc);
+void execute_swi_thumb(uint32_t pc);
 
-void function_cc execute_store_u32_safe(u32 address, u32 source);
+void function_cc execute_store_u32_safe(uint32_t address, uint32_t source);
 
-void step_debug_arm(u32 pc);
+void step_debug_arm(uint32_t pc);
 
 #define write32(value)                                                                             \
-    *((u32 *)translation_ptr) = value;                                                             \
+    *((uint32_t *)translation_ptr) = value;                                                             \
     translation_ptr += 4
 
-#define arm_relative_offset(source, offset) (((((u32)offset - (u32)source) - 8) >> 2) & 0xFFFFFF)
+#define arm_relative_offset(source, offset) (((((uint32_t)offset - (uint32_t)source) - 8) >> 2) & 0xFFFFFF)
 
 // reg_base_offset is the amount of bytes after reg_base where the registers
 // actually begin.
@@ -144,7 +144,7 @@ r15: 0.091287% (-- 100.000000%)
 
 */
 
-s32 arm_register_allocation[] = {
+int32_t arm_register_allocation[] = {
     reg_x0,  // GBA r0
     reg_x1,  // GBA r1
     mem_reg, // GBA r2
@@ -180,7 +180,7 @@ s32 arm_register_allocation[] = {
     mem_reg,
 };
 
-s32 thumb_register_allocation[] = {
+int32_t thumb_register_allocation[] = {
     reg_x0,  // GBA r0
     reg_x1,  // GBA r1
     reg_x2,  // GBA r2
@@ -218,10 +218,10 @@ s32 thumb_register_allocation[] = {
 
 #define arm_imm_lsl_to_rot(value) (32 - value)
 
-u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
+uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotations)
 {
-    u32 store_count = 0;
-    u32 left_shift = 0;
+    uint32_t store_count = 0;
+    uint32_t left_shift = 0;
 
     // Otherwise it'll return 0 things to store because it'll never
     // find anything.
@@ -255,9 +255,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
             // bits of data in the beginning. Thus the first
             // thing, after being shifted left, has to be less
             // than 111b, 0x7, or (1 << 3) - 1.
-            u32 top_bits = 32 - left_shift;
-            u32 residual_bits = 8 - top_bits;
-            u32 residual_mask = (1 << residual_bits) - 1;
+            uint32_t top_bits = 32 - left_shift;
+            uint32_t residual_bits = 8 - top_bits;
+            uint32_t residual_mask = (1 << residual_bits) - 1;
 
             if ((store_count > 1) && (left_shift > 24) &&
                 ((stores[0] << ((32 - rotations[0]) & 0x1F)) < residual_mask))
@@ -290,10 +290,10 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
 
 #define arm_load_imm_32bit(ireg, imm)                                                              \
     {                                                                                              \
-        u32 stores[4];                                                                             \
-        u32 rotations[4];                                                                          \
-        u32 store_count = arm_disect_imm_32bit(imm, stores, rotations);                            \
-        u32 i;                                                                                     \
+        uint32_t stores[4];                                                                             \
+        uint32_t rotations[4];                                                                          \
+        uint32_t store_count = arm_disect_imm_32bit(imm, stores, rotations);                            \
+        uint32_t i;                                                                                     \
                                                                                                    \
         ARM_MOV_REG_IMM(0, ireg, stores[0], rotations[0]);                                         \
                                                                                                    \
@@ -377,10 +377,10 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
     cycle_count = 0
 
 #define generate_branch_patch_conditional(dest, offset)                                            \
-    *((u32 *)(dest)) = (*((u32 *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
+    *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
 
 #define generate_branch_patch_unconditional(dest, offset)                                          \
-    *((u32 *)(dest)) = (*((u32 *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
+    *((uint32_t *)(dest)) = (*((uint32_t *)dest) & 0xFF000000) | arm_relative_offset(dest, offset)
 
 // A different function is called for idle updates because of the relative
 // location of the embedded PC. The idle version could be optimized to put
@@ -442,9 +442,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         generate_indirect_branch_no_cycle_update(dual_arm);                                        \
     }                                                                                              \
                                                                                                    \
-    u32 prepare_load_reg(u32 scratch_reg, u32 reg_index)                                           \
+    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                           \
     {                                                                                              \
-        u32 reg_use = arm_register_allocation[reg_index];                                          \
+        uint32_t reg_use = arm_register_allocation[reg_index];                                          \
         if (reg_use == mem_reg)                                                                    \
         {                                                                                          \
             ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
@@ -454,7 +454,7 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         return reg_use;                                                                            \
     }                                                                                              \
                                                                                                    \
-    u32 prepare_load_reg_pc(u32 scratch_reg, u32 reg_index, u32 pc_offset)                         \
+    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                         \
     {                                                                                              \
         if (reg_index == 15)                                                                       \
         {                                                                                          \
@@ -464,16 +464,16 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         return prepare_load_reg(scratch_reg, reg_index);                                           \
     }                                                                                              \
                                                                                                    \
-    u32 prepare_store_reg(u32 scratch_reg, u32 reg_index)                                          \
+    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                          \
     {                                                                                              \
-        u32 reg_use = arm_register_allocation[reg_index];                                          \
+        uint32_t reg_use = arm_register_allocation[reg_index];                                          \
         if (reg_use == mem_reg)                                                                    \
             return scratch_reg;                                                                    \
                                                                                                    \
         return reg_use;                                                                            \
     }                                                                                              \
                                                                                                    \
-    void complete_store_reg(u32 scratch_reg, u32 reg_index)                                        \
+    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                        \
     {                                                                                              \
         if (arm_register_allocation[reg_index] == mem_reg)                                         \
         {                                                                                          \
@@ -481,7 +481,7 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void complete_store_reg_pc_no_flags(u32 scratch_reg, u32 reg_index)                            \
+    void complete_store_reg_pc_no_flags(uint32_t scratch_reg, uint32_t reg_index)                            \
     {                                                                                              \
         if (reg_index == 15)                                                                       \
         {                                                                                          \
@@ -493,7 +493,7 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void complete_store_reg_pc_flags(u32 scratch_reg, u32 reg_index)                               \
+    void complete_store_reg_pc_flags(uint32_t scratch_reg, uint32_t reg_index)                               \
     {                                                                                              \
         if (reg_index == 15)                                                                       \
         {                                                                                          \
@@ -509,9 +509,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void generate_load_reg(u32 ireg, u32 reg_index)                                                \
+    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                \
     {                                                                                              \
-        s32 load_src = arm_register_allocation[reg_index];                                         \
+        int32_t load_src = arm_register_allocation[reg_index];                                         \
         if (load_src != mem_reg)                                                                   \
         {                                                                                          \
             ARM_MOV_REG_REG(0, ireg, load_src);                                                    \
@@ -522,9 +522,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void generate_store_reg(u32 ireg, u32 reg_index)                                               \
+    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                               \
     {                                                                                              \
-        s32 store_dest = arm_register_allocation[reg_index];                                       \
+        int32_t store_dest = arm_register_allocation[reg_index];                                       \
         if (store_dest != mem_reg)                                                                 \
         {                                                                                          \
             ARM_MOV_REG_REG(0, store_dest, ireg);                                                  \
@@ -536,9 +536,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
     }
 
 #define generate_block_extra_vars_thumb()                                                          \
-    u32 prepare_load_reg(u32 scratch_reg, u32 reg_index)                                           \
+    uint32_t prepare_load_reg(uint32_t scratch_reg, uint32_t reg_index)                                           \
     {                                                                                              \
-        u32 reg_use = thumb_register_allocation[reg_index];                                        \
+        uint32_t reg_use = thumb_register_allocation[reg_index];                                        \
         if (reg_use == mem_reg)                                                                    \
         {                                                                                          \
             ARM_LDR_IMM(0, scratch_reg, reg_base, (reg_base_offset + (reg_index * 4)));            \
@@ -548,7 +548,7 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         return reg_use;                                                                            \
     }                                                                                              \
                                                                                                    \
-    u32 prepare_load_reg_pc(u32 scratch_reg, u32 reg_index, u32 pc_offset)                         \
+    uint32_t prepare_load_reg_pc(uint32_t scratch_reg, uint32_t reg_index, uint32_t pc_offset)                         \
     {                                                                                              \
         if (reg_index == 15)                                                                       \
         {                                                                                          \
@@ -558,16 +558,16 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         return prepare_load_reg(scratch_reg, reg_index);                                           \
     }                                                                                              \
                                                                                                    \
-    u32 prepare_store_reg(u32 scratch_reg, u32 reg_index)                                          \
+    uint32_t prepare_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                          \
     {                                                                                              \
-        u32 reg_use = thumb_register_allocation[reg_index];                                        \
+        uint32_t reg_use = thumb_register_allocation[reg_index];                                        \
         if (reg_use == mem_reg)                                                                    \
             return scratch_reg;                                                                    \
                                                                                                    \
         return reg_use;                                                                            \
     }                                                                                              \
                                                                                                    \
-    void complete_store_reg(u32 scratch_reg, u32 reg_index)                                        \
+    void complete_store_reg(uint32_t scratch_reg, uint32_t reg_index)                                        \
     {                                                                                              \
         if (thumb_register_allocation[reg_index] == mem_reg)                                       \
         {                                                                                          \
@@ -575,9 +575,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void generate_load_reg(u32 ireg, u32 reg_index)                                                \
+    void generate_load_reg(uint32_t ireg, uint32_t reg_index)                                                \
     {                                                                                              \
-        s32 load_src = thumb_register_allocation[reg_index];                                       \
+        int32_t load_src = thumb_register_allocation[reg_index];                                       \
         if (load_src != mem_reg)                                                                   \
         {                                                                                          \
             ARM_MOV_REG_REG(0, ireg, load_src);                                                    \
@@ -588,9 +588,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }                                                                                              \
                                                                                                    \
-    void generate_store_reg(u32 ireg, u32 reg_index)                                               \
+    void generate_store_reg(uint32_t ireg, uint32_t reg_index)                                               \
     {                                                                                              \
-        s32 store_dest = thumb_register_allocation[reg_index];                                     \
+        int32_t store_dest = thumb_register_allocation[reg_index];                                     \
         if (store_dest != mem_reg)                                                                 \
         {                                                                                          \
             ARM_MOV_REG_REG(0, store_dest, ireg);                                                  \
@@ -601,9 +601,9 @@ u32 arm_disect_imm_32bit(u32 imm, u32 *stores, u32 *rotations)
         }                                                                                          \
     }
 
-u8 *last_rom_translation_ptr = rom_translation_cache;
-u8 *last_ram_translation_ptr = ram_translation_cache;
-u8 *last_bios_translation_ptr = bios_translation_cache;
+uint8_t *last_rom_translation_ptr = rom_translation_cache;
+uint8_t *last_ram_translation_ptr = ram_translation_cache;
+uint8_t *last_bios_translation_ptr = bios_translation_cache;
 
 #define translate_invalidate_dcache_one(which)                                                     \
     if (which##_translation_ptr > last_##which##_translation_ptr)                                  \
@@ -656,7 +656,7 @@ u8 *last_bios_translation_ptr = bios_translation_cache;
         generate_indirect_branch_arm();                                                            \
     }
 
-u32 function_cc execute_spsr_restore_body(u32 pc)
+uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
 {
     set_cpu_mode(cpu_modes[reg[REG_CPSR] & 0x1F]);
     check_for_interrupts();
@@ -987,11 +987,11 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 
 #define generate_op_teq_imm(_rd, _rn) generate_op_imm_tflags(TEQ, _rn)
 
-#define prepare_load_rn_yes() u32 _rn = prepare_load_reg_pc(reg_rn, rn, 8)
+#define prepare_load_rn_yes() uint32_t _rn = prepare_load_reg_pc(reg_rn, rn, 8)
 
 #define prepare_load_rn_no()
 
-#define prepare_store_rd_yes() u32 _rd = prepare_store_reg(reg_rd, rd)
+#define prepare_store_rd_yes() uint32_t _rd = prepare_store_reg(reg_rd, rd)
 
 #define prepare_store_rd_no()
 
@@ -1000,22 +1000,22 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 #define complete_store_rd_no(flags_op)
 
 #define arm_generate_op_reg(name, load_op, store_op, flags_op)                                     \
-    u32 shift_type = (opcode >> 5) & 0x03;                                                         \
+    uint32_t shift_type = (opcode >> 5) & 0x03;                                                         \
     arm_decode_data_proc_reg();                                                                    \
     prepare_load_rn_##load_op();                                                                   \
     prepare_store_rd_##store_op();                                                                 \
                                                                                                    \
     if ((opcode >> 4) & 0x01)                                                                      \
     {                                                                                              \
-        u32 rs = ((opcode >> 8) & 0x0F);                                                           \
-        u32 _rs = prepare_load_reg(reg_rs, rs);                                                    \
-        u32 _rm = prepare_load_reg_pc(reg_rm, rm, 12);                                             \
+        uint32_t rs = ((opcode >> 8) & 0x0F);                                                           \
+        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                    \
+        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 12);                                             \
         generate_op_##name##_reg_regshift(_rd, _rn, _rm, shift_type, _rs);                         \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
-        u32 shift_imm = ((opcode >> 7) & 0x1F);                                                    \
-        u32 _rm = prepare_load_reg_pc(reg_rm, rm, 8);                                              \
+        uint32_t shift_imm = ((opcode >> 7) & 0x1F);                                                    \
+        uint32_t _rm = prepare_load_reg_pc(reg_rm, rm, 8);                                              \
         generate_op_##name##_reg_immshift(_rd, _rn, _rm, shift_type, shift_imm);                   \
     }                                                                                              \
     complete_store_rd_##store_op(flags_op)
@@ -1053,7 +1053,7 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 #define arm_multiply_add_no_flags_no() ARM_MUL(0, _rd, _rm, _rs)
 
 #define arm_multiply_add_yes_flags_no()                                                            \
-    u32 _rn = prepare_load_reg(reg_a2, rn);                                                        \
+    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                        \
     ARM_MLA(0, _rd, _rm, _rs, _rn)
 
 #define arm_multiply_add_no_flags_yes()                                                            \
@@ -1062,7 +1062,7 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
     generate_store_flags()
 
 #define arm_multiply_add_yes_flags_yes()                                                           \
-    u32 _rn = prepare_load_reg(reg_a2, rn);                                                        \
+    uint32_t _rn = prepare_load_reg(reg_a2, rn);                                                        \
     generate_load_flags();                                                                         \
     ARM_MLAS(0, _rd, _rm, _rs, _rn);                                                               \
     generate_store_flags()
@@ -1070,9 +1070,9 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 #define arm_multiply(add_op, flags)                                                                \
     {                                                                                              \
         arm_decode_multiply();                                                                     \
-        u32 _rm = prepare_load_reg(reg_a0, rm);                                                    \
-        u32 _rs = prepare_load_reg(reg_a1, rs);                                                    \
-        u32 _rd = prepare_store_reg(reg_a0, rd);                                                   \
+        uint32_t _rm = prepare_load_reg(reg_a0, rm);                                                    \
+        uint32_t _rs = prepare_load_reg(reg_a1, rs);                                                    \
+        uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                   \
         arm_multiply_add_##add_op##_flags_##flags();                                               \
         complete_store_reg(_rd, rd);                                                               \
     }
@@ -1100,10 +1100,10 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 #define arm_multiply_long(name, add_op, flags)                                                     \
     {                                                                                              \
         arm_decode_multiply_long();                                                                \
-        u32 _rm = prepare_load_reg(reg_a2, rm);                                                    \
-        u32 _rs = prepare_load_reg(reg_rs, rs);                                                    \
-        u32 _rdlo = prepare_store_reg(reg_a0, rdlo);                                               \
-        u32 _rdhi = prepare_store_reg(reg_a1, rdhi);                                               \
+        uint32_t _rm = prepare_load_reg(reg_a2, rm);                                                    \
+        uint32_t _rs = prepare_load_reg(reg_rs, rs);                                                    \
+        uint32_t _rdlo = prepare_store_reg(reg_a0, rdlo);                                               \
+        uint32_t _rdhi = prepare_store_reg(reg_a1, rdhi);                                               \
         arm_multiply_long_add_##add_op(name);                                                      \
         arm_multiply_long_op(flags, arm_multiply_long_name_##name);                                \
         complete_store_reg(_rdlo, rdlo);                                                           \
@@ -1111,7 +1111,7 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
     }
 
 #define arm_psr_read_cpsr()                                                                        \
-    u32 _rd = prepare_store_reg(reg_a0, rd);                                                       \
+    uint32_t _rd = prepare_store_reg(reg_a0, rd);                                                       \
     generate_load_reg(_rd, REG_CPSR);                                                              \
     ARM_BIC_REG_IMM(0, _rd, _rd, 0xF0, arm_imm_lsl_to_rot(24));                                    \
     ARM_AND_REG_IMM(0, reg_flags, reg_flags, 0xF0, arm_imm_lsl_to_rot(24));                        \
@@ -1125,7 +1125,7 @@ u32 function_cc execute_spsr_restore_body(u32 pc)
 // This function's okay because it's called from an ASM function that can
 // wrap it correctly.
 
-u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
+uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t address)
 {
     reg[REG_CPSR] = _cpsr;
     if (store_mask & 0xFF)
@@ -1196,9 +1196,9 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 
 #define arm_access_memory_adjust_imm(op, ireg)                                                     \
     {                                                                                              \
-        u32 stores[4];                                                                             \
-        u32 rotations[4];                                                                          \
-        u32 store_count = arm_disect_imm_32bit(offset, stores, rotations);                         \
+        uint32_t stores[4];                                                                             \
+        uint32_t rotations[4];                                                                          \
+        uint32_t store_count = arm_disect_imm_32bit(offset, stores, rotations);                         \
                                                                                                    \
         if (store_count > 1)                                                                       \
         {                                                                                          \
@@ -1222,7 +1222,7 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
     generate_store_reg(reg_a0, rn)
 
 #define arm_access_memory_post(type, direction)                                                    \
-    u32 _rn_dest = prepare_store_reg(reg_a1, rn);                                                  \
+    uint32_t _rn_dest = prepare_store_reg(reg_a1, rn);                                                  \
     if (_rn != reg_a0)                                                                             \
     {                                                                                              \
         generate_load_reg(reg_a0, rn);                                                             \
@@ -1232,24 +1232,24 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 
 #define arm_data_trans_reg(adjust_op, direction)                                                   \
     arm_decode_data_trans_reg();                                                                   \
-    u32 _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
-    u32 _rm = prepare_load_reg(reg_a1, rm);                                                        \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                        \
     arm_access_memory_##adjust_op(reg_sh, direction)
 
 #define arm_data_trans_imm(adjust_op, direction)                                                   \
     arm_decode_data_trans_imm();                                                                   \
-    u32 _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
     arm_access_memory_##adjust_op(imm, direction)
 
 #define arm_data_trans_half_reg(adjust_op, direction)                                              \
     arm_decode_half_trans_r();                                                                     \
-    u32 _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
-    u32 _rm = prepare_load_reg(reg_a1, rm);                                                        \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+    uint32_t _rm = prepare_load_reg(reg_a1, rm);                                                        \
     arm_access_memory_##adjust_op(reg, direction)
 
 #define arm_data_trans_half_imm(adjust_op, direction)                                              \
     arm_decode_half_trans_of();                                                                    \
-    u32 _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
+    uint32_t _rn = prepare_load_reg_pc(reg_a0, rn, 8);                                                  \
     arm_access_memory_##adjust_op(imm, direction)
 
 #define arm_access_memory(access_type, direction, adjust_op, mem_type, offset_type)                \
@@ -1327,8 +1327,8 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define arm_block_memory(access_type, offset_type, writeback_type, s_bit)                          \
     {                                                                                              \
         arm_decode_block_trans();                                                                  \
-        u32 offset = 0;                                                                            \
-        u32 i;                                                                                     \
+        uint32_t offset = 0;                                                                            \
+        uint32_t i;                                                                                     \
                                                                                                    \
         generate_load_reg(reg_s0, rn);                                                             \
         arm_block_memory_offset_##offset_type();                                                   \
@@ -1373,20 +1373,20 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
     }
 
 #define thumb_generate_op_reg(name, _rd, _rs, _rn)                                                 \
-    u32 __rm = prepare_load_reg(reg_rm, _rn);                                                      \
+    uint32_t __rm = prepare_load_reg(reg_rm, _rn);                                                      \
     generate_op_##name##_reg_immshift(__rd, __rn, __rm, ARMSHIFT_LSL, 0)
 
 #define thumb_generate_op_imm(name, _rd, _rs, imm_)                                                \
     {                                                                                              \
-        u32 imm_ror = 0;                                                                           \
+        uint32_t imm_ror = 0;                                                                           \
         generate_op_##name##_imm(__rd, __rn);                                                      \
     }
 
 #define thumb_data_proc(type, name, op_type, _rd, _rs, _rn)                                        \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 __rn = prepare_load_reg(reg_rn, _rs);                                                  \
-        u32 __rd = prepare_store_reg(reg_rd, _rd);                                                 \
+        uint32_t __rn = prepare_load_reg(reg_rn, _rs);                                                  \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
         thumb_generate_op_##op_type(name, _rd, _rs, _rn);                                          \
         complete_store_reg(__rd, _rd);                                                             \
     }
@@ -1394,14 +1394,14 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_data_proc_test(type, name, op_type, _rd, _rs)                                        \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 __rn = prepare_load_reg(reg_rn, _rd);                                                  \
+        uint32_t __rn = prepare_load_reg(reg_rn, _rd);                                                  \
         thumb_generate_op_##op_type(name, 0, _rd, _rs);                                            \
     }
 
 #define thumb_data_proc_unary(type, name, op_type, _rd, _rs)                                       \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 __rd = prepare_store_reg(reg_rd, _rd);                                                 \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
         thumb_generate_op_##op_type(name, _rd, 0, _rs);                                            \
         complete_store_reg(__rd, _rd);                                                             \
     }
@@ -1419,8 +1419,8 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_data_proc_hi(name)                                                                   \
     {                                                                                              \
         thumb_decode_hireg_op();                                                                   \
-        u32 _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
-        u32 _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
+        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
         generate_op_##name##_reg_immshift(_rd, _rd, _rs, ARMSHIFT_LSL, 0);                         \
         complete_store_reg_pc_thumb();                                                             \
     }
@@ -1428,16 +1428,16 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_data_proc_test_hi(name)                                                              \
     {                                                                                              \
         thumb_decode_hireg_op();                                                                   \
-        u32 _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
-        u32 _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
+        uint32_t _rd = prepare_load_reg_pc(reg_rd, rd, 4);                                              \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
         generate_op_##name##_reg_immshift(0, _rd, _rs, ARMSHIFT_LSL, 0);                           \
     }
 
 #define thumb_data_proc_mov_hi()                                                                   \
     {                                                                                              \
         thumb_decode_hireg_op();                                                                   \
-        u32 _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
-        u32 _rd = prepare_store_reg(reg_rd, rd);                                                   \
+        uint32_t _rs = prepare_load_reg_pc(reg_rn, rs, 4);                                              \
+        uint32_t _rd = prepare_store_reg(reg_rd, rd);                                                   \
         ARM_MOV_REG_REG(0, _rd, _rs);                                                              \
         complete_store_reg_pc_thumb();                                                             \
     }
@@ -1445,7 +1445,7 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_load_pc(_rd)                                                                         \
     {                                                                                              \
         thumb_decode_imm();                                                                        \
-        u32 __rd = prepare_store_reg(reg_rd, _rd);                                                 \
+        uint32_t __rd = prepare_store_reg(reg_rd, _rd);                                                 \
         generate_load_pc(__rd, (((pc & ~2) + 4) + (imm * 4)));                                     \
         complete_store_reg(__rd, _rd);                                                             \
     }
@@ -1453,8 +1453,8 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_load_sp(_rd)                                                                         \
     {                                                                                              \
         thumb_decode_imm();                                                                        \
-        u32 __sp = prepare_load_reg(reg_a0, REG_SP);                                               \
-        u32 __rd = prepare_store_reg(reg_a0, _rd);                                                 \
+        uint32_t __sp = prepare_load_reg(reg_a0, REG_SP);                                               \
+        uint32_t __rd = prepare_store_reg(reg_a0, _rd);                                                 \
         ARM_ADD_REG_IMM(0, __rd, __sp, imm, arm_imm_lsl_to_rot(2));                                \
         complete_store_reg(__rd, _rd);                                                             \
     }
@@ -1466,7 +1466,7 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_adjust_sp(direction)                                                                 \
     {                                                                                              \
         thumb_decode_add_sp();                                                                     \
-        u32 _sp = prepare_load_reg(reg_a0, REG_SP);                                                \
+        uint32_t _sp = prepare_load_reg(reg_a0, REG_SP);                                                \
         thumb_adjust_sp_##direction();                                                             \
         complete_store_reg(_sp, REG_SP);                                                           \
     }
@@ -1492,18 +1492,18 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define generate_op_ror_imm(_rd, _rm) generate_op_movs_reg_immshift(_rd, 0, _rm, ARMSHIFT_ROR, imm)
 
 #define generate_shift_reg(op_type)                                                                \
-    u32 __rm = prepare_load_reg(reg_rd, rd);                                                       \
-    u32 __rs = prepare_load_reg(reg_rs, rs);                                                       \
+    uint32_t __rm = prepare_load_reg(reg_rd, rd);                                                       \
+    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                       \
     generate_op_##op_type##_reg(__rd, __rm, __rs)
 
 #define generate_shift_imm(op_type)                                                                \
-    u32 __rs = prepare_load_reg(reg_rs, rs);                                                       \
+    uint32_t __rs = prepare_load_reg(reg_rs, rs);                                                       \
     generate_op_##op_type##_imm(__rd, __rs)
 
 #define thumb_shift(decode_type, op_type, value_type)                                              \
     {                                                                                              \
         thumb_decode_##decode_type();                                                              \
-        u32 __rd = prepare_store_reg(reg_rd, rd);                                                  \
+        uint32_t __rd = prepare_store_reg(reg_rd, rd);                                                  \
         generate_shift_##value_type(op_type);                                                      \
         complete_store_reg(__rd, rd);                                                              \
     }
@@ -1526,16 +1526,16 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
     generate_load_pc(reg_a0, (offset))
 
 #define thumb_access_memory_generate_address_reg_imm(offset, _rb, _ro)                             \
-    u32 __rb = prepare_load_reg(reg_a0, _rb);                                                      \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
     ARM_ADD_REG_IMM(0, reg_a0, __rb, offset, 0)
 
 #define thumb_access_memory_generate_address_reg_imm_sp(offset, _rb, _ro)                          \
-    u32 __rb = prepare_load_reg(reg_a0, _rb);                                                      \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
     ARM_ADD_REG_IMM(0, reg_a0, __rb, offset, arm_imm_lsl_to_rot(2))
 
 #define thumb_access_memory_generate_address_reg_reg(offset, _rb, _ro)                             \
-    u32 __rb = prepare_load_reg(reg_a0, _rb);                                                      \
-    u32 __ro = prepare_load_reg(reg_a1, _ro);                                                      \
+    uint32_t __rb = prepare_load_reg(reg_a0, _rb);                                                      \
+    uint32_t __ro = prepare_load_reg(reg_a1, _ro);                                                      \
     ARM_ADD_REG_REG(0, reg_a0, __rb, __ro)
 
 #define thumb_access_memory(access_type, op_type, _rd, _rb, _ro, address_type, offset, mem_type)   \
@@ -1620,8 +1620,8 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
 #define thumb_block_memory(access_type, pre_op, post_op, base_reg)                                 \
     {                                                                                              \
         thumb_decode_rlist();                                                                      \
-        u32 i;                                                                                     \
-        u32 offset = 0;                                                                            \
+        uint32_t i;                                                                                     \
+        uint32_t offset = 0;                                                                            \
                                                                                                    \
         generate_load_reg(reg_s0, base_reg);                                                       \
         ARM_BIC_REG_IMM(0, reg_s0, reg_s0, 0x03, 0);                                               \
@@ -1718,7 +1718,7 @@ u32 execute_store_cpsr_body(u32 _cpsr, u32 store_mask, u32 address)
     /* We're in ARM mode now */                                                                    \
     generate_branch(arm)
 
-u8 swi_hle_handle[256] = {
+uint8_t swi_hle_handle[256] = {
     0x0, // SWI 0:  SoftReset
     0x0, // SWI 1:  RegisterRAMReset
     0x0, // SWI 2:  Halt
@@ -1772,8 +1772,8 @@ void execute_swi_hle_div_c()
     if (reg[1] == 0)
         // real BIOS supposedly locks up, but game can recover on interrupt
         return;
-    s32 result = (s32)reg[0] / (s32)reg[1];
-    reg[1] = (s32)reg[0] % (s32)reg[1];
+    int32_t result = (int32_t)reg[0] / (int32_t)reg[1];
+    reg[1] = (int32_t)reg[0] % (int32_t)reg[1];
     reg[0] = result;
 
     reg[3] = (result ^ (result >> 31)) - (result >> 31);
@@ -1781,7 +1781,7 @@ void execute_swi_hle_div_c()
 
 #define generate_swi_hle_handler(_swi_number, mode)                                                \
     {                                                                                              \
-        u32 swi_number = _swi_number;                                                              \
+        uint32_t swi_number = _swi_number;                                                              \
         if (swi_hle_handle[swi_number])                                                            \
         {                                                                                          \
             /* Div */                                                                              \

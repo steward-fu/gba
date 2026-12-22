@@ -43,26 +43,26 @@ void arm_mov_reg_imm32_cond(cg_segment_t * segment, int reg, armword_t imm32, in
 void arm_mov_reg_imm32(cg_segment_t * segment, int reg, armword_t imm32);*/
 
 //*** check for correctness ***
-// extern u32* x86Ptr;
+// extern uint32_t* x86Ptr;
 
-void write_to_file(u32 val);
+void write_to_file(uint32_t val);
 
-//#define write32(val) { *(u32 *)translation_ptr = val; write_to_file(*(u32 *)translation_ptr);
+//#define write32(val) { *(uint32_t *)translation_ptr = val; write_to_file(*(uint32_t *)translation_ptr);
 //translation_ptr += 4; }
 
-//#define write32(val) { if( g_PcWatch.IsReset == RECRESET_OFF ) { *(u32*)pCurPage->pCodeCurrent =
-//val; pCurPage->pCodeCurrent +=4; if( (u32)pCurPage->pCodeCurrent >= (u32)pCurPage->pCodeEnd ) {
+//#define write32(val) { if( g_PcWatch.IsReset == RECRESET_OFF ) { *(uint32_t*)pCurPage->pCodeCurrent =
+//val; pCurPage->pCodeCurrent +=4; if( (uint32_t)pCurPage->pCodeCurrent >= (uint32_t)pCurPage->pCodeEnd ) {
 //g_PcWatch.IsReset = RECRESET_START; recResize(); g_PcWatch.IsReset = RECRESET_END; return; }
 //}else{ if( g_PcWatch.IsReset == RECRESET_END ){ g_PcWatch.IsReset = RECRESET_OFF; return; } } }
-//#define write32_ret(val) { if( g_PcWatch.IsReset == RECRESET_OFF ) { *(u32*)pCurPage->pCodeCurrent
-//= val; pCurPage->pCodeCurrent +=4; if( (u32)pCurPage->pCodeCurrent >= (u32)pCurPage->pCodeEnd ) {
+//#define write32_ret(val) { if( g_PcWatch.IsReset == RECRESET_OFF ) { *(uint32_t*)pCurPage->pCodeCurrent
+//= val; pCurPage->pCodeCurrent +=4; if( (uint32_t)pCurPage->pCodeCurrent >= (uint32_t)pCurPage->pCodeEnd ) {
 //g_PcWatch.IsReset = RECRESET_START; recResize(); g_PcWatch.IsReset = RECRESET_END; return 0; }
 //}else{ if( g_PcWatch.IsReset == RECRESET_END ){ g_PcWatch.IsReset = RECRESET_OFF; return 0; } } }
-//#define write32(val) { *(u32*)pCurPage->pCodeCurrent = val; pCurPage->pCodeCurrent +=4; }
+//#define write32(val) { *(uint32_t*)pCurPage->pCodeCurrent = val; pCurPage->pCodeCurrent +=4; }
 
 #define ARM_EMIT(p, i) write32(i);
 // write32(i);
-/*{ *(u32*)translation_ptr = (i); translation_ptr += 4; } */
+/*{ *(uint32_t*)translation_ptr = (i); translation_ptr += 4; } */
 
 #if defined(GIZMONDO) || defined(POCKETPC) /* Implemented but not working right yet for PPC */
 

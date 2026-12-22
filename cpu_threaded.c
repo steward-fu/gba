@@ -23,158 +23,158 @@
 
 #include "common.h"
 
-u8 rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
-u8 *rom_translation_ptr = rom_translation_cache;
+uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
+uint8_t *rom_translation_ptr = rom_translation_cache;
 
-u8 ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
-u8 *ram_translation_ptr = ram_translation_cache;
-u32 iwram_code_min = 0xFFFFFFFF;
-u32 iwram_code_max = 0xFFFFFFFF;
-u32 ewram_code_min = 0xFFFFFFFF;
-u32 ewram_code_max = 0xFFFFFFFF;
+uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
+uint8_t *ram_translation_ptr = ram_translation_cache;
+uint32_t iwram_code_min = 0xFFFFFFFF;
+uint32_t iwram_code_max = 0xFFFFFFFF;
+uint32_t ewram_code_min = 0xFFFFFFFF;
+uint32_t ewram_code_max = 0xFFFFFFFF;
 
-u8 bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
-u8 *bios_translation_ptr = bios_translation_cache;
+uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
+uint8_t *bios_translation_ptr = bios_translation_cache;
 
-u32 *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
+uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
 
 // Default
-u32 idle_loop_target_pc = 0xFFFFFFFF;
-u32 force_pc_update_target = 0xFFFFFFFF;
-u32 translation_gate_target_pc[MAX_TRANSLATION_GATES];
-u32 translation_gate_targets = 0;
-u32 iwram_stack_optimize = 1;
-u32 allow_smc_ram_u8 = 1;
-u32 allow_smc_ram_u16 = 1;
-u32 allow_smc_ram_u32 = 1;
+uint32_t idle_loop_target_pc = 0xFFFFFFFF;
+uint32_t force_pc_update_target = 0xFFFFFFFF;
+uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
+uint32_t translation_gate_targets = 0;
+uint32_t iwram_stack_optimize = 1;
+uint32_t allow_smc_ram_u8 = 1;
+uint32_t allow_smc_ram_u16 = 1;
+uint32_t allow_smc_ram_u32 = 1;
 
 typedef struct
 {
-    u8 *block_offset;
-    u16 flag_data;
-    u8 condition;
-    u8 update_cycles;
+    uint8_t *block_offset;
+    uint16_t flag_data;
+    uint8_t condition;
+    uint8_t update_cycles;
 } block_data_type;
 
 typedef struct
 {
-    u32 branch_target;
-    u8 *branch_source;
+    uint32_t branch_target;
+    uint8_t *branch_source;
 } block_exit_type;
 
-extern u8 bit_count[256];
+extern uint8_t bit_count[256];
 
 #define arm_decode_data_proc_reg()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_data_proc_imm()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 imm = opcode & 0xFF;                                                                       \
-    u32 imm_ror = ((opcode >> 8) & 0x0F) * 2
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t imm = opcode & 0xFF;                                                                       \
+    uint32_t imm_ror = ((opcode >> 8) & 0x0F) * 2
 
 #define arm_decode_psr_reg()                                                                       \
-    u32 psr_field = (opcode >> 16) & 0x0F;                                                         \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F
+    uint32_t psr_field = (opcode >> 16) & 0x0F;                                                         \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_psr_imm()                                                                       \
-    u32 psr_field = (opcode >> 16) & 0x0F;                                                         \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 imm = opcode & 0xFF;                                                                       \
-    u32 imm_ror = ((opcode >> 8) & 0x0F) * 2
+    uint32_t psr_field = (opcode >> 16) & 0x0F;                                                         \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t imm = opcode & 0xFF;                                                                       \
+    uint32_t imm_ror = ((opcode >> 8) & 0x0F) * 2
 
-#define arm_decode_branchx() u32 rn = opcode & 0x0F
+#define arm_decode_branchx() uint32_t rn = opcode & 0x0F
 
 #define arm_decode_multiply()                                                                      \
-    u32 rd = (opcode >> 16) & 0x0F;                                                                \
-    u32 rn = (opcode >> 12) & 0x0F;                                                                \
-    u32 rs = (opcode >> 8) & 0x0F;                                                                 \
-    u32 rm = opcode & 0x0F
+    uint32_t rd = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rn = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rs = (opcode >> 8) & 0x0F;                                                                 \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_multiply_long()                                                                 \
-    u32 rdhi = (opcode >> 16) & 0x0F;                                                              \
-    u32 rdlo = (opcode >> 12) & 0x0F;                                                              \
-    u32 rs = (opcode >> 8) & 0x0F;                                                                 \
-    u32 rm = opcode & 0x0F
+    uint32_t rdhi = (opcode >> 16) & 0x0F;                                                              \
+    uint32_t rdlo = (opcode >> 12) & 0x0F;                                                              \
+    uint32_t rs = (opcode >> 8) & 0x0F;                                                                 \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_swap()                                                                          \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_half_trans_r()                                                                  \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_half_trans_of()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F)
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F)
 
 #define arm_decode_data_trans_imm()                                                                \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 offset = opcode & 0x0FFF
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t offset = opcode & 0x0FFF
 
 #define arm_decode_data_trans_reg()                                                                \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_block_trans()                                                                   \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 reg_list = opcode & 0xFFFF
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t reg_list = opcode & 0xFFFF
 
-#define arm_decode_branch() s32 offset = ((s32)(opcode & 0xFFFFFF) << 8) >> 6
+#define arm_decode_branch() int32_t offset = ((int32_t)(opcode & 0xFFFFFF) << 8) >> 6
 
 #define thumb_decode_shift()                                                                       \
-    u32 imm = (opcode >> 6) & 0x1F;                                                                \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t imm = (opcode >> 6) & 0x1F;                                                                \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_add_sub()                                                                     \
-    u32 rn = (opcode >> 6) & 0x07;                                                                 \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t rn = (opcode >> 6) & 0x07;                                                                 \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_add_sub_imm()                                                                 \
-    u32 imm = (opcode >> 6) & 0x07;                                                                \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t imm = (opcode >> 6) & 0x07;                                                                \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
-#define thumb_decode_imm() u32 imm = opcode & 0xFF
+#define thumb_decode_imm() uint32_t imm = opcode & 0xFF
 
 #define thumb_decode_alu_op()                                                                      \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_hireg_op()                                                                    \
-    u32 rs = (opcode >> 3) & 0x0F;                                                                 \
-    u32 rd = ((opcode >> 4) & 0x08) | (opcode & 0x07)
+    uint32_t rs = (opcode >> 3) & 0x0F;                                                                 \
+    uint32_t rd = ((opcode >> 4) & 0x08) | (opcode & 0x07)
 
 #define thumb_decode_mem_reg()                                                                     \
-    u32 ro = (opcode >> 6) & 0x07;                                                                 \
-    u32 rb = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t ro = (opcode >> 6) & 0x07;                                                                 \
+    uint32_t rb = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_mem_imm()                                                                     \
-    u32 imm = (opcode >> 6) & 0x1F;                                                                \
-    u32 rb = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07
+    uint32_t imm = (opcode >> 6) & 0x1F;                                                                \
+    uint32_t rb = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07
 
-#define thumb_decode_add_sp() u32 imm = opcode & 0x7F
+#define thumb_decode_add_sp() uint32_t imm = opcode & 0x7F
 
-#define thumb_decode_rlist() u32 reg_list = opcode & 0xFF
+#define thumb_decode_rlist() uint32_t reg_list = opcode & 0xFF
 
-#define thumb_decode_branch_cond() s32 offset = (s8)(opcode & 0xFF)
+#define thumb_decode_branch_cond() int32_t offset = (int8_t)(opcode & 0xFF)
 
-#define thumb_decode_swi() u32 comment = opcode & 0xFF
+#define thumb_decode_swi() uint32_t comment = opcode & 0xFF
 
-#define thumb_decode_branch() u32 offset = opcode & 0x07FF
+#define thumb_decode_branch() uint32_t offset = opcode & 0x07FF
 
 #ifdef PSP_BUILD
 
@@ -2476,7 +2476,7 @@ extern u8 bit_count[256];
 
 #define thumb_flag_status()                                                                        \
     {                                                                                              \
-        u16 flag_status = 0;                                                                       \
+        uint16_t flag_status = 0;                                                                       \
         switch ((opcode >> 8) & 0xFF)                                                              \
         {                                                                                          \
         /* left shift by imm */                                                                    \
@@ -2591,11 +2591,11 @@ extern u8 bit_count[256];
         block_data[block_data_position].flag_data = flag_status;                                   \
     }
 
-u8 *ram_block_ptrs[1024 * 64];
-u32 ram_block_tag_top = 0x0101;
+uint8_t *ram_block_ptrs[1024 * 64];
+uint32_t ram_block_tag_top = 0x0101;
 
-u8 *bios_block_ptrs[1024 * 8];
-u32 bios_block_tag_top = 0x0101;
+uint8_t *bios_block_ptrs[1024 * 8];
+uint32_t bios_block_tag_top = 0x0101;
 
 // This function will return a pointer to a translated block of code. If it
 // doesn't exist it will translate it, if it does it will pass it back.
@@ -2609,7 +2609,7 @@ u32 bios_block_tag_top = 0x0101;
 #define block_lookup_address_pc_thumb() pc &= ~0x01
 
 #define block_lookup_address_pc_dual()                                                             \
-    u32 thumb = pc & 0x01;                                                                         \
+    uint32_t thumb = pc & 0x01;                                                                         \
                                                                                                    \
     if (thumb)                                                                                     \
     {                                                                                              \
@@ -2665,7 +2665,7 @@ u32 bios_block_tag_top = 0x0101;
     if ((block_tag < 0x0101) || (block_tag == 0xFFFF))                                             \
     {                                                                                              \
         __label__ redo;                                                                            \
-        s32 translation_result;                                                                    \
+        int32_t translation_result;                                                                    \
                                                                                                    \
     redo:                                                                                          \
                                                                                                    \
@@ -2696,15 +2696,15 @@ u32 bios_block_tag_top = 0x0101;
         block_address = mem_type##_block_ptrs[block_tag];                                          \
     }
 
-u32 translation_recursion_level = 0;
-u32 translation_flush_count = 0;
+uint32_t translation_recursion_level = 0;
+uint32_t translation_flush_count = 0;
 
 #define block_lookup_address_builder(type)                                                         \
-    u8 function_cc *block_lookup_address_##type(u32 pc)                                            \
+    uint8_t function_cc *block_lookup_address_##type(uint32_t pc)                                            \
     {                                                                                              \
-        u16 *location;                                                                             \
-        u32 block_tag;                                                                             \
-        u8 *block_address;                                                                         \
+        uint16_t *location;                                                                             \
+        uint32_t block_tag;                                                                             \
+        uint8_t *block_address;                                                                         \
                                                                                                    \
         /* Starting at the beginning, we allow for one translation cache flush. */                 \
         if (translation_recursion_level == 0)                                                      \
@@ -2715,21 +2715,21 @@ u32 translation_flush_count = 0;
         {                                                                                          \
         case 0x0:                                                                                  \
             bios_region_read_allow();                                                              \
-            location = (u16 *)(bios_rom + pc + 0x4000);                                            \
+            location = (uint16_t *)(bios_rom + pc + 0x4000);                                            \
             block_lookup_translate(type, bios, 0);                                                 \
             if (translation_recursion_level == 0)                                                  \
                 bios_region_read_allow();                                                          \
             break;                                                                                 \
                                                                                                    \
         case 0x2:                                                                                  \
-            location = (u16 *)(ewram + (pc & 0x7FFF) + ((pc & 0x38000) * 2));                      \
+            location = (uint16_t *)(ewram + (pc & 0x7FFF) + ((pc & 0x38000) * 2));                      \
             block_lookup_translate(type, ram, 1);                                                  \
             if (translation_recursion_level == 0)                                                  \
                 bios_region_read_protect();                                                        \
             break;                                                                                 \
                                                                                                    \
         case 0x3:                                                                                  \
-            location = (u16 *)(iwram + (pc & 0x7FFF));                                             \
+            location = (uint16_t *)(iwram + (pc & 0x7FFF));                                             \
             block_lookup_translate(type, ram, 1);                                                  \
             if (translation_recursion_level == 0)                                                  \
                 bios_region_read_protect();                                                        \
@@ -2737,33 +2737,33 @@ u32 translation_flush_count = 0;
                                                                                                    \
         case 0x8 ... 0xD:                                                                          \
         {                                                                                          \
-            u32 hash_target = ((pc * 2654435761U) >> 16) & (ROM_BRANCH_HASH_SIZE - 1);             \
-            u32 *block_ptr = rom_branch_hash[hash_target];                                         \
-            u32 **block_ptr_address = rom_branch_hash + hash_target;                               \
+            uint32_t hash_target = ((pc * 2654435761U) >> 16) & (ROM_BRANCH_HASH_SIZE - 1);             \
+            uint32_t *block_ptr = rom_branch_hash[hash_target];                                         \
+            uint32_t **block_ptr_address = rom_branch_hash + hash_target;                               \
                                                                                                    \
             while (block_ptr)                                                                      \
             {                                                                                      \
                 if (block_ptr[0] == pc)                                                            \
                 {                                                                                  \
-                    block_address = (u8 *)(block_ptr + 2) + block_prologue_size;                   \
+                    block_address = (uint8_t *)(block_ptr + 2) + block_prologue_size;                   \
                     break;                                                                         \
                 }                                                                                  \
                                                                                                    \
-                block_ptr_address = (u32 **)(block_ptr + 1);                                       \
-                block_ptr = (u32 *)block_ptr[1];                                                   \
+                block_ptr_address = (uint32_t **)(block_ptr + 1);                                       \
+                block_ptr = (uint32_t *)block_ptr[1];                                                   \
             }                                                                                      \
                                                                                                    \
             if (block_ptr == NULL)                                                                 \
             {                                                                                      \
                 __label__ redo;                                                                    \
-                s32 translation_result;                                                            \
+                int32_t translation_result;                                                            \
                                                                                                    \
             redo:                                                                                  \
                                                                                                    \
                 translation_recursion_level++;                                                     \
-                ((u32 *)rom_translation_ptr)[0] = pc;                                              \
-                ((u32 **)rom_translation_ptr)[1] = NULL;                                           \
-                *block_ptr_address = (u32 *)rom_translation_ptr;                                   \
+                ((uint32_t *)rom_translation_ptr)[0] = pc;                                              \
+                ((uint32_t **)rom_translation_ptr)[1] = NULL;                                           \
+                *block_ptr_address = (uint32_t *)rom_translation_ptr;                                   \
                 rom_translation_ptr += 8;                                                          \
                 block_address = rom_translation_ptr + block_prologue_size;                         \
                 block_lookup_translate_##type(rom, 0);                                             \
@@ -2802,7 +2802,7 @@ u32 translation_flush_count = 0;
                 printf("%s", buffer);                                                              \
                 quit();                                                                            \
             }                                                                                      \
-            block_address = (u8 *)(-1);                                                            \
+            block_address = (uint8_t *)(-1);                                                            \
             break;                                                                                 \
         }                                                                                          \
                                                                                                    \
@@ -2844,7 +2844,7 @@ block_lookup_address_builder(dual);
     block_end_pc += 4
 
 #define arm_branch_target()                                                                        \
-    branch_target = (block_end_pc + 4 + (((s32)(opcode & 0xFFFFFF) << 8) >> 6))
+    branch_target = (block_end_pc + 4 + (((int32_t)(opcode & 0xFFFFFF) << 8) >> 6))
 
 // Contiguous conditional block flags modification - it will set 0x20 in the
 // condition's bits if this instruction modifies flags. Taken from the CPU
@@ -2936,19 +2936,19 @@ block_lookup_address_builder(dual);
 #define thumb_branch_target()                                                                      \
     if (opcode < 0xE000)                                                                           \
     {                                                                                              \
-        branch_target = block_end_pc + 2 + ((s8)(opcode & 0xFF) * 2);                              \
+        branch_target = block_end_pc + 2 + ((int8_t)(opcode & 0xFF) * 2);                              \
     }                                                                                              \
     else                                                                                           \
                                                                                                    \
         if (opcode < 0xF800)                                                                       \
     {                                                                                              \
-        branch_target = block_end_pc + 2 + ((s32)((opcode & 0x7FF) << 21) >> 20);                  \
+        branch_target = block_end_pc + 2 + ((int32_t)((opcode & 0x7FF) << 21) >> 20);                  \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
         if ((last_opcode >= 0xF000) && (last_opcode < 0xF800))                                     \
         {                                                                                          \
-            branch_target = (block_end_pc + ((s32)((last_opcode & 0x07FF) << 21) >> 9) +           \
+            branch_target = (block_end_pc + ((int32_t)((last_opcode & 0x07FF) << 21) >> 9) +           \
                              ((opcode & 0x07FF) * 2));                                             \
         }                                                                                          \
         else                                                                                       \
@@ -2998,7 +2998,7 @@ block_lookup_address_builder(dual);
 
 #define thumb_dead_flag_eliminate()                                                                \
     {                                                                                              \
-        u32 needed_mask;                                                                           \
+        uint32_t needed_mask;                                                                           \
         needed_mask = block_data[block_data_position].flag_data >> 8;                              \
                                                                                                    \
         block_data_position--;                                                                     \
@@ -3117,28 +3117,28 @@ block_exit_type block_exits[MAX_EXITS];
 #define thumb_fix_pc() pc &= ~0x01
 
 #define translate_block_builder(type)                                                              \
-    s32 translate_block_##type(u32 pc, translation_region_type translation_region, u32 smc_enable) \
+    int32_t translate_block_##type(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable) \
     {                                                                                              \
-        u32 opcode = 0;                                                                            \
-        u32 last_opcode;                                                                           \
-        u32 condition;                                                                             \
-        u32 last_condition;                                                                        \
-        u32 pc_region = (pc >> 15);                                                                \
-        u32 new_pc_region;                                                                         \
-        u8 *pc_address_block = memory_map_read[pc_region];                                         \
-        u32 block_start_pc = pc;                                                                   \
-        u32 block_end_pc = pc;                                                                     \
-        u32 block_exit_position = 0;                                                               \
-        s32 block_data_position = 0;                                                               \
-        u32 external_block_exit_position = 0;                                                      \
-        u32 branch_target;                                                                         \
-        u32 cycle_count = 0;                                                                       \
-        u8 *translation_target;                                                                    \
-        u8 *backpatch_address = NULL;                                                              \
-        u8 *translation_ptr = NULL;                                                                \
-        u8 *translation_cache_limit = NULL;                                                        \
-        s32 i;                                                                                     \
-        u32 flag_status;                                                                           \
+        uint32_t opcode = 0;                                                                            \
+        uint32_t last_opcode;                                                                           \
+        uint32_t condition;                                                                             \
+        uint32_t last_condition;                                                                        \
+        uint32_t pc_region = (pc >> 15);                                                                \
+        uint32_t new_pc_region;                                                                         \
+        uint8_t *pc_address_block = memory_map_read[pc_region];                                         \
+        uint32_t block_start_pc = pc;                                                                   \
+        uint32_t block_end_pc = pc;                                                                     \
+        uint32_t block_exit_position = 0;                                                               \
+        int32_t block_data_position = 0;                                                               \
+        uint32_t external_block_exit_position = 0;                                                      \
+        uint32_t branch_target;                                                                         \
+        uint32_t cycle_count = 0;                                                                       \
+        uint8_t *translation_target;                                                                    \
+        uint8_t *backpatch_address = NULL;                                                              \
+        uint8_t *translation_ptr = NULL;                                                                \
+        uint8_t *translation_cache_limit = NULL;                                                        \
+        int32_t i;                                                                                     \
+        uint32_t flag_status;                                                                           \
         block_exit_type external_block_exits[MAX_EXITS];                                           \
         generate_block_extra_vars_##type();                                                        \
         type##_fix_pc();                                                                           \
@@ -3357,11 +3357,11 @@ void flush_translation_cache_ram()
 
     if (ewram_code_min != 0xFFFFFFFF)
     {
-        u32 ewram_code_min_page;
-        u32 ewram_code_max_page;
-        u32 ewram_code_min_offset;
-        u32 ewram_code_max_offset;
-        u32 i;
+        uint32_t ewram_code_min_page;
+        uint32_t ewram_code_max_page;
+        uint32_t ewram_code_min_offset;
+        uint32_t ewram_code_max_offset;
+        uint32_t i;
 
         ewram_code_min &= 0x3FFFF;
         ewram_code_max &= 0x3FFFF;

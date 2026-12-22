@@ -19,10 +19,9 @@
 
 #define GBA_CFG_FILE "gpsp.cfg"
 
-extern u32 savestate_slot;
+extern uint32_t savestate_slot;
 
-void get_savestate_filename_noshot(u32 slot, char *name_buffer);
-void get_savestate_filename(u32 slot, char *name_buffer);
+void get_savestate_filename(uint32_t slot, char *name_buffer);
 void get_savestate_snapshot(char *savestate_filename);
 int load_file(char *result);
 

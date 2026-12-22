@@ -22,7 +22,7 @@ LIBS   += `sdl-config --libs`
 OBJS   = main.o \
 		 zip.o \
 		 cpu.o \
-		 gui.o \
+		 menu.o \
 		 warm.o \
 		 input.o \
 		 video.o \

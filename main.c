@@ -34,49 +34,49 @@ SDL_Surface *rom_icon = NULL;
 SDL_Surface *screen = NULL;
 timer_type timer[4];
 
-u32 breakpoint_value = 0x7c5000;
+uint32_t breakpoint_value = 0x7c5000;
 debug_state current_debug_state = RUN;
 
 frameskip_type current_frameskip_type = auto_frameskip;
-u32 global_cycles_per_instruction = 1;
+uint32_t global_cycles_per_instruction = 1;
 
-u32 random_skip = 0;
-u32 fps_debug = 0;
+uint32_t random_skip = 0;
+uint32_t fps_debug = 0;
 
-u32 frameskip_value = 2;
+uint32_t frameskip_value = 2;
 
 u64 last_frame_interval_timestamp;
 
-u32 skip_next_frame = 0;
+uint32_t skip_next_frame = 0;
 
-u32 frameskip_counter = 0;
+uint32_t frameskip_counter = 0;
 
-u32 cpu_ticks = 0;
-u32 frame_ticks = 0;
+uint32_t cpu_ticks = 0;
+uint32_t frame_ticks = 0;
 
-u32 execute_cycles = 960;
-s32 video_count = 960;
-u32 ticks;
+uint32_t execute_cycles = 960;
+int32_t video_count = 960;
+uint32_t ticks;
 
-u32 arm_frame = 0;
-u32 thumb_frame = 0;
-u32 last_frame = 0;
+uint32_t arm_frame = 0;
+uint32_t thumb_frame = 0;
+uint32_t last_frame = 0;
 
-u32 cycle_memory_access = 0;
-u32 cycle_pc_relative_access = 0;
-u32 cycle_sp_relative_access = 0;
-u32 cycle_block_memory_access = 0;
-u32 cycle_block_memory_sp_access = 0;
-u32 cycle_block_memory_words = 0;
-u32 cycle_dma16_words = 0;
-u32 cycle_dma32_words = 0;
-u32 flush_ram_count = 0;
-u32 gbc_update_count = 0;
-u32 oam_update_count = 0;
+uint32_t cycle_memory_access = 0;
+uint32_t cycle_pc_relative_access = 0;
+uint32_t cycle_sp_relative_access = 0;
+uint32_t cycle_block_memory_access = 0;
+uint32_t cycle_block_memory_sp_access = 0;
+uint32_t cycle_block_memory_words = 0;
+uint32_t cycle_dma16_words = 0;
+uint32_t cycle_dma32_words = 0;
+uint32_t flush_ram_count = 0;
+uint32_t gbc_update_count = 0;
+uint32_t oam_update_count = 0;
 
-u32 synchronize_flag = 1;
+uint32_t synchronize_flag = 1;
 
-u32 update_backup_flag = 1;
+uint32_t update_backup_flag = 1;
 char main_path[255];
 
 void trigger_ext_event();
@@ -140,7 +140,7 @@ static void ChangeWorkingDirectory(char *exe)
 
 void init_main(void)
 {
-    u32 i = 0;
+    uint32_t i = 0;
 
     skip_next_frame = 0;
 
@@ -255,12 +255,12 @@ int main(int argc, char *argv[])
     return 0;
 }
 
-void print_memory_stats(u32 *counter, u32 *region_stats, char *stats_str)
+void print_memory_stats(uint32_t *counter, uint32_t *region_stats, char *stats_str)
 {
-    u32 other_region_counter = region_stats[0x1] + region_stats[0xE] + region_stats[0xF];
-    u32 rom_region_counter = region_stats[0x8] + region_stats[0x9] + region_stats[0xA] +
+    uint32_t other_region_counter = region_stats[0x1] + region_stats[0xE] + region_stats[0xF];
+    uint32_t rom_region_counter = region_stats[0x8] + region_stats[0x9] + region_stats[0xA] +
                              region_stats[0xB] + region_stats[0xC] + region_stats[0xD];
-    u32 _counter = *counter;
+    uint32_t _counter = *counter;
 
     printf("memory access stats: %s (out of %d)\n", stats_str, _counter);
     printf("bios: %f%%\tiwram: %f%%\tewram: %f%%\tvram: %f\n", region_stats[0x0] * 100.0 / _counter,
@@ -272,16 +272,16 @@ void print_memory_stats(u32 *counter, u32 *region_stats, char *stats_str)
            rom_region_counter * 100.0 / _counter, other_region_counter * 100.0 / _counter);
 
     *counter = 0;
-    memset(region_stats, 0, sizeof(u32) * 16);
+    memset(region_stats, 0, sizeof(uint32_t) * 16);
 }
 
-u32 event_cycles = 0;
-const u32 event_cycles_trigger = 60 * 5;
-u32 no_alpha = 0;
+uint32_t event_cycles = 0;
+const uint32_t event_cycles_trigger = 60 * 5;
+uint32_t no_alpha = 0;
 
 void trigger_ext_event()
 {
-    static u32 event_number = 0;
+    static uint32_t event_number = 0;
     static u64 benchmark_ticks[16];
     u64 new_ticks;
     char current_savestate_filename[512];
@@ -298,7 +298,7 @@ void trigger_ext_event()
     no_alpha = 0;
     synchronize_flag = 0;
 
-    get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
+    get_savestate_filename(savestate_slot, current_savestate_filename);
     load_state(current_savestate_filename);
 
     switch (event_number)
@@ -339,7 +339,7 @@ void trigger_ext_event()
         // Done
         char *print_strings[] = {"Full test   ", "No blending ", "No video    ", "No CPU      ",
                                  "No CPU/video", "CPU speed   ", "Video speed ", "Alpha cost  "};
-        u32 i;
+        uint32_t i;
 
         benchmark_ticks[6] = benchmark_ticks[0] - benchmark_ticks[2];
         benchmark_ticks[5] = benchmark_ticks[0] - benchmark_ticks[4] - benchmark_ticks[6];
@@ -349,7 +349,7 @@ void trigger_ext_event()
         for (i = 0; i < 8; i++)
         {
             printf("   %s: %d ms (%f ms per frame)\n", print_strings[i],
-                   (u32)benchmark_ticks[i] / 1000,
+                   (uint32_t)benchmark_ticks[i] / 1000,
                    (float)(benchmark_ticks[i] / (1000.0 * event_cycles_trigger)));
             if (i == 4)
                 printf("\n");
@@ -364,10 +364,10 @@ void trigger_ext_event()
     event_number++;
 }
 
-static u32 fps = 60;
-static u32 frames_drawn = 60;
+static uint32_t fps = 60;
+static uint32_t frames_drawn = 60;
 
-u32 update_gba()
+uint32_t update_gba()
 {
     irq_type irq_raised = IRQ_NONE;
 
@@ -393,8 +393,8 @@ u32 update_gba()
 
         if (video_count <= 0)
         {
-            u32 vcount = io_registers[REG_VCOUNT];
-            u32 dispstat = io_registers[REG_DISPSTAT];
+            uint32_t vcount = io_registers[REG_VCOUNT];
+            uint32_t dispstat = io_registers[REG_DISPSTAT];
 
             if ((dispstat & 0x02) == 0)
             {
@@ -404,7 +404,7 @@ u32 update_gba()
 
                 if ((dispstat & 0x01) == 0)
                 {
-                    u32 i;
+                    uint32_t i;
                     if (oam_update)
                         oam_update_count++;
 
@@ -434,7 +434,7 @@ u32 update_gba()
                 if (vcount == 160)
                 {
                     // Transition from vrefresh to vblank
-                    u32 i;
+                    uint32_t i;
 
                     dispstat |= 0x01;
                     if (dispstat & 0x8)
@@ -442,10 +442,10 @@ u32 update_gba()
                         irq_raised |= IRQ_VBLANK;
                     }
 
-                    affine_reference_x[0] = (s32)(address32(io_registers, 0x28) << 4) >> 4;
-                    affine_reference_y[0] = (s32)(address32(io_registers, 0x2C) << 4) >> 4;
-                    affine_reference_x[1] = (s32)(address32(io_registers, 0x38) << 4) >> 4;
-                    affine_reference_y[1] = (s32)(address32(io_registers, 0x3C) << 4) >> 4;
+                    affine_reference_x[0] = (int32_t)(address32(io_registers, 0x28) << 4) >> 4;
+                    affine_reference_y[0] = (int32_t)(address32(io_registers, 0x2C) << 4) >> 4;
+                    affine_reference_x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
+                    affine_reference_y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
 
                     for (i = 0; i < 4; i++)
                     {
@@ -527,13 +527,13 @@ u32 update_gba()
     return execute_cycles;
 }
 
-u32 real_frame_count = 0;
-u32 virtual_frame_count = 0;
-u32 num_skipped_frames = 0;
-u32 interval_skipped_frames;
-u32 frames;
+uint32_t real_frame_count = 0;
+uint32_t virtual_frame_count = 0;
+uint32_t num_skipped_frames = 0;
+uint32_t interval_skipped_frames;
+uint32_t frames;
 
-const u32 frame_interval = 60;
+const uint32_t frame_interval = 60;
 
 void synchronize()
 {
@@ -570,8 +570,8 @@ void synchronize()
 
     if (frames == frame_interval)
     {
-        u32 new_fps;
-        u32 new_frames_drawn;
+        uint32_t new_fps;
+        uint32_t new_frames_drawn;
 
         time_delta = new_ticks - last_frame_interval_timestamp;
         new_fps = (u64)((u64)1000000 * (u64)frame_interval) / time_delta;
@@ -642,9 +642,9 @@ void reset_gba(void)
     reset_sound();
 }
 
-u32 file_length(char *dummy, FILE *fp)
+uint32_t file_length(char *dummy, FILE *fp)
 {
-    u32 length;
+    uint32_t length;
 
     fseek(fp, 0, SEEK_END);
     length = ftell(fp);
@@ -653,7 +653,7 @@ u32 file_length(char *dummy, FILE *fp)
     return length;
 }
 
-void delay_us(u32 us_count)
+void delay_us(uint32_t us_count)
 {
     // usleep(us_count);
     SDL_Delay(us_count / 1000);
@@ -684,7 +684,7 @@ void make_rpath(char *buff, size_t size, const char *ext)
     if (p == NULL)
         p = gamepak_filename;
 
-    snprintf(buff, size, "%s/%s", main_path, p);
+    snprintf(buff, size, "%s/%s/%s", main_path, QSAVE_PATH, p);
     p = strrchr(buff, '.');
     if (p != NULL)
         strcpy(p, ext);
@@ -702,4 +702,4 @@ void make_rpath(char *buff, size_t size, const char *ext)
 main_savestate_builder(read);
 main_savestate_builder(write_mem);
 
-void printout(void *str, u32 val) { printf(str, val); }
+void printout(void *str, uint32_t val) { printf(str, val); }

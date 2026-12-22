@@ -20,18 +20,18 @@
 #include "common.h"
 
 cheat_type cheats[MAX_CHEATS];
-u32 num_cheats;
+uint32_t num_cheats;
 
-void decrypt_gsa_code(u32 *address_ptr, u32 *value_ptr, cheat_variant_enum cheat_variant)
+void decrypt_gsa_code(uint32_t *address_ptr, uint32_t *value_ptr, cheat_variant_enum cheat_variant)
 {
-    u32 i;
-    u32 address = *address_ptr;
-    u32 value = *value_ptr;
-    u32 r = 0xc6ef3720;
+    uint32_t i;
+    uint32_t address = *address_ptr;
+    uint32_t value = *value_ptr;
+    uint32_t r = 0xc6ef3720;
 
-    u32 seeds_v1[4] = {0x09f4fbbd, 0x9681884a, 0x352027e9, 0xf3dee5a7};
-    u32 seeds_v3[4] = {0x7aa9648f, 0x7fae6994, 0xc0efaad5, 0x42712c57};
-    u32 *seeds;
+    uint32_t seeds_v1[4] = {0x09f4fbbd, 0x9681884a, 0x352027e9, 0xf3dee5a7};
+    uint32_t seeds_v3[4] = {0x7aa9648f, 0x7fae6994, 0xc0efaad5, 0x42712c57};
+    uint32_t *seeds;
 
     if (cheat_variant == CHEAT_TYPE_GAMESHARK_V1)
         seeds = seeds_v1;
@@ -54,10 +54,10 @@ void add_cheats(char *cheats_filename)
     FILE *cheats_file;
     char current_line[256];
     char *name_ptr;
-    u32 *cheat_code_ptr;
-    u32 address, value;
-    u32 num_cheat_lines;
-    u32 cheat_name_length;
+    uint32_t *cheat_code_ptr;
+    uint32_t address, value;
+    uint32_t num_cheat_lines;
+    uint32_t cheat_name_length;
     cheat_variant_enum current_cheat_variant;
 
     num_cheats = 0;
@@ -145,10 +145,10 @@ void add_cheats(char *cheats_filename)
 
 void process_cheat_gs1(cheat_type *cheat)
 {
-    u32 cheat_opcode;
-    u32 *code_ptr = cheat->cheat_codes;
-    u32 address, value;
-    u32 i;
+    uint32_t cheat_opcode;
+    uint32_t *code_ptr = cheat->cheat_codes;
+    uint32_t address, value;
+    uint32_t i;
 
     for (i = 0; i < cheat->num_cheat_lines; i++)
     {
@@ -176,9 +176,9 @@ void process_cheat_gs1(cheat_type *cheat)
 
         case 0x3:
         {
-            u32 num_addresses = address & 0xFFFF;
-            u32 address1, address2;
-            u32 i2;
+            uint32_t num_addresses = address & 0xFFFF;
+            uint32_t address1, address2;
+            uint32_t i2;
 
             for (i2 = 0; i2 < num_addresses; i2++)
             {
@@ -214,7 +214,7 @@ void process_cheat_gs1(cheat_type *cheat)
         case 0xE:
             if (read_memory16(value & 0xFFFFFFF) != (address & 0xFFFF))
             {
-                u32 skip = ((address >> 16) & 0x03);
+                uint32_t skip = ((address >> 16) & 0x03);
                 code_ptr += skip * 2;
                 i += skip;
             }
@@ -231,10 +231,10 @@ void process_cheat_gs1(cheat_type *cheat)
 
 void process_cheat_gs3(cheat_type *cheat)
 {
-    u32 cheat_opcode;
-    u32 *code_ptr = cheat->cheat_codes;
-    u32 address, value;
-    u32 i;
+    uint32_t cheat_opcode;
+    uint32_t *code_ptr = cheat->cheat_codes;
+    uint32_t address, value;
+    uint32_t i;
 
     for (i = 0; i < cheat->num_cheat_lines; i++)
     {
@@ -256,8 +256,8 @@ void process_cheat_gs3(cheat_type *cheat)
             {
             case 0x0:
             {
-                u32 iterations = value >> 24;
-                u32 i2;
+                uint32_t iterations = value >> 24;
+                uint32_t i2;
 
                 value &= 0xFF;
 
@@ -270,8 +270,8 @@ void process_cheat_gs3(cheat_type *cheat)
 
             case 0x2:
             {
-                u32 iterations = value >> 16;
-                u32 i2;
+                uint32_t iterations = value >> 16;
+                uint32_t i2;
 
                 value &= 0xFFFF;
 
@@ -355,7 +355,7 @@ void process_cheat_gs3(cheat_type *cheat)
 
 void process_cheats()
 {
-    u32 i;
+    uint32_t i;
 
     for (i = 0; i < num_cheats; i++)
     {

@@ -87,7 +87,7 @@
 #define psp_file_open_write (PSP_O_CREAT | PSP_O_WRONLY | PSP_O_TRUNC)
 
 #define file_open(filename_tag, filename, mode)                                                    \
-    s32 filename_tag = sceIoOpen(filename, psp_file_open_##mode, 0777)
+    int32_t filename_tag = sceIoOpen(filename, psp_file_open_##mode, 0777)
 
 #define file_check_valid(filename_tag) (filename_tag >= 0)
 
@@ -99,7 +99,7 @@
 
 #define file_seek(filename_tag, offset, type) sceIoLseek(filename_tag, offset, PSP_##type)
 
-#define file_tag_type s32
+#define file_tag_type int32_t
 
 #include <time.h>
 #include <stdio.h>
@@ -112,12 +112,7 @@
 #define function_cc __attribute__((regparm(2)))
 #endif
 
-typedef unsigned char u8;
-typedef signed char s8;
-typedef unsigned short int u16;
-typedef signed short int s16;
-typedef unsigned int u32;
-typedef signed int s32;
+#include <stdint.h>
 typedef unsigned long long int u64;
 typedef signed long long int s64;
 
@@ -171,8 +166,8 @@ typedef signed long long int s64;
 
 #define file_write_array(filename_tag, array) file_write(filename_tag, array, sizeof(array))
 
-typedef u32 fixed16_16;
-typedef u32 fixed8_24;
+typedef uint32_t fixed16_16;
+typedef uint32_t fixed8_24;
 
 #define float_to_fp16_16(value) (fixed16_16)((value)*65536.0)
 
@@ -191,11 +186,11 @@ typedef u32 fixed8_24;
 #define fixed_div(numerator, denominator, bits)                                                    \
     (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
 
-#define address8(base, offset) *((u8 *)((u8 *)base + (offset)))
+#define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
 
-#define address16(base, offset) *((u16 *)((u8 *)base + (offset)))
+#define address16(base, offset) *((uint16_t *)((uint8_t *)base + (offset)))
 
-#define address32(base, offset) *((u32 *)((u8 *)base + (offset)))
+#define address32(base, offset) *((uint32_t *)((uint8_t *)base + (offset)))
 
 #include <unistd.h>
 #include <time.h>
@@ -210,7 +205,7 @@ typedef u32 fixed8_24;
 #include "input.h"
 #include "sound.h"
 #include "main.h"
-#include "gui.h"
+#include "menu.h"
 #include "zip.h"
 #include "cheats.h"
 

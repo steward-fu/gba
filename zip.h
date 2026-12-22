@@ -20,6 +20,6 @@
 #ifndef ZIP_H
 #define ZIP_H
 
-u32 load_file_zip(char *filename);
+uint32_t load_file_zip(char *filename);
 
 #endif

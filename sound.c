@@ -19,48 +19,48 @@
 
 #include "common.h"
 #include <SDL.h>
-u32 global_enable_audio = 1;
+uint32_t global_enable_audio = 1;
 
 direct_sound_struct direct_sound_channel[2];
 gbc_sound_struct gbc_sound_channel[4];
 
-u32 sound_frequency = 48000; //44100;
+uint32_t sound_frequency = 48000;//44100;
 
 SDL_mutex *sound_mutex;
 static SDL_cond *sound_cv;
 
-u32 audio_buffer_size_number = 4;
+uint32_t audio_buffer_size_number = 4;
 
-u32 sound_on;
-static u32 audio_buffer_size;
-static s16 sound_buffer[BUFFER_SIZE];
-static u32 sound_buffer_base;
+uint32_t sound_on;
+static uint32_t audio_buffer_size;
+static int16_t sound_buffer[BUFFER_SIZE];
+static uint32_t sound_buffer_base;
 
-static u32 sound_last_cpu_ticks;
+static uint32_t sound_last_cpu_ticks;
 static fixed16_16 gbc_sound_tick_step;
 
-static u32 sound_exit_flag;
+static uint32_t sound_exit_flag;
 
 // Queue 1, 2, or 4 samples to the top of the DS FIFO, wrap around circularly
 
 #define sound_timer_queue(size, value)                                                             \
-    *((s##size *)(ds->fifo + ds->fifo_top)) = value;                                               \
+    *((int##size##_t *)(ds->fifo + ds->fifo_top)) = value;                                               \
     ds->fifo_top = (ds->fifo_top + 1) % 32;
 
-void sound_timer_queue8(u32 channel, u8 value)
+void sound_timer_queue8(uint32_t channel, uint8_t value)
 {
     direct_sound_struct *ds = direct_sound_channel + channel;
     sound_timer_queue(8, value);
 }
 
-void sound_timer_queue16(u32 channel, u16 value)
+void sound_timer_queue16(uint32_t channel, uint16_t value)
 {
     direct_sound_struct *ds = direct_sound_channel + channel;
     sound_timer_queue(8, value & 0xFF);
     sound_timer_queue(8, value >> 8);
 }
 
-void sound_timer_queue32(u32 channel, u32 value)
+void sound_timer_queue32(uint32_t channel, uint32_t value)
 {
     direct_sound_struct *ds = direct_sound_channel + channel;
 
@@ -99,13 +99,13 @@ void sound_timer_queue32(u32 channel, u32 value)
         buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                           \
     }
 
-void sound_timer(fixed8_24 frequency_step, u32 channel)
+void sound_timer(fixed8_24 frequency_step, uint32_t channel)
 {
     direct_sound_struct *ds = direct_sound_channel + channel;
 
     fixed8_24 fifo_fractional = ds->fifo_fractional;
-    u32 buffer_index = ds->buffer_index;
-    s16 current_sample, next_sample, dest_sample;
+    uint32_t buffer_index = ds->buffer_index;
+    int16_t current_sample, next_sample, dest_sample;
 
     current_sample = ds->fifo[ds->fifo_base] << 4;
     ds->fifo_base = (ds->fifo_base + 1) % 32;
@@ -156,7 +156,7 @@ void sound_timer(fixed8_24 frequency_step, u32 channel)
     }
 }
 
-void sound_reset_fifo(u32 channel)
+void sound_reset_fifo(uint32_t channel)
 {
     direct_sound_struct *ds = direct_sound_channel;
 
@@ -173,37 +173,37 @@ void sound_reset_fifo(u32 channel)
 
 // Square waves range from -8 (low) to 7 (high)
 
-s8 square_pattern_duty[4][8] = {
+int8_t square_pattern_duty[4][8] = {
     {0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0xF8, 0xF8, 0xF8},
     {0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0x07, 0xF8, 0xF8},
     {0xF8, 0xF8, 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8},
     {0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8, 0x07, 0x07},
 };
 
-s8 wave_samples[64];
+int8_t wave_samples[64];
 
-u32 noise_table15[1024];
-u32 noise_table7[4];
+uint32_t noise_table15[1024];
+uint32_t noise_table7[4];
 
-u32 gbc_sound_master_volume_table[4] = {1, 2, 4, 0};
+uint32_t gbc_sound_master_volume_table[4] = {1, 2, 4, 0};
 
-u32 gbc_sound_channel_volume_table[8] = {
+uint32_t gbc_sound_channel_volume_table[8] = {
     fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
     fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12)};
 
-u32 gbc_sound_envelope_volume_table[16] = {
+uint32_t gbc_sound_envelope_volume_table[16] = {
     fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14),
     fixed_div(4, 15, 14),  fixed_div(5, 15, 14),  fixed_div(6, 15, 14),  fixed_div(7, 15, 14),
     fixed_div(8, 15, 14),  fixed_div(9, 15, 14),  fixed_div(10, 15, 14), fixed_div(11, 15, 14),
     fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14)};
 
-u32 gbc_sound_buffer_index = 0;
-u32 gbc_sound_last_cpu_ticks = 0;
-u32 gbc_sound_partial_ticks = 0;
+uint32_t gbc_sound_buffer_index = 0;
+uint32_t gbc_sound_last_cpu_ticks = 0;
+uint32_t gbc_sound_partial_ticks = 0;
 
-u32 gbc_sound_master_volume_left;
-u32 gbc_sound_master_volume_right;
-u32 gbc_sound_master_volume;
+uint32_t gbc_sound_master_volume_left;
+uint32_t gbc_sound_master_volume_right;
+uint32_t gbc_sound_master_volume;
 
 #define update_volume_channel_envelope(channel)                                                    \
     volume_##channel = gbc_sound_envelope_volume_table[envelope_volume] *                          \
@@ -222,11 +222,11 @@ u32 gbc_sound_master_volume;
 #define update_tone_sweep()                                                                        \
     if (gs->sweep_status)                                                                          \
     {                                                                                              \
-        u32 sweep_ticks = gs->sweep_ticks - 1;                                                     \
+        uint32_t sweep_ticks = gs->sweep_ticks - 1;                                                     \
                                                                                                    \
         if (sweep_ticks == 0)                                                                      \
         {                                                                                          \
-            u32 rate = gs->rate;                                                                   \
+            uint32_t rate = gs->rate;                                                                   \
                                                                                                    \
             if (gs->sweep_direction)                                                               \
                 rate = rate - (rate >> gs->sweep_shift);                                           \
@@ -252,7 +252,7 @@ u32 gbc_sound_master_volume;
 #define update_tone_envelope()                                                                     \
     if (gs->envelope_status)                                                                       \
     {                                                                                              \
-        u32 envelope_ticks = gs->envelope_ticks - 1;                                               \
+        uint32_t envelope_ticks = gs->envelope_ticks - 1;                                               \
         envelope_volume = gs->envelope_volume;                                                     \
                                                                                                    \
         if (envelope_ticks == 0)                                                                   \
@@ -287,7 +287,7 @@ u32 gbc_sound_master_volume;
     {                                                                                              \
         if (gs->length_status)                                                                     \
         {                                                                                          \
-            u32 length_ticks = gs->length_ticks - 1;                                               \
+            uint32_t length_ticks = gs->length_ticks - 1;                                               \
             gs->length_ticks = length_ticks;                                                       \
                                                                                                    \
             if (length_ticks == 0)                                                                 \
@@ -330,13 +330,13 @@ u32 gbc_sound_master_volume;
 #define gbc_noise_wrap_half 126
 
 #define get_noise_sample_full()                                                                    \
-    current_sample = ((s32)(noise_table15[fp16_16_to_u32(sample_index) >> 5]                       \
+    current_sample = ((int32_t)(noise_table15[fp16_16_to_u32(sample_index) >> 5]                       \
                             << (fp16_16_to_u32(sample_index) & 0x1F)) >>                           \
                       31) &                                                                        \
                      0x0F
 
 #define get_noise_sample_half()                                                                    \
-    current_sample = ((s32)(noise_table7[fp16_16_to_u32(sample_index) >> 5]                        \
+    current_sample = ((int32_t)(noise_table7[fp16_16_to_u32(sample_index) >> 5]                        \
                             << (fp16_16_to_u32(sample_index) & 0x1F)) >>                           \
                       31) &                                                                        \
                      0x0F
@@ -394,22 +394,22 @@ u32 gbc_sound_master_volume;
         wave_bank[i2 + 1] = ((current_sample & 0x0F) - 8);                                         \
     }
 
-void update_gbc_sound(u32 cpu_ticks)
+void update_gbc_sound(uint32_t cpu_ticks)
 {
     fixed16_16 buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) *
                                                sound_frequency / GBC_BASE_RATE);
-    u32 i, i2;
+    uint32_t i, i2;
     gbc_sound_struct *gs = gbc_sound_channel;
     fixed16_16 sample_index, frequency_step;
     fixed16_16 tick_counter;
-    u32 buffer_index;
-    s32 volume_left, volume_right;
-    u32 envelope_volume;
-    s32 current_sample;
-    u32 sound_status = address16(io_registers, 0x84) & 0xFFF0;
-    s8 *sample_data;
-    s8 *wave_bank;
-    u8 *wave_ram = ((u8 *)io_registers) + 0x90;
+    uint32_t buffer_index;
+    int32_t volume_left, volume_right;
+    uint32_t envelope_volume;
+    int32_t current_sample;
+    uint32_t sound_status = address16(io_registers, 0x84) & 0xFFF0;
+    int8_t *sample_data;
+    int8_t *wave_bank;
+    uint8_t *wave_ram = ((uint8_t *)io_registers) + 0x90;
 
     gbc_sound_partial_ticks += fp16_16_fractional_part(buffer_ticks);
     buffer_ticks = fp16_16_to_u32(buffer_ticks);
@@ -541,7 +541,7 @@ void update_gbc_sound(u32 cpu_ticks)
 
 #define sound_copy(source_offset, length, render_type)                                             \
     _length = (length) / 2;                                                                        \
-    source = (s16 *)(sound_buffer + source_offset);                                                \
+    source = (int16_t *)(sound_buffer + source_offset);                                                \
     for (i = 0; i < _length; i++)                                                                  \
     {                                                                                              \
         sound_copy_##render_type();                                                                \
@@ -556,7 +556,7 @@ void update_gbc_sound(u32 cpu_ticks)
 
 #define sound_copy_null(source_offset, length)                                                     \
     _length = (length) / 2;                                                                        \
-    source = (s16 *)(sound_buffer + source_offset);                                                \
+    source = (int16_t *)(sound_buffer + source_offset);                                                \
     for (i = 0; i < _length; i++)                                                                  \
     {                                                                                              \
         stream_base[i] = 0;                                                                        \
@@ -565,12 +565,12 @@ void update_gbc_sound(u32 cpu_ticks)
 
 void sound_callback(void *userdata, Uint8 *stream, int length)
 {
-    u32 sample_length = length / 2;
-    u32 _length;
-    u32 i;
-    s16 *stream_base = (s16 *)stream;
-    s16 *source;
-    s32 current_sample;
+    uint32_t sample_length = length / 2;
+    uint32_t _length;
+    uint32_t i;
+    int16_t *stream_base = (int16_t *)stream;
+    int16_t *source;
+    int32_t current_sample;
 
     SDL_LockMutex(sound_mutex);
 
@@ -584,9 +584,9 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
     {
         if ((sound_buffer_base + sample_length) >= BUFFER_SIZE)
         {
-            u32 partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
+            uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
             sound_copy(sound_buffer_base, partial_length, normal);
-            source = (s16 *)sound_buffer;
+            source = (int16_t *)sound_buffer;
             sound_copy(0, length - partial_length, normal);
             sound_buffer_base = (length - partial_length) / 2;
         }
@@ -600,9 +600,9 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
     {
         if ((sound_buffer_base + sample_length) >= BUFFER_SIZE)
         {
-            u32 partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
+            uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
             sound_copy_null(sound_buffer_base, partial_length);
-            source = (s16 *)sound_buffer;
+            source = (int16_t *)sound_buffer;
             sound_copy(0, length - partial_length, normal);
             sound_buffer_base = (length - partial_length) / 2;
         }
@@ -624,13 +624,13 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
 // angeneraldiscussion&Number=2069&page=0&view=expanded&mode=threaded&sb=4
 // Hope you don't mind me borrowing it ^_-
 
-void init_noise_table(u32 *table, u32 period, u32 bit_length)
+void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
 {
-    u32 shift_register = 0xFF;
-    u32 mask = ~(1 << bit_length);
-    s32 table_pos, bit_pos;
-    u32 current_entry;
-    u32 table_period = (period + 31) / 32;
+    uint32_t shift_register = 0xFF;
+    uint32_t mask = ~(1 << bit_length);
+    int32_t table_pos, bit_pos;
+    uint32_t current_entry;
+    uint32_t table_period = (period + 31) / 32;
 
     // Bits are stored in reverse order so they can be more easily moved to
     // bit 31, for sign extended shift down.
@@ -654,7 +654,7 @@ void reset_sound()
 {
     direct_sound_struct *ds = direct_sound_channel;
     gbc_sound_struct *gs = gbc_sound_channel;
-    u32 i;
+    uint32_t i;
 
     SDL_LockMutex(sound_mutex);
 

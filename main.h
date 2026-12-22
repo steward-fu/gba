@@ -17,6 +17,8 @@
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
+#define QSAVE_PATH "qsave"
+
 typedef enum {
     TIMER_INACTIVE,
     TIMER_PRESCALE,
@@ -36,10 +38,10 @@ typedef enum {
 } timer_ds_channel_type;
 
 typedef struct {
-    s32 count;
-    u32 reload;
-    u32 prescale;
-    u32 stop_cpu_ticks;
+    int32_t count;
+    uint32_t reload;
+    uint32_t prescale;
+    uint32_t stop_cpu_ticks;
     fixed8_24 frequency_step;
     timer_ds_channel_type direct_sound_channels;
     timer_irq_type irq;
@@ -52,38 +54,38 @@ typedef enum {
     no_frameskip
 } frameskip_type;
 
-extern u32 cpu_ticks;
-extern u32 frame_ticks;
-extern u32 execute_cycles;
+extern uint32_t cpu_ticks;
+extern uint32_t frame_ticks;
+extern uint32_t execute_cycles;
 extern frameskip_type current_frameskip_type;
-extern u32 frameskip_value;
-extern u32 random_skip;
-extern u32 global_cycles_per_instruction;
-extern u32 synchronize_flag;
-extern u32 skip_next_frame;
+extern uint32_t frameskip_value;
+extern uint32_t random_skip;
+extern uint32_t global_cycles_per_instruction;
+extern uint32_t synchronize_flag;
+extern uint32_t skip_next_frame;
 
-extern u32 cycle_memory_access;
-extern u32 cycle_pc_relative_access;
-extern u32 cycle_sp_relative_access;
-extern u32 cycle_block_memory_access;
-extern u32 cycle_block_memory_sp_access;
-extern u32 cycle_block_memory_words;
-extern u32 cycle_dma16_words;
-extern u32 cycle_dma32_words;
-extern u32 flush_ram_count;
+extern uint32_t cycle_memory_access;
+extern uint32_t cycle_pc_relative_access;
+extern uint32_t cycle_sp_relative_access;
+extern uint32_t cycle_block_memory_access;
+extern uint32_t cycle_block_memory_sp_access;
+extern uint32_t cycle_block_memory_words;
+extern uint32_t cycle_dma16_words;
+extern uint32_t cycle_dma32_words;
+extern uint32_t flush_ram_count;
 
 extern u64 base_timestamp;
 
 extern char main_path[255];
 
-extern u32 update_backup_flag;
-extern u32 clock_speed;
+extern uint32_t update_backup_flag;
+extern uint32_t clock_speed;
 
-u32 update_gba();
+uint32_t update_gba();
 void reset_gba();
 void synchronize();
 void quit();
-void delay_us(u32 us_count);
+void delay_us(uint32_t us_count);
 void get_ticks_us(u64 *tick_return);
 void game_name_ext(char *src, char *buffer, char *extension);
 void main_write_mem_savestate(file_tag_type savestate_file);
@@ -91,29 +93,29 @@ void main_read_savestate(file_tag_type savestate_file);
 
 #ifdef PSP_BUILD
 
-u32 file_length(char *filename, s32 dummy);
+uint32_t file_length(char *filename, int32_t dummy);
 
 #else
 
-u32 file_length(char *dummy, FILE *fp);
+uint32_t file_length(char *dummy, FILE *fp);
 
 #endif
 
-extern u32 real_frame_count;
-extern u32 virtual_frame_count;
-extern u32 max_frameskip;
-extern u32 num_skipped_frames;
+extern uint32_t real_frame_count;
+extern uint32_t virtual_frame_count;
+extern uint32_t max_frameskip;
+extern uint32_t num_skipped_frames;
 
 #ifdef IN_MEMORY_C
 
 extern timer_type timer[4];
-static u32 prescale_table[] = {0, 6, 8, 10};
+static uint32_t prescale_table[] = {0, 6, 8, 10};
 
 #define count_timer(timer_number)                                                                  \
     timer[timer_number].reload = 0x10000 - value;                                                  \
     if (timer_number < 2)                                                                          \
     {                                                                                              \
-        u32 timer_reload = timer[timer_number].reload << timer[timer_number].prescale;             \
+        uint32_t timer_reload = timer[timer_number].reload << timer[timer_number].prescale;             \
         sound_update_frequency_step(timer_number);                                                 \
     }
 
@@ -129,8 +131,8 @@ static u32 prescale_table[] = {0, 6, 8, 10};
     {                                                                                              \
         if (timer[timer_number].status == TIMER_INACTIVE)                                          \
         {                                                                                          \
-            u32 prescale = prescale_table[value & 0x03];                                           \
-            u32 timer_reload = timer[timer_number].reload;                                         \
+            uint32_t prescale = prescale_table[value & 0x03];                                           \
+            uint32_t timer_reload = timer[timer_number].reload;                                         \
                                                                                                    \
             if ((value >> 2) & 0x01)                                                               \
                 timer[timer_number].status = TIMER_CASCADE;                                        \
@@ -150,8 +152,8 @@ static u32 prescale_table[] = {0, 6, 8, 10};
                                                                                                    \
             if (timer_number < 2)                                                                  \
             {                                                                                      \
-                u32 buffer_adjust =                                                                \
-                    (u32)(((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency) /      \
+                uint32_t buffer_adjust =                                                                \
+                    (uint32_t)(((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency) /      \
                           GBC_BASE_RATE) *                                                         \
                     2;                                                                             \
                                                                                                    \

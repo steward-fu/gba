@@ -22,7 +22,7 @@
 
 // This table is configured for sequential access on system defaults
 
-u32 waitstate_cycles_sequential[16][3] = {
+uint32_t waitstate_cycles_sequential[16][3] = {
     {1, 1, 1},  // BIOS
     {1, 1, 1},  // Invalid
     {3, 3, 6},  // EWRAM (default settings)
@@ -41,40 +41,40 @@ u32 waitstate_cycles_sequential[16][3] = {
 
 // Different settings for gamepak ws0-2 sequential (2nd) access
 
-u32 gamepak_waitstate_sequential[2][3][3] = {{{3, 3, 6}, {5, 5, 9}, {9, 9, 17}},
+uint32_t gamepak_waitstate_sequential[2][3][3] = {{{3, 3, 6}, {5, 5, 9}, {9, 9, 17}},
                                              {{2, 2, 3}, {2, 2, 3}, {2, 2, 3}}};
 
-u16 palette_ram[512];
-u16 oam_ram[512];
-u16 palette_ram_converted[512];
-u16 io_registers[1024 * 16];
-u8 ewram[1024 * 256 * 2];
-u8 iwram[1024 * 32 * 2];
-u8 vram[1024 * 96 * 2];
+uint16_t palette_ram[512];
+uint16_t oam_ram[512];
+uint16_t palette_ram_converted[512];
+uint16_t io_registers[1024 * 16];
+uint8_t ewram[1024 * 256 * 2];
+uint8_t iwram[1024 * 32 * 2];
+uint8_t vram[1024 * 96 * 2];
 
-u8 bios_rom[1024 * 32];
-u32 bios_read_protect;
+uint8_t bios_rom[1024 * 32];
+uint32_t bios_read_protect;
 
 // Up to 128kb, store SRAM, flash ROM, or EEPROM here.
-u8 gamepak_backup[1024 * 128];
+uint8_t gamepak_backup[1024 * 128];
 
 // Keeps us knowing how much we have left.
-u8 *gamepak_rom;
-u32 gamepak_size;
+uint8_t *gamepak_rom;
+uint32_t gamepak_size;
 
 dma_transfer_type dma[4];
 
-u8 *memory_regions[16];
-u32 memory_limits[16];
+uint8_t *memory_regions[16];
+uint32_t memory_limits[16];
 
 typedef struct
 {
-    u32 page_timestamp;
-    u32 physical_index;
+    uint32_t page_timestamp;
+    uint32_t physical_index;
 } gamepak_swap_entry_type;
 
-u32 gamepak_ram_buffer_size;
-u32 gamepak_ram_pages;
+uint32_t gamepak_ram_buffer_size;
+uint32_t gamepak_ram_pages;
 
 // Enough to map the gamepak RAM space.
 gamepak_swap_entry_type *gamepak_memory_map;
@@ -92,26 +92,26 @@ file_tag_type gamepak_file_large = NULL;
 
 #endif
 
-u32 direct_map_vram = 0;
+uint32_t direct_map_vram = 0;
 
 // Writes to these respective locations should trigger an update
 // so the related subsystem may react to it.
 
 // If OAM is written to:
-u32 oam_update = 1;
+uint32_t oam_update = 1;
 
 // If GBC audio is written to:
-u32 gbc_sound_update = 0;
+uint32_t gbc_sound_update = 0;
 
 // If the GBC audio waveform is modified:
-u32 gbc_sound_wave_update = 0;
+uint32_t gbc_sound_wave_update = 0;
 
 // If the backup space is written (only update once this hits 0)
-u32 backup_update = 0;
+uint32_t backup_update = 0;
 
 // Write out backup file this many cycles after the most recent
 // backup write.
-const u32 write_backup_delay = 10;
+const uint32_t write_backup_delay = 10;
 
 typedef enum
 {
@@ -148,16 +148,16 @@ typedef enum
 } flash_size_type;
 
 flash_mode_type flash_mode = FLASH_BASE_MODE;
-u32 flash_command_position = 0;
-u8 *flash_bank_ptr = gamepak_backup;
+uint32_t flash_command_position = 0;
+uint8_t *flash_bank_ptr = gamepak_backup;
 
 flash_device_id_type flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
 flash_manufacturer_id_type flash_manufacturer_id = FLASH_MANUFACTURER_MACRONIX;
 flash_size_type flash_size = FLASH_SIZE_64KB;
 
-u8 read_backup(u32 address)
+uint8_t read_backup(uint32_t address)
 {
-    u8 value = 0;
+    uint8_t value = 0;
 
     if (backup_type == BACKUP_NONE)
         backup_type = BACKUP_SRAM;
@@ -216,12 +216,12 @@ typedef enum
 
 eeprom_size_type eeprom_size = EEPROM_512_BYTE;
 eeprom_mode_type eeprom_mode = EEPROM_BASE_MODE;
-u32 eeprom_address_length;
-u32 eeprom_address = 0;
-s32 eeprom_counter = 0;
-u8 eeprom_buffer[8];
+uint32_t eeprom_address_length;
+uint32_t eeprom_address = 0;
+int32_t eeprom_counter = 0;
+uint8_t eeprom_buffer[8];
 
-void function_cc write_eeprom(u32 address, u32 value)
+void function_cc write_eeprom(uint32_t address, uint32_t value)
 {
     switch (eeprom_mode)
     {
@@ -264,7 +264,7 @@ void function_cc write_eeprom(u32 address, u32 value)
             }
             else
             {
-                eeprom_address = (((u32)eeprom_buffer[1] >> 2) | ((u32)eeprom_buffer[0] << 6)) * 8;
+                eeprom_address = (((uint32_t)eeprom_buffer[1] >> 2) | ((uint32_t)eeprom_buffer[0] << 6)) * 8;
             }
 
             address16(eeprom_buffer, 0) = 0;
@@ -313,8 +313,8 @@ void function_cc write_eeprom(u32 address, u32 value)
 }
 
 #define read_memory_gamepak(type)                                                                  \
-    u32 gamepak_index = address >> 15;                                                             \
-    u8 *map = memory_map_read[gamepak_index];                                                      \
+    uint32_t gamepak_index = address >> 15;                                                             \
+    uint8_t *map = memory_map_read[gamepak_index];                                                      \
                                                                                                    \
     if (map == NULL)                                                                               \
         map = load_gamepak_page(gamepak_index & 0x3FF);                                            \
@@ -340,13 +340,13 @@ void function_cc write_eeprom(u32 address, u32 value)
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
-        u32 current_instruction = read_memory16(reg[REG_PC] + 2);                                  \
+        uint32_t current_instruction = read_memory16(reg[REG_PC] + 2);                                  \
         value = current_instruction | (current_instruction << 16);                                 \
     }
 
-u32 function_cc read_eeprom()
+uint32_t function_cc read_eeprom()
 {
-    u32 value;
+    uint32_t value;
 
     switch (eeprom_mode)
     {
@@ -473,8 +473,8 @@ u32 function_cc read_eeprom()
     {                                                                                              \
         if (dma[dma_number].start_type == DMA_INACTIVE)                                            \
         {                                                                                          \
-            u32 start_type = (value >> 12) & 0x03;                                                 \
-            u32 dest_address = address32(io_registers, (dma_number * 12) + 0xB4) & 0xFFFFFFF;      \
+            uint32_t start_type = (value >> 12) & 0x03;                                                 \
+            uint32_t dest_address = address32(io_registers, (dma_number * 12) + 0xB4) & 0xFFFFFFF;      \
                                                                                                    \
             dma[dma_number].dma_channel = dma_number;                                              \
             dma[dma_number].source_address =                                                       \
@@ -498,7 +498,7 @@ u32 function_cc read_eeprom()
             }                                                                                      \
             else                                                                                   \
             {                                                                                      \
-                u32 length = address16(io_registers, (dma_number * 12) + 0xB8);                    \
+                uint32_t length = address16(io_registers, (dma_number * 12) + 0xB8);                    \
                                                                                                    \
                 if ((dma_number == 3) && ((dest_address >> 24) == 0x0D) &&                         \
                     ((length & 0x1F) == 17))                                                       \
@@ -543,13 +543,13 @@ u32 function_cc read_eeprom()
 #define access_register16_low(address)                                                             \
     value = ((address16(io_registers, address + 2)) << 16) | value
 
-cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
+cpu_alert_type function_cc write_io_register8(uint32_t address, uint32_t value)
 {
     switch (address)
     {
     case 0x00:
     {
-        u32 dispcnt = io_registers[REG_DISPCNT];
+        uint32_t dispcnt = io_registers[REG_DISPCNT];
 
         if ((value & 0x07) != (dispcnt & 0x07))
             oam_update = 1;
@@ -572,28 +572,28 @@ cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
     case 0x28:
         access_register8_low(0x28);
         access_register16_low(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x29:
         access_register8_high(0x28);
         access_register16_low(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register8_low(0x2A);
         access_register16_high(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2B:
         access_register8_high(0x2A);
         access_register16_high(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
@@ -601,28 +601,28 @@ cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
     case 0x2C:
         access_register8_low(0x2C);
         access_register16_low(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2D:
         access_register8_high(0x2C);
         access_register16_low(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register8_low(0x2E);
         access_register16_high(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2F:
         access_register8_high(0x2E);
         access_register16_high(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -630,28 +630,28 @@ cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
     case 0x38:
         access_register8_low(0x38);
         access_register16_low(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x39:
         access_register8_high(0x38);
         access_register16_low(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register8_low(0x3A);
         access_register16_high(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3B:
         access_register8_high(0x3A);
         access_register16_high(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
@@ -659,28 +659,28 @@ cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
     case 0x3C:
         access_register8_low(0x3C);
         access_register16_low(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3D:
         access_register8_high(0x3C);
         access_register16_low(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register8_low(0x3E);
         access_register16_high(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3F:
         access_register8_high(0x3E);
         access_register16_high(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -947,13 +947,13 @@ cpu_alert_type function_cc write_io_register8(u32 address, u32 value)
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_io_register16(u32 address, u32 value)
+cpu_alert_type function_cc write_io_register16(uint32_t address, uint32_t value)
 {
     switch (address)
     {
     case 0x00:
     {
-        u32 dispcnt = io_registers[REG_DISPCNT];
+        uint32_t dispcnt = io_registers[REG_DISPCNT];
         if ((value & 0x07) != (dispcnt & 0x07))
             oam_update = 1;
 
@@ -973,26 +973,26 @@ cpu_alert_type function_cc write_io_register16(u32 address, u32 value)
     // BG2 reference X
     case 0x28:
         access_register16_low(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register16_high(0x28);
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
         access_register16_low(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register16_high(0x2C);
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -1000,26 +1000,26 @@ cpu_alert_type function_cc write_io_register16(u32 address, u32 value)
 
     case 0x38:
         access_register16_low(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register16_high(0x38);
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
         access_register16_low(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register16_high(0x3C);
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -1185,31 +1185,31 @@ cpu_alert_type function_cc write_io_register16(u32 address, u32 value)
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_io_register32(u32 address, u32 value)
+cpu_alert_type function_cc write_io_register32(uint32_t address, uint32_t value)
 {
     switch (address)
     {
     // BG2 reference X
     case 0x28:
-        affine_reference_x[0] = (s32)(value << 4) >> 4;
+        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
-        affine_reference_y[0] = (s32)(value << 4) >> 4;
+        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     // BG3 reference X
     case 0x38:
-        affine_reference_x[1] = (s32)(value << 4) >> 4;
+        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
-        affine_reference_y[1] = (s32)(value << 4) >> 4;
+        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -1243,7 +1243,7 @@ cpu_alert_type function_cc write_io_register32(u32 address, u32 value)
 
 #define write_palette16(address, value)                                                            \
     {                                                                                              \
-        u32 palette_address = address;                                                             \
+        uint32_t palette_address = address;                                                             \
         address16(palette_ram, palette_address) = value;                                           \
         convert_palette(value);                                                                    \
         address16(palette_ram_converted, palette_address) = value;                                 \
@@ -1251,9 +1251,9 @@ cpu_alert_type function_cc write_io_register32(u32 address, u32 value)
 
 #define write_palette32(address, value)                                                            \
     {                                                                                              \
-        u32 palette_address = address;                                                             \
-        u32 value_high = value >> 16;                                                              \
-        u32 value_low = value & 0xFFFF;                                                            \
+        uint32_t palette_address = address;                                                             \
+        uint32_t value_high = value >> 16;                                                              \
+        uint32_t value_low = value & 0xFFFF;                                                            \
         address32(palette_ram, palette_address) = value;                                           \
         convert_palette(value_high);                                                               \
         convert_palette(value_low);                                                                \
@@ -1261,7 +1261,7 @@ cpu_alert_type function_cc write_io_register32(u32 address, u32 value)
         address32(palette_ram_converted, palette_address) = value;                                 \
     }
 
-void function_cc write_backup(u32 address, u32 value)
+void function_cc write_backup(uint32_t address, uint32_t value)
 {
     value &= 0xFF;
 
@@ -1428,14 +1428,14 @@ typedef enum
 
 rtc_state_type rtc_state = RTC_DISABLED;
 rtc_write_mode_type rtc_write_mode;
-u8 rtc_registers[3];
-u32 rtc_command;
-u32 rtc_data[12];
-u32 rtc_status = 0x40;
-u32 rtc_data_bytes;
-s32 rtc_bit_count;
+uint8_t rtc_registers[3];
+uint32_t rtc_command;
+uint32_t rtc_data[12];
+uint32_t rtc_status = 0x40;
+uint32_t rtc_data_bytes;
+int32_t rtc_bit_count;
 
-u32 encode_bcd(u8 value) { return ((value / 10) << 4) | (value % 10); }
+uint32_t encode_bcd(uint8_t value) { return ((value / 10) << 4) | (value % 10); }
 
 #define write_rtc_register(index, _value)                                                          \
     update_address = 0x80000C4 + (index * 2);                                                      \
@@ -1448,11 +1448,11 @@ u32 encode_bcd(u8 value) { return ((value / 10) << 4) | (value % 10); }
                                                                                                    \
     address16(map, update_address & 0x7FFF) = _value
 
-void function_cc write_rtc(u32 address, u32 value)
+void function_cc write_rtc(uint32_t address, uint32_t value)
 {
-    u32 rtc_page_index;
-    u32 update_address;
-    u8 *map;
+    uint32_t rtc_page_index;
+    uint32_t update_address;
+    uint8_t *map;
 
     value &= 0xFFFF;
 
@@ -1524,7 +1524,7 @@ void function_cc write_rtc(u32 address, u32 value)
                         {
                             struct tm *current_time;
                             time_t current_time_flat;
-                            u32 day_of_week;
+                            uint32_t day_of_week;
 
                             time(&current_time_flat);
                             current_time = localtime(&current_time_flat);
@@ -1609,7 +1609,7 @@ void function_cc write_rtc(u32 address, u32 value)
                         // Write next bit to output, on bit 1 of parameter B
                         if (!(value & 0x01))
                         {
-                            u8 current_output_byte = rtc_registers[2];
+                            uint8_t current_output_byte = rtc_registers[2];
 
                             current_output_byte =
                                 (current_output_byte & ~0x02) |
@@ -1716,20 +1716,20 @@ void function_cc write_rtc(u32 address, u32 value)
         break;                                                                                     \
     }
 
-u8 function_cc read_memory8(u32 address)
+uint8_t function_cc read_memory8(uint32_t address)
 {
-    u8 value;
+    uint8_t value;
     read_memory(8);
     return value;
 }
 
-u16 function_cc read_memory16_signed(u32 address)
+uint16_t function_cc read_memory16_signed(uint32_t address)
 {
-    u16 value;
+    uint16_t value;
 
     if (address & 0x01)
     {
-        return (s8)read_memory8(address);
+        return (int8_t)read_memory8(address);
     }
     else
     {
@@ -1741,9 +1741,9 @@ u16 function_cc read_memory16_signed(u32 address)
 
 // unaligned reads are actually 32bit
 
-u32 function_cc read_memory16(u32 address)
+uint32_t function_cc read_memory16(uint32_t address)
 {
-    u32 value;
+    uint32_t value;
 
     if (address & 0x01)
     {
@@ -1759,12 +1759,12 @@ u32 function_cc read_memory16(u32 address)
     return value;
 }
 
-u32 function_cc read_memory32(u32 address)
+uint32_t function_cc read_memory32(uint32_t address)
 {
-    u32 value;
+    uint32_t value;
     if (address & 0x03)
     {
-        u32 rotate = (address & 0x03) * 8;
+        uint32_t rotate = (address & 0x03) * 8;
         address &= ~0x03;
         read_memory(32);
         ror(value, value, rotate);
@@ -1777,19 +1777,19 @@ u32 function_cc read_memory32(u32 address)
     return value;
 }
 
-cpu_alert_type function_cc write_memory8(u32 address, u8 value)
+cpu_alert_type function_cc write_memory8(uint32_t address, uint8_t value)
 {
     write_memory(8);
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_memory16(u32 address, u16 value)
+cpu_alert_type function_cc write_memory16(uint32_t address, uint16_t value)
 {
     write_memory(16);
     return CPU_ALERT_NONE;
 }
 
-cpu_alert_type function_cc write_memory32(u32 address, u32 value)
+cpu_alert_type function_cc write_memory32(uint32_t address, uint32_t value)
 {
     write_memory(32);
     return CPU_ALERT_NONE;
@@ -1797,13 +1797,13 @@ cpu_alert_type function_cc write_memory32(u32 address, u32 value)
 
 char backup_filename[512];
 
-u32 load_backup(char *name)
+uint32_t load_backup(char *name)
 {
     file_open(backup_file, name, read);
 
     if (file_check_valid(backup_file))
     {
-        u32 backup_size = file_length(name, backup_file);
+        uint32_t backup_size = file_length(name, backup_file);
 
         file_read(backup_file, gamepak_backup, backup_size);
 
@@ -1849,7 +1849,7 @@ u32 load_backup(char *name)
     return 0;
 }
 
-u32 save_backup(char *name)
+uint32_t save_backup(char *name)
 {
     if (backup_type != BACKUP_NONE)
     {
@@ -1857,7 +1857,7 @@ u32 save_backup(char *name)
 
         if (file_check_valid(backup_file))
         {
-            u32 backup_size = 0;
+            uint32_t backup_size = 0;
 
             switch (backup_type)
             {
@@ -1920,7 +1920,7 @@ char *skip_spaces(char *line_ptr)
     return line_ptr;
 }
 
-s32 parse_config_line(char *current_line, char *current_variable, char *current_value)
+int32_t parse_config_line(char *current_line, char *current_variable, char *current_value)
 {
     char *line_ptr = current_line;
     char *line_ptr_new;
@@ -1954,7 +1954,7 @@ s32 parse_config_line(char *current_line, char *current_variable, char *current_
     return 0;
 }
 
-s32 load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_maker)
+int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_maker)
 {
     char current_line[256];
     char current_variable[256];
@@ -2055,13 +2055,13 @@ s32 load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_make
     return -1;
 }
 
-s32 load_gamepak_raw(char *name)
+int32_t load_gamepak_raw(char *name)
 {
     file_open(gamepak_file, name, read);
 
     if (file_check_valid(gamepak_file))
     {
-        u32 file_size = file_length(name, gamepak_file);
+        uint32_t file_size = file_length(name, gamepak_file);
 
         // First, close the last one if it was open, we won't
         // be needing it anymore.
@@ -2100,10 +2100,10 @@ char gamepak_code[5];
 char gamepak_maker[3];
 char gamepak_filename[512];
 
-u32 load_gamepak(char *name)
+uint32_t load_gamepak(char *name)
 {
     char *dot_position = strrchr(name, '.');
-    s32 file_size;
+    int32_t file_size;
     char cheats_filename[256];
 
 #ifdef WIZ_BUILD
@@ -2152,7 +2152,7 @@ u32 load_gamepak(char *name)
     return -1;
 }
 
-s32 load_bios(char *name)
+int32_t load_bios(char *name)
 {
     file_open(bios_file, name, read);
 
@@ -2233,7 +2233,7 @@ dma_region_type dma_region_map[16] = {
 
 #define dma_smc_vars_src()
 
-#define dma_smc_vars_dest() u32 smc_trigger = 0
+#define dma_smc_vars_dest() uint32_t smc_trigger = 0
 
 #define dma_vars_iwram(type) dma_smc_vars_##type()
 
@@ -2254,9 +2254,9 @@ dma_region_type dma_region_map[16] = {
 #define dma_segmented_load_dest() memory_map_write[dest_current_region]
 
 #define dma_vars_gamepak(type)                                                                     \
-    u32 type##_new_region;                                                                         \
-    u32 type##_current_region = type##_ptr >> 15;                                                  \
-    u8 *type##_address_block = dma_segmented_load_##type();                                        \
+    uint32_t type##_new_region;                                                                         \
+    uint32_t type##_current_region = type##_ptr >> 15;                                                  \
+    uint8_t *type##_address_block = dma_segmented_load_##type();                                        \
     if (type##_address_block == NULL)                                                              \
     {                                                                                              \
         if ((type##_ptr & 0x1FFFFFF) >= gamepak_size)                                              \
@@ -2266,9 +2266,9 @@ dma_region_type dma_region_map[16] = {
 
 #define dma_vars_ewram(type)                                                                       \
     dma_smc_vars_##type();                                                                         \
-    u32 type##_new_region;                                                                         \
-    u32 type##_current_region = type##_ptr >> 15;                                                  \
-    u8 *type##_address_block = dma_segmented_load_##type()
+    uint32_t type##_new_region;                                                                         \
+    uint32_t type##_current_region = type##_ptr >> 15;                                                  \
+    uint8_t *type##_address_block = dma_segmented_load_##type()
 
 #define dma_vars_bios(type)
 
@@ -2397,8 +2397,8 @@ dma_region_type dma_region_map[16] = {
 #define dma_transfer_loop(src_op, dest_op, transfer_size, wb)                                      \
     ;                                                                                              \
     {                                                                                              \
-        u32 src_region = src_ptr >> 24;                                                            \
-        u32 dest_region = dest_ptr >> 24;                                                          \
+        uint32_t src_region = src_ptr >> 24;                                                            \
+        uint32_t dest_region = dest_ptr >> 24;                                                          \
         dma_region_type src_region_type = dma_region_map[src_region];                              \
         dma_region_type dest_region_type = dma_region_map[dest_region];                            \
                                                                                                    \
@@ -2651,11 +2651,11 @@ dma_region_type dma_region_map[16] = {
 
 cpu_alert_type dma_transfer(dma_transfer_type *dma)
 {
-    u32 i;
-    u32 length = dma->length;
-    u32 read_value;
-    u32 src_ptr = dma->source_address;
-    u32 dest_ptr = dma->dest_address;
+    uint32_t i;
+    uint32_t length = dma->length;
+    uint32_t read_value;
+    uint32_t src_ptr = dma->source_address;
+    uint32_t dest_ptr = dma->dest_address;
     cpu_alert_type return_value = CPU_ALERT_NONE;
 
     // Technically this should be done for source and destination, but
@@ -2663,8 +2663,8 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
     // The only game I know of that requires this is Lucky Luke.
     if ((dest_ptr >> 24) != ((dest_ptr + length - 1) >> 24))
     {
-        u32 first_length = ((dest_ptr & 0xFF000000) + 0x1000000) - dest_ptr;
-        u32 second_length = length - first_length;
+        uint32_t first_length = ((dest_ptr & 0xFF000000) + 0x1000000) - dest_ptr;
+        uint32_t second_length = length - first_length;
         dma->length = first_length;
 
         dma_transfer(dma);
@@ -2711,7 +2711,7 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
 #define map_region(type, start, end, mirror_blocks, region)                                        \
     for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++)               \
     {                                                                                              \
-        memory_map_##type[map_offset] = ((u8 *)region) + ((map_offset % mirror_blocks) * 0x8000);  \
+        memory_map_##type[map_offset] = ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x8000);  \
     }
 
 #define map_null(type, start, end)                                                                 \
@@ -2724,7 +2724,7 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
     for (map_offset = (start) / 0x8000; map_offset < ((end) / 0x8000); map_offset++)               \
     {                                                                                              \
         memory_map_##type[map_offset] =                                                            \
-            ((u8 *)region) + ((map_offset % mirror_blocks) * 0x10000) + 0x8000;                    \
+            ((uint8_t *)region) + ((map_offset % mirror_blocks) * 0x10000) + 0x8000;                    \
     }
 
 #define map_vram(type)                                                                             \
@@ -2746,15 +2746,15 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
     }
 
 // Picks a page to evict
-u32 page_time = 0;
+uint32_t page_time = 0;
 
-u32 evict_gamepak_page()
+uint32_t evict_gamepak_page()
 {
     // Find the one with the smallest frame timestamp
-    u32 page_index = 0;
-    u32 physical_index;
-    u32 smallest = gamepak_memory_map[0].page_timestamp;
-    u32 i;
+    uint32_t page_index = 0;
+    uint32_t physical_index;
+    uint32_t smallest = gamepak_memory_map[0].page_timestamp;
+    uint32_t i;
 
     for (i = 1; i < gamepak_ram_pages; i++)
     {
@@ -2774,14 +2774,14 @@ u32 evict_gamepak_page()
     return page_index;
 }
 
-u8 *load_gamepak_page(u32 physical_index)
+uint8_t *load_gamepak_page(uint32_t physical_index)
 {
     if (physical_index >= (gamepak_size >> 15))
         return gamepak_rom;
 
-    u32 page_index = evict_gamepak_page();
-    u32 page_offset = page_index * (32 * 1024);
-    u8 *swap_location = gamepak_rom + page_offset;
+    uint32_t page_index = evict_gamepak_page();
+    uint32_t page_offset = page_index * (32 * 1024);
+    uint8_t *swap_location = gamepak_rom + page_offset;
 
     gamepak_memory_map[page_index].page_timestamp = page_time;
     gamepak_memory_map[page_index].physical_index = physical_index;
@@ -2804,13 +2804,13 @@ u8 *load_gamepak_page(u32 physical_index)
 
 void init_memory_gamepak()
 {
-    u32 map_offset = 0;
+    uint32_t map_offset = 0;
 
     if (gamepak_size > gamepak_ram_buffer_size)
     {
         // Large ROMs get special treatment because they
         // can't fit into the 16MB ROM buffer.
-        u32 i;
+        uint32_t i;
         for (i = 0; i < gamepak_ram_pages; i++)
         {
             gamepak_memory_map[i].page_timestamp = 0;
@@ -2859,23 +2859,23 @@ void init_gamepak_buffer()
 
 void init_memory()
 {
-    u32 map_offset = 0;
+    uint32_t map_offset = 0;
 
-    memory_regions[0x00] = (u8 *)bios_rom;
-    memory_regions[0x01] = (u8 *)bios_rom;
-    memory_regions[0x02] = (u8 *)ewram;
-    memory_regions[0x03] = (u8 *)iwram + 0x8000;
-    memory_regions[0x04] = (u8 *)io_registers;
-    memory_regions[0x05] = (u8 *)palette_ram;
-    memory_regions[0x06] = (u8 *)vram;
-    memory_regions[0x07] = (u8 *)oam_ram;
-    memory_regions[0x08] = (u8 *)gamepak_rom;
-    memory_regions[0x09] = (u8 *)(gamepak_rom + 0xFFFFFF);
-    memory_regions[0x0A] = (u8 *)gamepak_rom;
-    memory_regions[0x0B] = (u8 *)(gamepak_rom + 0xFFFFFF);
-    memory_regions[0x0C] = (u8 *)gamepak_rom;
-    memory_regions[0x0D] = (u8 *)(gamepak_rom + 0xFFFFFF);
-    memory_regions[0x0E] = (u8 *)gamepak_backup;
+    memory_regions[0x00] = (uint8_t *)bios_rom;
+    memory_regions[0x01] = (uint8_t *)bios_rom;
+    memory_regions[0x02] = (uint8_t *)ewram;
+    memory_regions[0x03] = (uint8_t *)iwram + 0x8000;
+    memory_regions[0x04] = (uint8_t *)io_registers;
+    memory_regions[0x05] = (uint8_t *)palette_ram;
+    memory_regions[0x06] = (uint8_t *)vram;
+    memory_regions[0x07] = (uint8_t *)oam_ram;
+    memory_regions[0x08] = (uint8_t *)gamepak_rom;
+    memory_regions[0x09] = (uint8_t *)(gamepak_rom + 0xFFFFFF);
+    memory_regions[0x0A] = (uint8_t *)gamepak_rom;
+    memory_regions[0x0B] = (uint8_t *)(gamepak_rom + 0xFFFFFF);
+    memory_regions[0x0C] = (uint8_t *)gamepak_rom;
+    memory_regions[0x0D] = (uint8_t *)(gamepak_rom + 0xFFFFFF);
+    memory_regions[0x0E] = (uint8_t *)gamepak_backup;
 
     memory_limits[0x00] = 0x3FFF;
     memory_limits[0x01] = 0x3FFF;
@@ -2990,8 +2990,8 @@ void load_state(char *savestate_filename)
     if (file_check_valid(savestate_file))
     {
         char current_gamepak_filename[512];
-        u32 i;
-        u32 current_color;
+        uint32_t i;
+        uint32_t current_color;
 
         file_seek(savestate_file, (240 * 160 * 2) + sizeof(time_t), SEEK_SET);
 
@@ -3009,7 +3009,7 @@ void load_state(char *savestate_filename)
         gbc_sound_update = 1;
         if (strcmp(current_gamepak_filename, gamepak_filename))
         {
-            u32 dot_position = strcspn(current_gamepak_filename, ".");
+            uint32_t dot_position = strcspn(current_gamepak_filename, ".");
 
             // We'll let it slide if the filenames of the savestate and
             // the gamepak are similar enough.
@@ -3049,10 +3049,10 @@ void load_state(char *savestate_filename)
     }
 }
 
-u8 savestate_write_buffer[506947];
-u8 *write_mem_ptr;
+uint8_t savestate_write_buffer[506947];
+uint8_t *write_mem_ptr;
 
-void save_state(char *savestate_filename, u16 *screen_capture)
+void save_state(char *savestate_filename, uint16_t *screen_capture)
 {
     write_mem_ptr = savestate_write_buffer;
     file_open(savestate_file, savestate_filename, write);
@@ -3074,7 +3074,7 @@ void save_state(char *savestate_filename, u16 *screen_capture)
 #define memory_savestate_builder(type)                                                             \
     void memory_##type##_savestate(file_tag_type savestate_file)                                   \
     {                                                                                              \
-        u32 i;                                                                                     \
+        uint32_t i;                                                                                     \
                                                                                                    \
         file_##type##_variable(savestate_file, backup_type);                                       \
         file_##type##_variable(savestate_file, sram_size);                                         \

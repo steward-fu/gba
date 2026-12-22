@@ -25,13 +25,13 @@ void update_screen();
 void init_video();
 void video_resolution_large();
 void video_resolution_small();
-void print_string(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y);
-void print_string_pad(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, u32 pad);
-void print_string_ext(const char *str, u16 fg_color, u16 bg_color, u32 x, u32 y, void *_dest_ptr,
-                      u32 pitch, u32 pad, u32 h_offset, u32 height);
-void clear_screen(u16 color);
-void blit_to_screen(u16 *src, u32 w, u32 h, u32 x, u32 y);
-u16 *copy_screen();
+void print_string(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y);
+void print_string_pad(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, uint32_t pad);
+void print_string_ext(const char *str, uint16_t fg_color, uint16_t bg_color, uint32_t x, uint32_t y, void *_dest_ptr,
+                      uint32_t pitch, uint32_t pad, uint32_t h_offset, uint32_t height);
+void clear_screen(uint16_t color);
+void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
+uint16_t *copy_screen();
 void flip_screen();
 void video_write_mem_savestate(file_tag_type savestate_file);
 void video_read_savestate(file_tag_type savestate_file);
@@ -41,18 +41,18 @@ void debug_screen_start();
 void debug_screen_end();
 void debug_screen_printf(const char *format, ...);
 void debug_screen_printl(const char *format, ...);
-void debug_screen_newline(u32 count);
+void debug_screen_newline(uint32_t count);
 void debug_screen_update();
 
-extern u32 frame_speed;
+extern uint32_t frame_speed;
 
-extern u32 resolution_width, resolution_height;
+extern uint32_t resolution_width, resolution_height;
 
-extern s32 affine_reference_x[2];
-extern s32 affine_reference_y[2];
+extern int32_t affine_reference_x[2];
+extern int32_t affine_reference_y[2];
 
-typedef void (*tile_render_function)(u32 layer_number, u32 start, u32 end, void *dest_ptr);
-typedef void (*bitmap_render_function)(u32 start, u32 end, void *dest_ptr);
+typedef void (*tile_render_function)(uint32_t layer_number, uint32_t start, uint32_t end, void *dest_ptr);
+typedef void (*bitmap_render_function)(uint32_t start, uint32_t end, void *dest_ptr);
 
 typedef struct
 {

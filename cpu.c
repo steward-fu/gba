@@ -25,24 +25,24 @@
 
 #include "common.h"
 
-u32 memory_region_access_read_u8[16];
-u32 memory_region_access_read_s8[16];
-u32 memory_region_access_read_u16[16];
-u32 memory_region_access_read_s16[16];
-u32 memory_region_access_read_u32[16];
-u32 memory_region_access_write_u8[16];
-u32 memory_region_access_write_u16[16];
-u32 memory_region_access_write_u32[16];
-u32 memory_reads_u8;
-u32 memory_reads_s8;
-u32 memory_reads_u16;
-u32 memory_reads_s16;
-u32 memory_reads_u32;
-u32 memory_writes_u8;
-u32 memory_writes_u16;
-u32 memory_writes_u32;
+uint32_t memory_region_access_read_u8[16];
+uint32_t memory_region_access_read_s8[16];
+uint32_t memory_region_access_read_u16[16];
+uint32_t memory_region_access_read_s16[16];
+uint32_t memory_region_access_read_u32[16];
+uint32_t memory_region_access_write_u8[16];
+uint32_t memory_region_access_write_u16[16];
+uint32_t memory_region_access_write_u32[16];
+uint32_t memory_reads_u8;
+uint32_t memory_reads_s8;
+uint32_t memory_reads_u16;
+uint32_t memory_reads_s16;
+uint32_t memory_reads_u32;
+uint32_t memory_writes_u8;
+uint32_t memory_writes_u16;
+uint32_t memory_writes_u32;
 
-const u8 bit_count[256] = {
+const uint8_t bit_count[256] = {
     0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5,
     1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
     1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
@@ -72,7 +72,7 @@ u64 thumb_instructions_total = 0;
 
 #define using_register_list(instruction_set, rlist, count)                                         \
     {                                                                                              \
-        u32 i;                                                                                     \
+        uint32_t i;                                                                                     \
         for (i = 0; i < count; i++)                                                                \
         {                                                                                          \
             if ((reg_list >> i) & 0x01)                                                            \
@@ -96,7 +96,7 @@ int sort_tagged_element(const void *_a, const void *_b)
 
 void print_register_usage()
 {
-    u32 i;
+    uint32_t i;
     u64 arm_reg_freq_tagged[32];
     u64 thumb_reg_freq_tagged[32];
     double percent;
@@ -119,7 +119,7 @@ void print_register_usage()
     {
         percent = (arm_reg_freq_tagged[(i * 2) + 1] * 100.0) / arm_reg_access_total;
         percent_total += percent;
-        printf("r%02d: %lf%% (-- %lf%%)\n", (u32)arm_reg_freq_tagged[(i * 2)], percent,
+        printf("r%02d: %lf%% (-- %lf%%)\n", (uint32_t)arm_reg_freq_tagged[(i * 2)], percent,
                percent_total);
     }
 
@@ -131,7 +131,7 @@ void print_register_usage()
     {
         percent = (thumb_reg_freq_tagged[(i * 2) + 1] * 100.0) / thumb_reg_access_total;
         percent_total += percent;
-        printf("r%02d: %lf%% (-- %lf%%)\n", (u32)thumb_reg_freq_tagged[(i * 2)], percent,
+        printf("r%02d: %lf%% (-- %lf%%)\n", (uint32_t)thumb_reg_freq_tagged[(i * 2)], percent,
                percent_total);
     }
 
@@ -152,173 +152,173 @@ void print_register_usage()
 #endif
 
 #define arm_decode_data_proc_reg()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, op_dest);                                                              \
     using_register(arm, rn, op_src);                                                               \
     using_register(arm, rm, op_src)
 
 #define arm_decode_data_proc_imm()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 imm;                                                                                       \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t imm;                                                                                       \
     ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2);                                           \
     using_register(arm, rd, op_dest);                                                              \
     using_register(arm, rn, op_src)
 
 #define arm_decode_psr_reg()                                                                       \
-    u32 psr_field = (opcode >> 16) & 0x0F;                                                         \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t psr_field = (opcode >> 16) & 0x0F;                                                         \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, op_dest);                                                              \
     using_register(arm, rm, op_src)
 
 #define arm_decode_psr_imm()                                                                       \
-    u32 psr_field = (opcode >> 16) & 0x0F;                                                         \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 imm;                                                                                       \
+    uint32_t psr_field = (opcode >> 16) & 0x0F;                                                         \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t imm;                                                                                       \
     ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2);                                           \
     using_register(arm, rd, op_dest)
 
 #define arm_decode_branchx()                                                                       \
-    u32 rn = opcode & 0x0F;                                                                        \
+    uint32_t rn = opcode & 0x0F;                                                                        \
     using_register(arm, rn, branch_target)
 
 #define arm_decode_multiply()                                                                      \
-    u32 rd = (opcode >> 16) & 0x0F;                                                                \
-    u32 rn = (opcode >> 12) & 0x0F;                                                                \
-    u32 rs = (opcode >> 8) & 0x0F;                                                                 \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rd = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rn = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rs = (opcode >> 8) & 0x0F;                                                                 \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, op_dest);                                                              \
     using_register(arm, rn, op_src);                                                               \
     using_register(arm, rm, op_src)
 
 #define arm_decode_multiply_long()                                                                 \
-    u32 rdhi = (opcode >> 16) & 0x0F;                                                              \
-    u32 rdlo = (opcode >> 12) & 0x0F;                                                              \
-    u32 rn = (opcode >> 8) & 0x0F;                                                                 \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rdhi = (opcode >> 16) & 0x0F;                                                              \
+    uint32_t rdlo = (opcode >> 12) & 0x0F;                                                              \
+    uint32_t rn = (opcode >> 8) & 0x0F;                                                                 \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rdhi, op_dest);                                                            \
     using_register(arm, rdlo, op_dest);                                                            \
     using_register(arm, rn, op_src);                                                               \
     using_register(arm, rm, op_src)
 
 #define arm_decode_swap()                                                                          \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, memory_target);                                                        \
     using_register(arm, rn, memory_base);                                                          \
     using_register(arm, rm, memory_target)
 
 #define arm_decode_half_trans_r()                                                                  \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, memory_target);                                                        \
     using_register(arm, rn, memory_base);                                                          \
     using_register(arm, rm, memory_offset)
 
 #define arm_decode_half_trans_of()                                                                 \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F);                                         \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F);                                         \
     using_register(arm, rd, memory_target);                                                        \
     using_register(arm, rn, memory_base)
 
 #define arm_decode_data_trans_imm()                                                                \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 offset = opcode & 0x0FFF;                                                                  \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t offset = opcode & 0x0FFF;                                                                  \
     using_register(arm, rd, memory_target);                                                        \
     using_register(arm, rn, memory_base)
 
 #define arm_decode_data_trans_reg()                                                                \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 rd = (opcode >> 12) & 0x0F;                                                                \
-    u32 rm = opcode & 0x0F;                                                                        \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t rd = (opcode >> 12) & 0x0F;                                                                \
+    uint32_t rm = opcode & 0x0F;                                                                        \
     using_register(arm, rd, memory_target);                                                        \
     using_register(arm, rn, memory_base);                                                          \
     using_register(arm, rm, memory_offset)
 
 #define arm_decode_block_trans()                                                                   \
-    u32 rn = (opcode >> 16) & 0x0F;                                                                \
-    u32 reg_list = opcode & 0xFFFF;                                                                \
+    uint32_t rn = (opcode >> 16) & 0x0F;                                                                \
+    uint32_t reg_list = opcode & 0xFFFF;                                                                \
     using_register(arm, rn, memory_base);                                                          \
     using_register_list(arm, reg_list, 16)
 
-#define arm_decode_branch() s32 offset = ((s32)(opcode & 0xFFFFFF) << 8) >> 6
+#define arm_decode_branch() int32_t offset = ((int32_t)(opcode & 0xFFFFFF) << 8) >> 6
 
 #define thumb_decode_shift()                                                                       \
-    u32 imm = (opcode >> 6) & 0x1F;                                                                \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t imm = (opcode >> 6) & 0x1F;                                                                \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, op_dest);                                                            \
     using_register(thumb, rs, op_shift)
 
 #define thumb_decode_add_sub()                                                                     \
-    u32 rn = (opcode >> 6) & 0x07;                                                                 \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t rn = (opcode >> 6) & 0x07;                                                                 \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, op_dest);                                                            \
     using_register(thumb, rn, op_src);                                                             \
     using_register(thumb, rn, op_src)
 
 #define thumb_decode_add_sub_imm()                                                                 \
-    u32 imm = (opcode >> 6) & 0x07;                                                                \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t imm = (opcode >> 6) & 0x07;                                                                \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, op_src_dest);                                                        \
     using_register(thumb, rs, op_src)
 
 #define thumb_decode_imm()                                                                         \
-    u32 imm = opcode & 0xFF;                                                                       \
+    uint32_t imm = opcode & 0xFF;                                                                       \
     using_register(thumb, ((opcode >> 8) & 0x07), op_dest)
 
 #define thumb_decode_alu_op()                                                                      \
-    u32 rs = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t rs = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, op_src_dest);                                                        \
     using_register(thumb, rs, op_src)
 
 #define thumb_decode_hireg_op()                                                                    \
-    u32 rs = (opcode >> 3) & 0x0F;                                                                 \
-    u32 rd = ((opcode >> 4) & 0x08) | (opcode & 0x07);                                             \
+    uint32_t rs = (opcode >> 3) & 0x0F;                                                                 \
+    uint32_t rd = ((opcode >> 4) & 0x08) | (opcode & 0x07);                                             \
     using_register(thumb, rd, op_src_dest);                                                        \
     using_register(thumb, rs, op_src)
 
 #define thumb_decode_mem_reg()                                                                     \
-    u32 ro = (opcode >> 6) & 0x07;                                                                 \
-    u32 rb = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t ro = (opcode >> 6) & 0x07;                                                                 \
+    uint32_t rb = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, memory_target);                                                      \
     using_register(thumb, rb, memory_base);                                                        \
     using_register(thumb, ro, memory_offset)
 
 #define thumb_decode_mem_imm()                                                                     \
-    u32 imm = (opcode >> 6) & 0x1F;                                                                \
-    u32 rb = (opcode >> 3) & 0x07;                                                                 \
-    u32 rd = opcode & 0x07;                                                                        \
+    uint32_t imm = (opcode >> 6) & 0x1F;                                                                \
+    uint32_t rb = (opcode >> 3) & 0x07;                                                                 \
+    uint32_t rd = opcode & 0x07;                                                                        \
     using_register(thumb, rd, memory_target);                                                      \
     using_register(thumb, rb, memory_base)
 
 #define thumb_decode_add_sp()                                                                      \
-    u32 imm = opcode & 0x7F;                                                                       \
+    uint32_t imm = opcode & 0x7F;                                                                       \
     using_register(thumb, REG_SP, op_dest)
 
 #define thumb_decode_rlist()                                                                       \
-    u32 reg_list = opcode & 0xFF;                                                                  \
+    uint32_t reg_list = opcode & 0xFF;                                                                  \
     using_register_list(thumb, rlist, 8)
 
-#define thumb_decode_branch_cond() s32 offset = (s8)(opcode & 0xFF)
+#define thumb_decode_branch_cond() int32_t offset = (int8_t)(opcode & 0xFF)
 
-#define thumb_decode_swi() u32 comment = opcode & 0xFF
+#define thumb_decode_swi() uint32_t comment = opcode & 0xFF
 
-#define thumb_decode_branch() u32 offset = opcode & 0x07FF
+#define thumb_decode_branch() uint32_t offset = opcode & 0x07FF
 
 #define get_shift_register(dest)                                                                   \
-    u32 shift = reg[(opcode >> 8) & 0x0F];                                                         \
+    uint32_t shift = reg[(opcode >> 8) & 0x0F];                                                         \
     using_register(arm, ((opcode >> 8) & 0x0F), op_shift);                                         \
     dest = reg[rm];                                                                                \
     if (rm == 15)                                                                                  \
@@ -339,7 +339,7 @@ void print_register_usage()
     v_flag = ((signed)dest < (signed)src_a) != ((signed)src_b < 0)
 
 #define calculate_reg_sh()                                                                         \
-    u32 reg_sh = 0;                                                                                \
+    uint32_t reg_sh = 0;                                                                                \
     switch ((opcode >> 4) & 0x07)                                                                  \
     {                                                                                              \
     /* LSL imm */                                                                                  \
@@ -363,7 +363,7 @@ void print_register_usage()
     /* LSR imm */                                                                                  \
     case 0x2:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         if (imm == 0)                                                                              \
             reg_sh = 0;                                                                            \
         else                                                                                       \
@@ -385,13 +385,13 @@ void print_register_usage()
     /* ASR imm */                                                                                  \
     case 0x4:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         reg_sh = reg[rm];                                                                          \
                                                                                                    \
         if (imm == 0)                                                                              \
-            reg_sh = (s32)reg_sh >> 31;                                                            \
+            reg_sh = (int32_t)reg_sh >> 31;                                                            \
         else                                                                                       \
-            reg_sh = (s32)reg_sh >> imm;                                                           \
+            reg_sh = (int32_t)reg_sh >> imm;                                                           \
         break;                                                                                     \
     }                                                                                              \
                                                                                                    \
@@ -400,16 +400,16 @@ void print_register_usage()
     {                                                                                              \
         get_shift_register(reg_sh);                                                                \
         if (shift <= 31)                                                                           \
-            reg_sh = (s32)reg_sh >> shift;                                                         \
+            reg_sh = (int32_t)reg_sh >> shift;                                                         \
         else                                                                                       \
-            reg_sh = (s32)reg_sh >> 31;                                                            \
+            reg_sh = (int32_t)reg_sh >> 31;                                                            \
         break;                                                                                     \
     }                                                                                              \
                                                                                                    \
     /* ROR imm */                                                                                  \
     case 0x6:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
                                                                                                    \
         if (imm == 0)                                                                              \
             reg_sh = (reg[rm] >> 1) | (c_flag << 31);                                              \
@@ -428,13 +428,13 @@ void print_register_usage()
     }
 
 #define calculate_reg_sh_flags()                                                                   \
-    u32 reg_sh = 0;                                                                                \
+    uint32_t reg_sh = 0;                                                                                \
     switch ((opcode >> 4) & 0x07)                                                                  \
     {                                                                                              \
     /* LSL imm */                                                                                  \
     case 0x0:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         reg_sh = reg[rm];                                                                          \
                                                                                                    \
         if (imm != 0)                                                                              \
@@ -472,7 +472,7 @@ void print_register_usage()
     /* LSR imm */                                                                                  \
     case 0x2:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         reg_sh = reg[rm];                                                                          \
         if (imm == 0)                                                                              \
         {                                                                                          \
@@ -513,17 +513,17 @@ void print_register_usage()
     /* ASR imm */                                                                                  \
     case 0x4:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         reg_sh = reg[rm];                                                                          \
         if (imm == 0)                                                                              \
         {                                                                                          \
-            reg_sh = (s32)reg_sh >> 31;                                                            \
+            reg_sh = (int32_t)reg_sh >> 31;                                                            \
             c_flag = reg_sh & 0x01;                                                                \
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
             c_flag = (reg_sh >> (imm - 1)) & 0x01;                                                 \
-            reg_sh = (s32)reg_sh >> imm;                                                           \
+            reg_sh = (int32_t)reg_sh >> imm;                                                           \
         }                                                                                          \
         break;                                                                                     \
     }                                                                                              \
@@ -536,13 +536,13 @@ void print_register_usage()
         {                                                                                          \
             if (shift > 31)                                                                        \
             {                                                                                      \
-                reg_sh = (s32)reg_sh >> 31;                                                        \
+                reg_sh = (int32_t)reg_sh >> 31;                                                        \
                 c_flag = reg_sh & 0x01;                                                            \
             }                                                                                      \
             else                                                                                   \
             {                                                                                      \
                 c_flag = (reg_sh >> (shift - 1)) & 0x01;                                           \
-                reg_sh = (s32)reg_sh >> shift;                                                     \
+                reg_sh = (int32_t)reg_sh >> shift;                                                     \
             }                                                                                      \
         }                                                                                          \
         break;                                                                                     \
@@ -551,11 +551,11 @@ void print_register_usage()
     /* ROR imm */                                                                                  \
     case 0x6:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         reg_sh = reg[rm];                                                                          \
         if (imm == 0)                                                                              \
         {                                                                                          \
-            u32 old_c_flag = c_flag;                                                               \
+            uint32_t old_c_flag = c_flag;                                                               \
             c_flag = reg_sh & 0x01;                                                                \
             reg_sh = (reg_sh >> 1) | (old_c_flag << 31);                                           \
         }                                                                                          \
@@ -581,7 +581,7 @@ void print_register_usage()
     }
 
 #define calculate_reg_offset()                                                                     \
-    u32 reg_offset = 0;                                                                            \
+    uint32_t reg_offset = 0;                                                                            \
     switch ((opcode >> 5) & 0x03)                                                                  \
     {                                                                                              \
     /* LSL imm */                                                                                  \
@@ -594,7 +594,7 @@ void print_register_usage()
     /* LSR imm */                                                                                  \
     case 0x1:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         if (imm == 0)                                                                              \
             reg_offset = 0;                                                                        \
         else                                                                                       \
@@ -605,18 +605,18 @@ void print_register_usage()
     /* ASR imm */                                                                                  \
     case 0x2:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         if (imm == 0)                                                                              \
-            reg_offset = (s32)reg[rm] >> 31;                                                       \
+            reg_offset = (int32_t)reg[rm] >> 31;                                                       \
         else                                                                                       \
-            reg_offset = (s32)reg[rm] >> imm;                                                      \
+            reg_offset = (int32_t)reg[rm] >> imm;                                                      \
         break;                                                                                     \
     }                                                                                              \
                                                                                                    \
     /* ROR imm */                                                                                  \
     case 0x3:                                                                                      \
     {                                                                                              \
-        u32 imm = (opcode >> 7) & 0x1F;                                                            \
+        uint32_t imm = (opcode >> 7) & 0x1F;                                                            \
         if (imm == 0)                                                                              \
             reg_offset = (reg[rm] >> 1) | (c_flag << 31);                                          \
         else                                                                                       \
@@ -668,8 +668,8 @@ void print_register_usage()
             pc_address_block = load_gamepak_page(pc_region & 0x3FF);                               \
     }
 
-u32 branch_targets = 0;
-u32 high_frequency_branch_targets = 0;
+uint32_t branch_targets = 0;
+uint32_t high_frequency_branch_targets = 0;
 
 #define BRANCH_ACTIVITY_THRESHOLD 50
 
@@ -734,7 +734,7 @@ u32 high_frequency_branch_targets = 0;
 
 #define arm_data_proc(expr, type)                                                                  \
     {                                                                                              \
-        u32 dest;                                                                                  \
+        uint32_t dest;                                                                                  \
         arm_pc_offset(8);                                                                          \
         arm_data_proc_##type();                                                                    \
         dest = expr;                                                                               \
@@ -748,15 +748,15 @@ u32 high_frequency_branch_targets = 0;
     }
 
 #define flags_vars(src_a, src_b)                                                                   \
-    u32 dest;                                                                                      \
-    const u32 _sa = src_a;                                                                         \
-    const u32 _sb = src_b
+    uint32_t dest;                                                                                      \
+    const uint32_t _sa = src_a;                                                                         \
+    const uint32_t _sb = src_b
 
 #define arm_data_proc_logic_flags(expr, type)                                                      \
     {                                                                                              \
         arm_pc_offset(8);                                                                          \
         arm_data_proc_flags_##type();                                                              \
-        u32 dest = expr;                                                                           \
+        uint32_t dest = expr;                                                                           \
         calculate_flags_logic(dest);                                                               \
         arm_pc_offset(-4);                                                                         \
         reg[rd] = dest;                                                                            \
@@ -791,7 +791,7 @@ u32 high_frequency_branch_targets = 0;
     {                                                                                              \
         arm_pc_offset(8);                                                                          \
         arm_data_proc_flags_##type();                                                              \
-        u32 dest = expr;                                                                           \
+        uint32_t dest = expr;                                                                           \
         calculate_flags_logic(dest);                                                               \
         arm_pc_offset(-4);                                                                         \
     }
@@ -830,7 +830,7 @@ u32 high_frequency_branch_targets = 0;
 
 #define arm_multiply(add_op, flags)                                                                \
     {                                                                                              \
-        u32 dest;                                                                                  \
+        uint32_t dest;                                                                                  \
         arm_decode_multiply();                                                                     \
         dest = (reg[rm] * reg[rs]) add_op;                                                         \
         arm_multiply_flags_##flags(dest);                                                          \
@@ -838,24 +838,24 @@ u32 high_frequency_branch_targets = 0;
         arm_pc_offset(4);                                                                          \
     }
 
-#define arm_multiply_long_addop(type) +((type##64)((((type##64)reg[rdhi]) << 32) | reg[rdlo]));
+#define arm_multiply_long_addop(type) +((type##64_t)((((type##64_t)reg[rdhi]) << 32) | reg[rdlo]));
 
 #define arm_multiply_long(add_op, flags, type)                                                     \
     {                                                                                              \
-        type##64 dest;                                                                             \
-        u32 dest_lo;                                                                               \
-        u32 dest_hi;                                                                               \
+        type##64_t dest;                                                                             \
+        uint32_t dest_lo;                                                                               \
+        uint32_t dest_hi;                                                                               \
         arm_decode_multiply_long();                                                                \
-        dest = ((type##64)((type##32)reg[rm]) * (type##64)((type##32)reg[rn])) add_op;             \
-        dest_lo = (u32)dest;                                                                       \
-        dest_hi = (u32)(dest >> 32);                                                               \
+        dest = ((type##64_t)((type##32_t)reg[rm]) * (type##64_t)((type##32_t)reg[rn])) add_op;             \
+        dest_lo = (uint32_t)dest;                                                                       \
+        dest_hi = (uint32_t)(dest >> 32);                                                               \
         arm_multiply_long_flags_##flags(dest_lo, dest_hi);                                         \
         reg[rdlo] = dest_lo;                                                                       \
         reg[rdhi] = dest_hi;                                                                       \
         arm_pc_offset(4);                                                                          \
     }
 
-const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00FF0000, 0x00FF00FF,
+const uint32_t psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00FF0000, 0x00FF00FF,
                            0x00FFFF00, 0x00FFFFFF, 0xFF000000, 0xFF0000FF, 0xFF00FF00, 0xFF00FFFF,
                            0xFFFF0000, 0xFFFF00FF, 0xFFFFFF00, 0xFFFFFFFF};
 
@@ -873,11 +873,11 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define arm_psr_store_spsr(source)                                                                 \
-    u32 _psr = spsr[reg[CPU_MODE]];                                                                \
+    uint32_t _psr = spsr[reg[CPU_MODE]];                                                                \
     spsr[reg[CPU_MODE]] = (source & store_mask) | (_psr & (~store_mask))
 
 #define arm_psr_store(source, psr_reg)                                                             \
-    const u32 store_mask = psr_masks[psr_field];                                                   \
+    const uint32_t store_mask = psr_masks[psr_field];                                                   \
     arm_psr_store_##psr_reg(source)
 
 #define arm_psr_src_reg reg[rm]
@@ -905,26 +905,26 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define aligned_address_mask16 0xF0000001
 #define aligned_address_mask32 0xF0000003
 
-#define fast_read_memory(size, type, address, dest)                                                \
+#define fast_read_memory(size, name, type, address, dest)                                                \
     {                                                                                              \
-        u8 *map;                                                                                   \
-        u32 _address = address;                                                                    \
+        uint8_t *map;                                                                                   \
+        uint32_t _address = address;                                                                    \
                                                                                                    \
         if (_address < 0x10000000)                                                                 \
         {                                                                                          \
-            memory_region_access_read_##type[_address >> 24]++;                                    \
-            memory_reads_##type++;                                                                 \
+            memory_region_access_read_##name[_address >> 24]++;                                    \
+            memory_reads_##name++;                                                                 \
         }                                                                                          \
         if (((_address >> 24) == 0) && (pc >= 0x4000))                                             \
         {                                                                                          \
-            dest = *((type *)((u8 *)&bios_read_protect + (_address & 0x03)));                      \
+            dest = *((type *)((uint8_t *)&bios_read_protect + (_address & 0x03)));                      \
         }                                                                                          \
         else                                                                                       \
                                                                                                    \
             if (((_address & aligned_address_mask##size) == 0) &&                                  \
                 (map = memory_map_read[_address >> 15]))                                           \
         {                                                                                          \
-            dest = *((type *)((u8 *)map + (_address & 0x7FFF)));                                   \
+            dest = *((type *)((uint8_t *)map + (_address & 0x7FFF)));                                   \
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
@@ -934,8 +934,8 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 
 #define fast_read_memory_s16(address, dest)                                                        \
     {                                                                                              \
-        u8 *map;                                                                                   \
-        u32 _address = address;                                                                    \
+        uint8_t *map;                                                                                   \
+        uint32_t _address = address;                                                                    \
         if (_address < 0x10000000)                                                                 \
         {                                                                                          \
             memory_region_access_read_s16[_address >> 24]++;                                       \
@@ -943,28 +943,28 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
         }                                                                                          \
         if (((_address & aligned_address_mask16) == 0) && (map = memory_map_read[_address >> 15])) \
         {                                                                                          \
-            dest = *((s16 *)((u8 *)map + (_address & 0x7FFF)));                                    \
+            dest = *((int16_t *)((uint8_t *)map + (_address & 0x7FFF)));                                    \
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
-            dest = (s16)read_memory16_signed(_address);                                            \
+            dest = (int16_t)read_memory16_signed(_address);                                            \
         }                                                                                          \
     }
 
-#define fast_write_memory(size, type, address, value)                                              \
+#define fast_write_memory(size, name, type, address, value)                                              \
     {                                                                                              \
-        u8 *map;                                                                                   \
-        u32 _address = (address) & ~(aligned_address_mask##size & 0x03);                           \
+        uint8_t *map;                                                                                   \
+        uint32_t _address = (address) & ~(aligned_address_mask##size & 0x03);                           \
         if (_address < 0x10000000)                                                                 \
         {                                                                                          \
-            memory_region_access_write_##type[_address >> 24]++;                                   \
-            memory_writes_##type++;                                                                \
+            memory_region_access_write_##name[_address >> 24]++;                                   \
+            memory_writes_##name++;                                                                \
         }                                                                                          \
                                                                                                    \
         if (((_address & aligned_address_mask##size) == 0) &&                                      \
             (map = memory_map_write[_address >> 15]))                                              \
         {                                                                                          \
-            *((type *)((u8 *)map + (_address & 0x7FFF))) = value;                                  \
+            *((type *)((uint8_t *)map + (_address & 0x7FFF))) = value;                                  \
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
@@ -976,8 +976,8 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 
 #define load_aligned32(address, dest)                                                              \
     {                                                                                              \
-        u32 _address = address;                                                                    \
-        u8 *map = memory_map_read[_address >> 15];                                                 \
+        uint32_t _address = address;                                                                    \
+        uint8_t *map = memory_map_read[_address >> 15];                                                 \
         if (_address < 0x10000000)                                                                 \
         {                                                                                          \
             memory_region_access_read_u32[_address >> 24]++;                                       \
@@ -995,8 +995,8 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 
 #define store_aligned32(address, value)                                                            \
     {                                                                                              \
-        u32 _address = address;                                                                    \
-        u8 *map = memory_map_write[_address >> 15];                                                \
+        uint32_t _address = address;                                                                    \
+        uint8_t *map = memory_map_write[_address >> 15];                                                \
         if (_address < 0x10000000)                                                                 \
         {                                                                                          \
             memory_region_access_write_u32[_address >> 24]++;                                      \
@@ -1014,21 +1014,21 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
         }                                                                                          \
     }
 
-#define load_memory_u8(address, dest) fast_read_memory(8, u8, address, dest)
+#define load_memory_u8(address, dest) fast_read_memory(8, u8, uint8_t, address, dest)
 
-#define load_memory_u16(address, dest) fast_read_memory(16, u16, address, dest)
+#define load_memory_u16(address, dest) fast_read_memory(16, u16, uint16_t, address, dest)
 
-#define load_memory_u32(address, dest) fast_read_memory(32, u32, address, dest)
+#define load_memory_u32(address, dest) fast_read_memory(32, u32, uint32_t, address, dest)
 
-#define load_memory_s8(address, dest) fast_read_memory(8, s8, address, dest)
+#define load_memory_s8(address, dest) fast_read_memory(8, s8, int8_t, address, dest)
 
 #define load_memory_s16(address, dest) fast_read_memory_s16(address, dest)
 
-#define store_memory_u8(address, value) fast_write_memory(8, u8, address, value)
+#define store_memory_u8(address, value) fast_write_memory(8, u8, uint8_t, address, value)
 
-#define store_memory_u16(address, value) fast_write_memory(16, u16, address, value)
+#define store_memory_u16(address, value) fast_write_memory(16, u16, uint16_t, address, value)
 
-#define store_memory_u32(address, value) fast_write_memory(32, u32, address, value)
+#define store_memory_u32(address, value) fast_write_memory(32, u32, uint32_t, address, value)
 
 #define no_op
 
@@ -1039,7 +1039,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define arm_access_memory_pc_preadjust_load()
 
 #define arm_access_memory_pc_preadjust_store()                                                     \
-    u32 reg_op = reg[rd];                                                                          \
+    uint32_t reg_op = reg[rd];                                                                          \
     if (rd == 15)                                                                                  \
     reg_op += 4
 
@@ -1055,7 +1055,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     {                                                                                              \
         arm_pc_offset(8);                                                                          \
         arm_data_trans_##off_type();                                                               \
-        u32 address = reg[rn] off_op;                                                              \
+        uint32_t address = reg[rn] off_op;                                                              \
         arm_access_memory_pc_preadjust_##access_type();                                            \
                                                                                                    \
         arm_pc_offset(-4);                                                                         \
@@ -1112,9 +1112,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define arm_block_memory(access_type, offset_type, writeback_type, s_bit)                          \
     {                                                                                              \
         arm_decode_block_trans();                                                                  \
-        u32 base = reg[rn];                                                                        \
-        u32 address = arm_block_memory_offset_##offset_type() & 0xFFFFFFFC;                        \
-        u32 i;                                                                                     \
+        uint32_t base = reg[rn];                                                                        \
+        uint32_t address = arm_block_memory_offset_##offset_type() & 0xFFFFFFFC;                        \
+        uint32_t i;                                                                                     \
                                                                                                    \
         arm_block_memory_writeback_##writeback_type();                                             \
                                                                                                    \
@@ -1137,7 +1137,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define arm_swap(type)                                                                             \
     {                                                                                              \
         arm_decode_swap();                                                                         \
-        u32 temp;                                                                                  \
+        uint32_t temp;                                                                                  \
         load_memory_##type(reg[rn], temp);                                                         \
         store_memory_##type(reg[rn], reg[rm]);                                                     \
         reg[rd] = temp;                                                                            \
@@ -1170,9 +1170,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_add(type, dest_reg, src_a, src_b)                                                    \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        const u32 _sa = src_a;                                                                     \
-        const u32 _sb = src_b;                                                                     \
-        u32 dest = _sa + _sb;                                                                      \
+        const uint32_t _sa = src_a;                                                                     \
+        const uint32_t _sb = src_b;                                                                     \
+        uint32_t dest = _sa + _sb;                                                                      \
         calculate_flags_add(dest, _sa, _sb);                                                       \
         reg[dest_reg] = dest;                                                                      \
         thumb_pc_offset(2);                                                                        \
@@ -1181,7 +1181,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_add_noflags(type, dest_reg, src_a, src_b)                                            \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 dest = (src_a) + (src_b);                                                              \
+        uint32_t dest = (src_a) + (src_b);                                                              \
         reg[dest_reg] = dest;                                                                      \
         thumb_pc_offset(2);                                                                        \
     }
@@ -1189,9 +1189,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_sub(type, dest_reg, src_a, src_b)                                                    \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        const u32 _sa = src_a;                                                                     \
-        const u32 _sb = src_b;                                                                     \
-        u32 dest = _sa - _sb;                                                                      \
+        const uint32_t _sa = src_a;                                                                     \
+        const uint32_t _sb = src_b;                                                                     \
+        uint32_t dest = _sa - _sb;                                                                      \
         calculate_flags_sub(dest, _sa, _sb);                                                       \
         reg[dest_reg] = dest;                                                                      \
         thumb_pc_offset(2);                                                                        \
@@ -1202,7 +1202,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_logic(type, dest_reg, expr)                                                          \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 dest = expr;                                                                           \
+        uint32_t dest = expr;                                                                           \
         calculate_flags_logic(dest);                                                               \
         reg[dest_reg] = dest;                                                                      \
         thumb_pc_offset(2);                                                                        \
@@ -1213,8 +1213,8 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 // Affects N/Z/C flags
 
 #define thumb_shift_lsl_reg()                                                                      \
-    u32 shift = reg[rs];                                                                           \
-    u32 dest = reg[rd];                                                                            \
+    uint32_t shift = reg[rs];                                                                           \
+    uint32_t dest = reg[rd];                                                                            \
     if (shift != 0)                                                                                \
     {                                                                                              \
         if (shift > 31)                                                                            \
@@ -1233,8 +1233,8 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define thumb_shift_lsr_reg()                                                                      \
-    u32 shift = reg[rs];                                                                           \
-    u32 dest = reg[rd];                                                                            \
+    uint32_t shift = reg[rs];                                                                           \
+    uint32_t dest = reg[rd];                                                                            \
     if (shift != 0)                                                                                \
     {                                                                                              \
         if (shift > 31)                                                                            \
@@ -1253,25 +1253,25 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define thumb_shift_asr_reg()                                                                      \
-    u32 shift = reg[rs];                                                                           \
-    u32 dest = reg[rd];                                                                            \
+    uint32_t shift = reg[rs];                                                                           \
+    uint32_t dest = reg[rd];                                                                            \
     if (shift != 0)                                                                                \
     {                                                                                              \
         if (shift > 31)                                                                            \
         {                                                                                          \
-            dest = (s32)dest >> 31;                                                                \
+            dest = (int32_t)dest >> 31;                                                                \
             c_flag = dest & 0x01;                                                                  \
         }                                                                                          \
         else                                                                                       \
         {                                                                                          \
             c_flag = (dest >> (shift - 1)) & 0x01;                                                 \
-            dest = (s32)dest >> shift;                                                             \
+            dest = (int32_t)dest >> shift;                                                             \
         }                                                                                          \
     }
 
 #define thumb_shift_ror_reg()                                                                      \
-    u32 shift = reg[rs];                                                                           \
-    u32 dest = reg[rd];                                                                            \
+    uint32_t shift = reg[rs];                                                                           \
+    uint32_t dest = reg[rd];                                                                            \
     if (shift != 0)                                                                                \
     {                                                                                              \
         c_flag = (dest >> (shift - 1)) & 0x01;                                                     \
@@ -1279,7 +1279,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define thumb_shift_lsl_imm()                                                                      \
-    u32 dest = reg[rs];                                                                            \
+    uint32_t dest = reg[rs];                                                                            \
     if (imm != 0)                                                                                  \
     {                                                                                              \
         c_flag = (dest >> (32 - imm)) & 0x01;                                                      \
@@ -1287,7 +1287,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define thumb_shift_lsr_imm()                                                                      \
-    u32 dest;                                                                                      \
+    uint32_t dest;                                                                                      \
     if (imm == 0)                                                                                  \
     {                                                                                              \
         dest = 0;                                                                                  \
@@ -1301,24 +1301,24 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     }
 
 #define thumb_shift_asr_imm()                                                                      \
-    u32 dest;                                                                                      \
+    uint32_t dest;                                                                                      \
     if (imm == 0)                                                                                  \
     {                                                                                              \
-        dest = (s32)reg[rs] >> 31;                                                                 \
+        dest = (int32_t)reg[rs] >> 31;                                                                 \
         c_flag = dest & 0x01;                                                                      \
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
         dest = reg[rs];                                                                            \
         c_flag = (dest >> (imm - 1)) & 0x01;                                                       \
-        dest = (s32)dest >> imm;                                                                   \
+        dest = (int32_t)dest >> imm;                                                                   \
     }
 
 #define thumb_shift_ror_imm()                                                                      \
-    u32 dest = reg[rs];                                                                            \
+    uint32_t dest = reg[rs];                                                                            \
     if (imm == 0)                                                                                  \
     {                                                                                              \
-        u32 old_c_flag = c_flag;                                                                   \
+        uint32_t old_c_flag = c_flag;                                                                   \
         c_flag = dest & 0x01;                                                                      \
         dest = (dest >> 1) | (old_c_flag << 31);                                                   \
     }                                                                                              \
@@ -1340,9 +1340,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_test_add(type, src_a, src_b)                                                         \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        const u32 _sa = src_a;                                                                     \
-        const u32 _sb = src_b;                                                                     \
-        u32 dest = _sa + _sb;                                                                      \
+        const uint32_t _sa = src_a;                                                                     \
+        const uint32_t _sb = src_b;                                                                     \
+        uint32_t dest = _sa + _sb;                                                                      \
         calculate_flags_add(dest, src_a, src_b);                                                   \
         thumb_pc_offset(2);                                                                        \
     }
@@ -1350,9 +1350,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_test_sub(type, src_a, src_b)                                                         \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        const u32 _sa = src_a;                                                                     \
-        const u32 _sb = src_b;                                                                     \
-        u32 dest = _sa - _sb;                                                                      \
+        const uint32_t _sa = src_a;                                                                     \
+        const uint32_t _sb = src_b;                                                                     \
+        uint32_t dest = _sa - _sb;                                                                      \
         calculate_flags_sub(dest, src_a, src_b);                                                   \
         thumb_pc_offset(2);                                                                        \
     }
@@ -1360,7 +1360,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 #define thumb_test_logic(type, expr)                                                               \
     {                                                                                              \
         thumb_decode_##type();                                                                     \
-        u32 dest = expr;                                                                           \
+        uint32_t dest = expr;                                                                           \
         calculate_flags_logic(dest);                                                               \
         thumb_pc_offset(2);                                                                        \
     }
@@ -1369,7 +1369,7 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
     {                                                                                              \
         thumb_pc_offset(4);                                                                        \
         thumb_decode_hireg_op();                                                                   \
-        u32 dest = expr;                                                                           \
+        uint32_t dest = expr;                                                                           \
         thumb_pc_offset(-2);                                                                       \
         if (rd == 15)                                                                              \
         {                                                                                          \
@@ -1423,11 +1423,11 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 
 #define thumb_block_memory(access_type, pre_op, post_op, base_reg)                                 \
     {                                                                                              \
-        u32 i;                                                                                     \
-        u32 offset = 0;                                                                            \
+        uint32_t i;                                                                                     \
+        uint32_t offset = 0;                                                                            \
         thumb_decode_rlist();                                                                      \
         using_register(thumb, base_reg, memory_base);                                              \
-        u32 address = reg[base_reg] & ~0x03;                                                       \
+        uint32_t address = reg[base_reg] & ~0x03;                                                       \
         thumb_block_address_preadjust_##pre_op();                                                  \
                                                                                                    \
         for (i = 0; i < 8; i++)                                                                    \
@@ -1464,9 +1464,9 @@ const u32 psr_masks[16] = {0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF, 0x00F
 // reg_mode[new_mode][6]. When swapping to/from FIQ retire/load reg[8]
 // through reg[14] to/from reg_mode[MODE_FIQ][0] through reg_mode[MODE_FIQ][6].
 
-u32 reg_mode[7][7];
+uint32_t reg_mode[7][7];
 
-u32 cpu_modes[32] = {MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID,   MODE_INVALID,
+uint32_t cpu_modes[32] = {MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID,   MODE_INVALID,
                      MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID,   MODE_INVALID,
                      MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID,   MODE_INVALID,
                      MODE_INVALID, MODE_USER,    MODE_FIQ,     MODE_IRQ,       MODE_SUPERVISOR,
@@ -1474,14 +1474,14 @@ u32 cpu_modes[32] = {MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID,   M
                      MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_UNDEFINED, MODE_INVALID,
                      MODE_INVALID, MODE_USER};
 
-u32 cpu_modes_cpsr[7] = {0x10, 0x11, 0x12, 0x13, 0x17, 0x1B, 0x1F};
+uint32_t cpu_modes_cpsr[7] = {0x10, 0x11, 0x12, 0x13, 0x17, 0x1B, 0x1F};
 
 // When switching modes set spsr[new_mode] to cpsr. Modifying PC as the
 // target of a data proc instruction will set cpsr to spsr[cpu_mode].
 
-u32 initial_reg[64];
-u32 *reg = initial_reg;
-u32 spsr[6];
+uint32_t initial_reg[64];
+uint32_t *reg = initial_reg;
+uint32_t spsr[6];
 
 // ARM/Thumb mode is stored in the flags directly, this is simpler than
 // shadowing it since it has a constant 1bit represenation.
@@ -1798,7 +1798,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             else                                                                                   \
             {                                                                                      \
                 /* UMULL rd, rm, rs */                                                             \
-                arm_multiply_long(no_op, no, u);                                                   \
+                arm_multiply_long(no_op, no, uint);                                                   \
             }                                                                                      \
         }                                                                                          \
         else                                                                                       \
@@ -1815,7 +1815,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             {                                                                                      \
             case 0:                                                                                \
                 /* UMULLS rdlo, rdhi, rm, rs */                                                    \
-                arm_multiply_long(no_op, yes, u);                                                  \
+                arm_multiply_long(no_op, yes, uint);                                                  \
                 break;                                                                             \
                                                                                                    \
             case 1:                                                                                \
@@ -1852,7 +1852,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             else                                                                                   \
             {                                                                                      \
                 /* UMLAL rd, rm, rs */                                                             \
-                arm_multiply_long(arm_multiply_long_addop(u), no, u);                              \
+                arm_multiply_long(arm_multiply_long_addop(uint), no, uint);                              \
             }                                                                                      \
         }                                                                                          \
         else                                                                                       \
@@ -1869,7 +1869,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             {                                                                                      \
             case 0:                                                                                \
                 /* UMLALS rdlo, rdhi, rm, rs */                                                    \
-                arm_multiply_long(arm_multiply_long_addop(u), yes, u);                             \
+                arm_multiply_long(arm_multiply_long_addop(uint), yes, uint);                             \
                 break;                                                                             \
                                                                                                    \
             case 1:                                                                                \
@@ -1906,7 +1906,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             else                                                                                   \
             {                                                                                      \
                 /* SMULL rd, rm, rs */                                                             \
-                arm_multiply_long(no_op, no, s);                                                   \
+                arm_multiply_long(no_op, no, int);                                                   \
             }                                                                                      \
         }                                                                                          \
         else                                                                                       \
@@ -1923,7 +1923,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             {                                                                                      \
             case 0:                                                                                \
                 /* SMULLS rdlo, rdhi, rm, rs */                                                    \
-                arm_multiply_long(no_op, yes, s);                                                  \
+                arm_multiply_long(no_op, yes, int);                                                  \
                 break;                                                                             \
                                                                                                    \
             case 1:                                                                                \
@@ -1960,7 +1960,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             else                                                                                   \
             {                                                                                      \
                 /* SMLAL rd, rm, rs */                                                             \
-                arm_multiply_long(arm_multiply_long_addop(s), no, s);                              \
+                arm_multiply_long(arm_multiply_long_addop(int), no, int);                              \
             }                                                                                      \
         }                                                                                          \
         else                                                                                       \
@@ -1977,7 +1977,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             {                                                                                      \
             case 0:                                                                                \
                 /* SMLALS rdlo, rdhi, rm, rs */                                                    \
-                arm_multiply_long(arm_multiply_long_addop(s), yes, s);                             \
+                arm_multiply_long(arm_multiply_long_addop(int), yes, int);                             \
                 break;                                                                             \
                                                                                                    \
             case 1:                                                                                \
@@ -2064,7 +2064,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
             {                                                                                      \
                 /* BX rn */                                                                        \
                 arm_decode_branchx();                                                              \
-                u32 src = reg[rn];                                                                 \
+                uint32_t src = reg[rn];                                                                 \
                 if (src & 0x01)                                                                    \
                 {                                                                                  \
                     src -= 1;                                                                      \
@@ -3036,7 +3036,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
     case 0xF0 ... 0xFF:                                                                            \
     {                                                                                              \
         /* SWI comment */                                                                          \
-        u32 swi_comment = opcode & 0x00FFFFFF;                                                     \
+        uint32_t swi_comment = opcode & 0x00FFFFFF;                                                     \
                                                                                                    \
         switch (swi_comment >> 16)                                                                 \
         {                                                                                          \
@@ -3370,9 +3370,9 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
         {                                                                                          \
             thumb_pc_offset(4);                                                                    \
             thumb_decode_hireg_op();                                                               \
-            u32 _sa = reg[rd];                                                                     \
-            u32 _sb = reg[rs];                                                                     \
-            u32 dest = _sa - _sb;                                                                  \
+            uint32_t _sa = reg[rd];                                                                     \
+            uint32_t _sb = reg[rs];                                                                     \
+            uint32_t dest = _sa - _sb;                                                                  \
             thumb_pc_offset(-2);                                                                   \
             calculate_flags_sub(dest, _sa, _sb);                                                   \
         }                                                                                          \
@@ -3387,7 +3387,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
         /* BX rs */                                                                                \
         {                                                                                          \
             thumb_decode_hireg_op();                                                               \
-            u32 src;                                                                               \
+            uint32_t src;                                                                               \
             thumb_pc_offset(4);                                                                    \
             src = reg[rs];                                                                         \
             if (src & 0x01)                                                                        \
@@ -3862,7 +3862,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
     case 0xDF:                                                                                     \
     {                                                                                              \
         /* SWI comment */                                                                          \
-        u32 swi_comment = opcode & 0xFF;                                                           \
+        uint32_t swi_comment = opcode & 0xFF;                                                           \
                                                                                                    \
         switch (swi_comment)                                                                       \
         {                                                                                          \
@@ -3883,7 +3883,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
     {                                                                                              \
         /* B label */                                                                              \
         thumb_decode_branch();                                                                     \
-        thumb_pc_offset_update(((s32)(offset << 21) >> 20) + 4);                                   \
+        thumb_pc_offset_update(((int32_t)(offset << 21) >> 20) + 4);                                   \
         break;                                                                                     \
     }                                                                                              \
                                                                                                    \
@@ -3891,7 +3891,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
     {                                                                                              \
         /* (low word) BL label */                                                                  \
         thumb_decode_branch();                                                                     \
-        reg[REG_LR] = pc + 4 + ((s32)(offset << 21) >> 9);                                         \
+        reg[REG_LR] = pc + 4 + ((int32_t)(offset << 21) >> 9);                                         \
         thumb_pc_offset(2);                                                                        \
         break;                                                                                     \
     }                                                                                              \
@@ -3900,7 +3900,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
     {                                                                                              \
         /* (high word) BL label */                                                                 \
         thumb_decode_branch();                                                                     \
-        u32 lr = (pc + 2) | 0x01;                                                                  \
+        uint32_t lr = (pc + 2) | 0x01;                                                                  \
         pc = reg[REG_LR] + (offset * 2);                                                           \
         reg[REG_LR] = lr;                                                                          \
         reg[REG_PC] = pc;                                                                          \
@@ -3910,7 +3910,7 @@ char *cpu_mode_names[] = {"user", "irq", "fiq", "svsr", "abrt", "undf", "invd"};
 
 void print_arm_registers()
 {
-    u32 i, i2, i3;
+    uint32_t i, i2, i3;
 
     for (i = 0, i3 = 0; i < 4; i++)
     {
@@ -3937,7 +3937,7 @@ void print_arm_instruction()
 
 void print_flags()
 {
-    u32 cpsr = reg[REG_CPSR];
+    uint32_t cpsr = reg[REG_CPSR];
     debug_screen_newline(1);
     debug_screen_printf(" N: %d  Z: %d  C: %d  V: %d  CPSR: %08x  SPSR: %08x  mode: %s",
                         (cpsr >> 31) & 0x01, (cpsr >> 30) & 0x01, (cpsr >> 29) & 0x01,
@@ -3946,11 +3946,11 @@ void print_flags()
     debug_screen_newline(2);
 }
 
-const u32 stack_print_lines = 2;
+const uint32_t stack_print_lines = 2;
 
 void print_stack()
 {
-    u32 i, i2, i3;
+    uint32_t i, i2, i3;
 
     debug_screen_printf("Stack:");
     debug_screen_newline(1);
@@ -3968,14 +3968,14 @@ void print_stack()
     debug_screen_newline(1);
 }
 
-u32 instruction_count = 0;
+uint32_t instruction_count = 0;
 
-u32 output_field = 0;
-const u32 num_output_fields = 2;
+uint32_t output_field = 0;
+const uint32_t num_output_fields = 2;
 
-u32 last_instruction = 0;
+uint32_t last_instruction = 0;
 
-u32 in_interrupt = 0;
+uint32_t in_interrupt = 0;
 
 void debug_on()
 {
@@ -3989,10 +3989,10 @@ void debug_off(debug_state new_debug_state)
     debug_screen_end();
 }
 
-void function_cc step_debug(u32 pc, u32 cycles)
+void function_cc step_debug(uint32_t pc, uint32_t cycles)
 {
 /*
-    u32 thumb = 0;
+    uint32_t thumb = 0;
 
     reg[REG_PC] = pc;
 
@@ -4061,7 +4061,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
 
     if ((current_debug_state == STEP) || (current_debug_state == STEP_RUN))
     {
-        u32 key = 0;
+        uint32_t key = 0;
 
         pthread_mutex_lock(&snd_mutex);
         SDL_PauseAudio(1);
@@ -4186,7 +4186,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
         case 'a':
         {
             //char current_savestate_filename[512];
-            //u16 *current_screen = copy_screen();
+            //uint16_t *current_screen = copy_screen();
             //get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
             //save_state(current_savestate_filename, current_screen);
             //free(current_screen);
@@ -4214,7 +4214,7 @@ void function_cc step_debug(u32 pc, u32 cycles)
 
 void set_cpu_mode(cpu_mode_type new_mode)
 {
-    u32 i;
+    uint32_t i;
     cpu_mode_type cpu_mode = reg[CPU_MODE];
 
     if (cpu_mode != new_mode)
@@ -4274,20 +4274,20 @@ void raise_interrupt(irq_type irq_raised)
     }
 }
 
-void execute_arm(u32 cycles)
+void execute_arm(uint32_t cycles)
 {
-    u32 pc = reg[REG_PC];
-    u32 opcode;
-    u32 condition;
-    u32 n_flag, z_flag, c_flag, v_flag;
-    u32 pc_region = (pc >> 15);
-    u8 *pc_address_block = memory_map_read[pc_region];
-    u32 new_pc_region;
-    s32 cycles_remaining;
-    u32 cycles_per_instruction = global_cycles_per_instruction;
+    uint32_t pc = reg[REG_PC];
+    uint32_t opcode;
+    uint32_t condition;
+    uint32_t n_flag, z_flag, c_flag, v_flag;
+    uint32_t pc_region = (pc >> 15);
+    uint8_t *pc_address_block = memory_map_read[pc_region];
+    uint32_t new_pc_region;
+    int32_t cycles_remaining;
+    uint32_t cycles_per_instruction = global_cycles_per_instruction;
     cpu_alert_type cpu_alert;
 
-    u32 old_pc;
+    uint32_t old_pc;
 
     if (pc_address_block == NULL)
         pc_address_block = load_gamepak_page(pc_region & 0x3FF);
@@ -4354,7 +4354,7 @@ void execute_arm(u32 cycles)
 
 void init_cpu()
 {
-    u32 i;
+    uint32_t i;
 
     for (i = 0; i < 16; i++)
     {
@@ -4374,9 +4374,9 @@ void init_cpu()
     reg_mode[MODE_SUPERVISOR][5] = 0x03007FE0;
 }
 
-void move_reg(u32 *new_reg)
+void move_reg(uint32_t *new_reg)
 {
-    u32 i;
+    uint32_t i;
 
     for (i = 0; i < 32; i++)
     {

@@ -40,7 +40,7 @@
 */
 
 /* Font character bitmap data. */
-static u16 _font_bits[2230] = {
+static uint16_t _font_bits[2230] = {
     /* Character 0 (0x00):
        width 6
        +------+

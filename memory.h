@@ -64,10 +64,10 @@ typedef enum
 
 typedef struct
 {
-    u32 dma_channel;
-    u32 source_address;
-    u32 dest_address;
-    u32 length;
+    uint32_t dma_channel;
+    uint32_t source_address;
+    uint32_t dest_address;
+    uint32_t length;
     dma_repeat_type repeat_type;
     dma_ds_type direct_sound_channel;
     dma_increment_type source_direction;
@@ -153,66 +153,66 @@ typedef enum
     FLASH_MANUFACTURER_SST = 0xBF
 } flash_manufacturer_id_type;
 
-u8 function_cc read_memory8(u32 address);
-u32 function_cc read_memory16(u32 address);
-u16 function_cc read_memory16_signed(u32 address);
-u32 function_cc read_memory32(u32 address);
-cpu_alert_type function_cc write_memory8(u32 address, u8 value);
-cpu_alert_type function_cc write_memory16(u32 address, u16 value);
-cpu_alert_type function_cc write_memory32(u32 address, u32 value);
+uint8_t function_cc read_memory8(uint32_t address);
+uint32_t function_cc read_memory16(uint32_t address);
+uint16_t function_cc read_memory16_signed(uint32_t address);
+uint32_t function_cc read_memory32(uint32_t address);
+cpu_alert_type function_cc write_memory8(uint32_t address, uint8_t value);
+cpu_alert_type function_cc write_memory16(uint32_t address, uint16_t value);
+cpu_alert_type function_cc write_memory32(uint32_t address, uint32_t value);
 
-extern u8 *memory_regions[16];
-extern u32 memory_limits[16];
+extern uint8_t *memory_regions[16];
+extern uint32_t memory_limits[16];
 
 /* EDIT: Shouldn't this be extern ?! */
-extern u32 waitstate_cycles_sequential[16][3];
+extern uint32_t waitstate_cycles_sequential[16][3];
 
-extern u32 gamepak_size;
+extern uint32_t gamepak_size;
 extern char gamepak_title[13];
 extern char gamepak_code[5];
 extern char gamepak_maker[3];
 extern char gamepak_filename[512];
 
 cpu_alert_type dma_transfer(dma_transfer_type *dma);
-u8 *memory_region(u32 address, u32 *memory_limit);
-u32 load_gamepak(char *name);
-u32 load_backup(char *name);
-s32 load_bios(char *name);
+uint8_t *memory_region(uint32_t address, uint32_t *memory_limit);
+uint32_t load_gamepak(char *name);
+uint32_t load_backup(char *name);
+int32_t load_bios(char *name);
 void update_backup();
 void update_backup_force();
 void init_memory();
 void init_gamepak_buffer();
 void bios_region_read_allow();
 void bios_region_read_protect();
-u8 *load_gamepak_page(u32 physical_index);
+uint8_t *load_gamepak_page(uint32_t physical_index);
 void memory_write_mem_savestate(file_tag_type savestate_file);
 void memory_read_savestate(file_tag_type savestate_file);
 void load_state(char *savestate_filename);
-void save_state(char *savestate_filename, u16 *screen_capture);
+void save_state(char *savestate_filename, uint16_t *screen_capture);
 
-extern u8 *gamepak_rom;
-extern u32 gamepak_ram_buffer_size;
-extern u32 oam_update;
-extern u32 gbc_sound_update;
-extern u32 gbc_sound_wave_update;
+extern uint8_t *gamepak_rom;
+extern uint32_t gamepak_ram_buffer_size;
+extern uint32_t oam_update;
+extern uint32_t gbc_sound_update;
+extern uint32_t gbc_sound_wave_update;
 extern dma_transfer_type dma[4];
 
-extern u8 *write_mem_ptr;
+extern uint8_t *write_mem_ptr;
 
-extern u16 palette_ram[512];
-extern u16 oam_ram[512];
-extern u16 palette_ram_converted[512];
-extern u16 io_registers[1024 * 16];
-extern u8 ewram[1024 * 256 * 2];
-extern u8 iwram[1024 * 32 * 2];
-extern u8 vram[1024 * 96 * 2];
+extern uint16_t palette_ram[512];
+extern uint16_t oam_ram[512];
+extern uint16_t palette_ram_converted[512];
+extern uint16_t io_registers[1024 * 16];
+extern uint8_t ewram[1024 * 256 * 2];
+extern uint8_t iwram[1024 * 32 * 2];
+extern uint8_t vram[1024 * 96 * 2];
 
-extern u8 bios_rom[1024 * 32];
-extern u32 bios_read_protect;
+extern uint8_t bios_rom[1024 * 32];
+extern uint32_t bios_read_protect;
 
-extern u8 *memory_map_read[8 * 1024];
-extern u32 *reg;
-extern u8 *memory_map_write[8 * 1024];
+extern uint8_t *memory_map_read[8 * 1024];
+extern uint32_t *reg;
+extern uint8_t *memory_map_write[8 * 1024];
 
 extern flash_device_id_type flash_device_id;
 

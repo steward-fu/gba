@@ -106,33 +106,33 @@ typedef enum
 } translation_region_type;
 
 extern debug_state current_debug_state;
-extern u32 instruction_count;
-extern u32 last_instruction;
+extern uint32_t instruction_count;
+extern uint32_t last_instruction;
 
-void execute_arm(u32 cycles);
+void execute_arm(uint32_t cycles);
 void raise_interrupt(irq_type irq_raised);
 void set_cpu_mode(cpu_mode_type new_mode);
 
 void debug_on();
 void debug_off(debug_state new_debug_state);
 
-u32 function_cc execute_load_u8(u32 address);
-u32 function_cc execute_load_u16(u32 address);
-u32 function_cc execute_load_u32(u32 address);
-u32 function_cc execute_load_s8(u32 address);
-u32 function_cc execute_load_s16(u32 address);
-void function_cc execute_store_u8(u32 address, u32 source);
-void function_cc execute_store_u16(u32 address, u32 source);
-void function_cc execute_store_u32(u32 address, u32 source);
-u32 function_cc execute_arm_translate(u32 cycles);
+uint32_t function_cc execute_load_u8(uint32_t address);
+uint32_t function_cc execute_load_u16(uint32_t address);
+uint32_t function_cc execute_load_u32(uint32_t address);
+uint32_t function_cc execute_load_s8(uint32_t address);
+uint32_t function_cc execute_load_s16(uint32_t address);
+void function_cc execute_store_u8(uint32_t address, uint32_t source);
+void function_cc execute_store_u16(uint32_t address, uint32_t source);
+void function_cc execute_store_u32(uint32_t address, uint32_t source);
+uint32_t function_cc execute_arm_translate(uint32_t cycles);
 void init_translater();
 void cpu_write_mem_savestate(file_tag_type savestate_file);
 void cpu_read_savestate(file_tag_type savestate_file);
 
-u8 function_cc *block_lookup_address_arm(u32 pc);
-u8 function_cc *block_lookup_address_thumb(u32 pc);
-s32 translate_block_arm(u32 pc, translation_region_type translation_region, u32 smc_enable);
-s32 translate_block_thumb(u32 pc, translation_region_type translation_region, u32 smc_enable);
+uint8_t function_cc *block_lookup_address_arm(uint32_t pc);
+uint8_t function_cc *block_lookup_address_thumb(uint32_t pc);
+int32_t translate_block_arm(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
+int32_t translate_block_thumb(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 
 #ifdef PSP_BUILD
 
@@ -150,61 +150,61 @@ s32 translate_block_thumb(u32 pc, translation_region_type translation_region, u3
 
 #endif
 
-extern u8 rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
-extern u8 ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
-extern u8 bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
-extern u8 *rom_translation_ptr;
-extern u8 *ram_translation_ptr;
-extern u8 *bios_translation_ptr;
+extern uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
+extern uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
+extern uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
+extern uint8_t *rom_translation_ptr;
+extern uint8_t *ram_translation_ptr;
+extern uint8_t *bios_translation_ptr;
 
 #define MAX_TRANSLATION_GATES 8
 
-extern u32 idle_loop_target_pc;
-extern u32 force_pc_update_target;
-extern u32 iwram_stack_optimize;
-extern u32 allow_smc_ram_u8;
-extern u32 allow_smc_ram_u16;
-extern u32 allow_smc_ram_u32;
-extern u32 direct_map_vram;
-extern u32 translation_gate_targets;
-extern u32 translation_gate_target_pc[MAX_TRANSLATION_GATES];
+extern uint32_t idle_loop_target_pc;
+extern uint32_t force_pc_update_target;
+extern uint32_t iwram_stack_optimize;
+extern uint32_t allow_smc_ram_u8;
+extern uint32_t allow_smc_ram_u16;
+extern uint32_t allow_smc_ram_u32;
+extern uint32_t direct_map_vram;
+extern uint32_t translation_gate_targets;
+extern uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
 
-extern u32 in_interrupt;
+extern uint32_t in_interrupt;
 
 #define ROM_BRANCH_HASH_SIZE (1024 * 64)
 
 /* EDIT: Shouldn't this be extern ?! */
-extern u32 *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
+extern uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
 
 void flush_translation_cache_rom();
 void flush_translation_cache_ram();
 void flush_translation_cache_bios();
 void dump_translation_cache();
 
-extern u32 reg_mode[7][7];
-extern u32 spsr[6];
+extern uint32_t reg_mode[7][7];
+extern uint32_t spsr[6];
 
-extern u32 cpu_modes[32];
-extern const u32 psr_masks[16];
+extern uint32_t cpu_modes[32];
+extern const uint32_t psr_masks[16];
 
-extern u32 breakpoint_value;
+extern uint32_t breakpoint_value;
 
-extern u32 memory_region_access_read_u8[16];
-extern u32 memory_region_access_read_s8[16];
-extern u32 memory_region_access_read_u16[16];
-extern u32 memory_region_access_read_s16[16];
-extern u32 memory_region_access_read_u32[16];
-extern u32 memory_region_access_write_u8[16];
-extern u32 memory_region_access_write_u16[16];
-extern u32 memory_region_access_write_u32[16];
-extern u32 memory_reads_u8;
-extern u32 memory_reads_s8;
-extern u32 memory_reads_u16;
-extern u32 memory_reads_s16;
-extern u32 memory_reads_u32;
-extern u32 memory_writes_u8;
-extern u32 memory_writes_u16;
-extern u32 memory_writes_u32;
+extern uint32_t memory_region_access_read_u8[16];
+extern uint32_t memory_region_access_read_s8[16];
+extern uint32_t memory_region_access_read_u16[16];
+extern uint32_t memory_region_access_read_s16[16];
+extern uint32_t memory_region_access_read_u32[16];
+extern uint32_t memory_region_access_write_u8[16];
+extern uint32_t memory_region_access_write_u16[16];
+extern uint32_t memory_region_access_write_u32[16];
+extern uint32_t memory_reads_u8;
+extern uint32_t memory_reads_s8;
+extern uint32_t memory_reads_u16;
+extern uint32_t memory_reads_s16;
+extern uint32_t memory_reads_u32;
+extern uint32_t memory_writes_u8;
+extern uint32_t memory_writes_u16;
+extern uint32_t memory_writes_u32;
 
 void init_cpu();
 void move_reg();

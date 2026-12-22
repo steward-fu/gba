@@ -43,11 +43,11 @@ int SDL_ChangeShaderCode(const char *n);
 #define COLOR_FRAMESKIP_BAR color16(15, 31, 31)
 #define COLOR_HELP_TEXT color16(16, 40, 24)
 
-u32 savestate_slot = 0;
+uint32_t savestate_slot = 0;
 
 void get_savestate_snapshot(char *savestate_filename)
 {
-    u16 snapshot_buffer[240 * 160];
+    uint16_t snapshot_buffer[240 * 160];
     char savestate_timestamp_string[80];
 
     file_open(savestate_file, savestate_filename, read);
@@ -83,18 +83,12 @@ void get_savestate_snapshot(char *savestate_filename)
     blit_to_screen(snapshot_buffer, 240, 160, 230, 40);
 }
 
-void get_savestate_filename_noshot(u32 slot, char *name_buffer)
+void get_savestate_filename(uint32_t slot, char *name_buffer)
 {
     char savestate_ext[16];
 
     sprintf(savestate_ext, "%d.svs", slot);
     make_rpath(name_buffer, 512, savestate_ext);
-}
-
-void get_savestate_filename(u32 slot, char *name_buffer)
-{
-    get_savestate_filename_noshot(slot, name_buffer);
-    get_savestate_snapshot(name_buffer);
 }
 
 static int trigger_key(uint32_t key)
@@ -166,7 +160,7 @@ uint32_t update_input(void)
                 uint16_t *current_screen = copy_screen();
 
                 show_qsave_info = 100;
-                get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
+                get_savestate_filename(savestate_slot, current_savestate_filename);
                 save_state(current_savestate_filename, current_screen);
                 free(current_screen);
             }
@@ -174,7 +168,7 @@ uint32_t update_input(void)
                 char current_savestate_filename[512] = { 0 };
 
                 show_qload_info = 100;
-                get_savestate_filename_noshot(savestate_slot, current_savestate_filename);
+                get_savestate_filename(savestate_slot, current_savestate_filename);
                 load_state(current_savestate_filename);
                 return 1;
             }

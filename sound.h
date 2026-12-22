@@ -25,12 +25,12 @@
 #define GBA_XTAL 16777216.0f
 #define GBA_60HZ_RATE 16853760.0f /* 228*(272+960)*60 */
 
-#if !defined(PSP_BUILD) && !defined(POLLUX_BUILD)
+//#if !defined(PSP_BUILD) && !defined(POLLUX_BUILD)
 // run GBA at 60Hz (~0.5% faster) to better match host display
-#define GBC_BASE_RATE GBA_60HZ_RATE
-#else
+//#define GBC_BASE_RATE GBA_60HZ_RATE
+//#else
 #define GBC_BASE_RATE GBA_XTAL
-#endif
+//#endif
 
 typedef enum
 {
@@ -48,16 +48,16 @@ typedef enum
 
 typedef struct
 {
-    s8 fifo[32];
-    u32 fifo_base;
-    u32 fifo_top;
+    int8_t fifo[32];
+    uint32_t fifo_base;
+    uint32_t fifo_top;
     fixed8_24 fifo_fractional;
     // The + 1 is to give some extra room for linear interpolation
     // when wrapping around.
-    u32 buffer_index;
+    uint32_t buffer_index;
     direct_sound_status_type status;
     direct_sound_volume_type volume;
-    u32 last_cpu_ticks;
+    uint32_t last_cpu_ticks;
 } direct_sound_struct;
 
 typedef enum
@@ -70,59 +70,59 @@ typedef enum
 
 typedef struct
 {
-    u32 rate;
+    uint32_t rate;
     fixed16_16 frequency_step;
     fixed16_16 sample_index;
     fixed16_16 tick_counter;
-    u32 total_volume;
-    u32 envelope_initial_volume;
-    u32 envelope_volume;
-    u32 envelope_direction;
-    u32 envelope_status;
-    u32 envelope_step;
-    u32 envelope_ticks;
-    u32 envelope_initial_ticks;
-    u32 sweep_status;
-    u32 sweep_direction;
-    u32 sweep_ticks;
-    u32 sweep_initial_ticks;
-    u32 sweep_shift;
-    u32 length_status;
-    u32 length_ticks;
-    u32 noise_type;
-    u32 wave_type;
-    u32 wave_bank;
-    u32 wave_volume;
+    uint32_t total_volume;
+    uint32_t envelope_initial_volume;
+    uint32_t envelope_volume;
+    uint32_t envelope_direction;
+    uint32_t envelope_status;
+    uint32_t envelope_step;
+    uint32_t envelope_ticks;
+    uint32_t envelope_initial_ticks;
+    uint32_t sweep_status;
+    uint32_t sweep_direction;
+    uint32_t sweep_ticks;
+    uint32_t sweep_initial_ticks;
+    uint32_t sweep_shift;
+    uint32_t length_status;
+    uint32_t length_ticks;
+    uint32_t noise_type;
+    uint32_t wave_type;
+    uint32_t wave_bank;
+    uint32_t wave_volume;
     gbc_sound_status_type status;
-    u32 active_flag;
-    u32 master_enable;
-    s8 *sample_data;
+    uint32_t active_flag;
+    uint32_t master_enable;
+    int8_t *sample_data;
 } gbc_sound_struct;
 
 extern direct_sound_struct direct_sound_channel[2];
 extern gbc_sound_struct gbc_sound_channel[4];
-extern s8 square_pattern_duty[4][8];
-extern u32 gbc_sound_master_volume_left;
-extern u32 gbc_sound_master_volume_right;
-extern u32 gbc_sound_master_volume;
-extern u32 gbc_sound_buffer_index;
-extern u32 gbc_sound_last_cpu_ticks;
+extern int8_t square_pattern_duty[4][8];
+extern uint32_t gbc_sound_master_volume_left;
+extern uint32_t gbc_sound_master_volume_right;
+extern uint32_t gbc_sound_master_volume;
+extern uint32_t gbc_sound_buffer_index;
+extern uint32_t gbc_sound_last_cpu_ticks;
 
-extern u32 sound_frequency;
-extern u32 sound_on;
+extern uint32_t sound_frequency;
+extern uint32_t sound_on;
 
-extern u32 global_enable_audio;
-extern u32 enable_low_pass_filter;
-extern u32 audio_buffer_size_number;
+extern uint32_t global_enable_audio;
+extern uint32_t enable_low_pass_filter;
+extern uint32_t audio_buffer_size_number;
 
 extern SDL_mutex *sound_mutex;
 
-void sound_timer_queue8(u32 channel, u8 value);
-void sound_timer_queue16(u32 channel, u16 value);
-void sound_timer_queue32(u32 channel, u32 value);
-void sound_timer(fixed8_24 frequency_step, u32 channel);
-void sound_reset_fifo(u32 channel);
-void update_gbc_sound(u32 cpu_ticks);
+void sound_timer_queue8(uint32_t channel, uint8_t value);
+void sound_timer_queue16(uint32_t channel, uint16_t value);
+void sound_timer_queue32(uint32_t channel, uint32_t value);
+void sound_timer(fixed8_24 frequency_step, uint32_t channel);
+void sound_reset_fifo(uint32_t channel);
+void update_gbc_sound(uint32_t cpu_ticks);
 void init_sound(int need_reset);
 void sound_write_mem_savestate(file_tag_type savestate_file);
 void sound_read_savestate(file_tag_type savestate_file);
@@ -131,8 +131,8 @@ void sound_read_savestate(file_tag_type savestate_file);
 
 #define gbc_sound_tone_control_low(channel, address)                                               \
     {                                                                                              \
-        u32 initial_volume = (value >> 12) & 0x0F;                                                 \
-        u32 envelope_ticks = ((value >> 8) & 0x07) * 4;                                            \
+        uint32_t initial_volume = (value >> 12) & 0x0F;                                                 \
+        uint32_t envelope_ticks = ((value >> 8) & 0x07) * 4;                                            \
         gbc_sound_channel[channel].length_ticks = 64 - (value & 0x3F);                             \
         gbc_sound_channel[channel].sample_data = square_pattern_duty[(value >> 6) & 0x03];         \
         gbc_sound_channel[channel].envelope_direction = (value >> 11) & 0x01;                      \
@@ -148,7 +148,7 @@ void sound_read_savestate(file_tag_type savestate_file);
 
 #define gbc_sound_tone_control_high(channel, address)                                              \
     {                                                                                              \
-        u32 rate = value & 0x7FF;                                                                  \
+        uint32_t rate = value & 0x7FF;                                                                  \
         gbc_sound_channel[channel].rate = rate;                                                    \
         gbc_sound_channel[channel].frequency_step =                                                \
             float_to_fp16_16(((131072.0 / (2048 - rate)) * 8.0) / sound_frequency);                \
@@ -169,7 +169,7 @@ void sound_read_savestate(file_tag_type savestate_file);
 
 #define gbc_sound_tone_control_sweep()                                                             \
     {                                                                                              \
-        u32 sweep_ticks = ((value >> 4) & 0x07) * 2;                                               \
+        uint32_t sweep_ticks = ((value >> 4) & 0x07) * 2;                                               \
         gbc_sound_channel[0].sweep_shift = value & 0x07;                                           \
         gbc_sound_channel[0].sweep_direction = (value >> 3) & 0x01;                                \
         gbc_sound_channel[0].sweep_status = (value != 8);                                          \
@@ -196,7 +196,7 @@ void sound_read_savestate(file_tag_type savestate_file);
         address16(io_registers, 0x70) = value;                                                     \
     }
 
-static u32 gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
+static uint32_t gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
 
 #define gbc_sound_tone_control_low_wave()                                                          \
     {                                                                                              \
@@ -215,7 +215,7 @@ static u32 gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
 
 #define gbc_sound_tone_control_high_wave()                                                         \
     {                                                                                              \
-        u32 rate = value & 0x7FF;                                                                  \
+        uint32_t rate = value & 0x7FF;                                                                  \
         gbc_sound_channel[2].rate = rate;                                                          \
         gbc_sound_channel[2].frequency_step =                                                      \
             float_to_fp16_16((2097152.0 / (2048 - rate)) / sound_frequency);                       \
@@ -231,8 +231,8 @@ static u32 gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
 
 #define gbc_sound_noise_control()                                                                  \
     {                                                                                              \
-        u32 dividing_ratio = value & 0x07;                                                         \
-        u32 frequency_shift = (value >> 4) & 0x0F;                                                 \
+        uint32_t dividing_ratio = value & 0x07;                                                         \
+        uint32_t frequency_shift = (value >> 4) & 0x0F;                                                 \
         if (dividing_ratio == 0)                                                                   \
         {                                                                                          \
             gbc_sound_channel[3].frequency_step =                                                  \
@@ -300,7 +300,7 @@ static u32 gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
     }                                                                                              \
     else                                                                                           \
     {                                                                                              \
-        u32 i;                                                                                     \
+        uint32_t i;                                                                                     \
         for (i = 0; i < 4; i++)                                                                    \
         {                                                                                          \
             gbc_sound_channel[i].active_flag = 0;                                                  \

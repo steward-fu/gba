@@ -4,12 +4,7 @@
 #define __SOUND_H__
 
 #define BUFFER_SIZE 65536
-#define GBA_XTAL 16777216.0f
-#define GBA_60HZ_RATE 16853760.0f /* 228*(272+960)*60 */
-
-// run GBA at 60Hz (~0.5% faster) to better match host display
-//#define GBC_BASE_RATE GBA_60HZ_RATE
-#define GBC_BASE_RATE GBA_XTAL
+#define GBC_BASE_RATE 16777216.0f
 //#define GBC_BASE_RATE (228 * (272 + 960) * 60)
 
 typedef enum { DIRECT_SOUND_INACTIVE, DIRECT_SOUND_RIGHT, DIRECT_SOUND_LEFT, DIRECT_SOUND_LEFTRIGHT } direct_sound_status_type;

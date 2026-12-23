@@ -8,6 +8,8 @@
 #include <unistd.h>
 #include <stdarg.h>
 #include <sys/time.h>
+#include <sys/stat.h>
+#include <sys/types.h>
 #include <sys/syscall.h>
 
 #include <SDL.h>
@@ -139,6 +141,11 @@ static void ChangeWorkingDirectory(char *exe)
 int init_main(void)
 {
     uint32_t i = 0;
+    struct stat st = { 0 };
+
+    if (stat(QSAVE_PATH, &st) == -1) {
+        mkdir(QSAVE_PATH, 0700);
+    }
 
     skip_next_frame = 0;
 

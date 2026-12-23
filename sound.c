@@ -62,14 +62,13 @@ void sound_timer_queue32(uint32_t channel, uint32_t value)
 
 #define render_sample_null()
 
-#define render_sample_left() sound_buffer[buffer_index] += current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
+#define render_sample_left() sound_buffer[buffer_index] += current_sample
 
-#define render_sample_right() sound_buffer[buffer_index + 1] += current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8))
+#define render_sample_right() sound_buffer[buffer_index + 1] += current_sample
 
-#define render_sample_both()                                                                                                                                                                           \
-    dest_sample = current_sample + fp16_16_to_u32((next_sample - current_sample) * (fifo_fractional >> 8));                                                                                            \
-    sound_buffer[buffer_index] += dest_sample;                                                                                                                                                         \
-    sound_buffer[buffer_index + 1] += dest_sample
+#define render_sample_both() \
+    sound_buffer[buffer_index] += current_sample; \
+    sound_buffer[buffer_index + 1] += current_sample
 
 #define render_samples(type)                                                                                                                                                                           \
     while (fifo_fractional <= 0xFFFFFF) {                                                                                                                                                              \
@@ -84,16 +83,14 @@ void sound_timer(uint32_t frequency_step, uint32_t channel)
 
     uint32_t fifo_fractional = ds->fifo_fractional;
     uint32_t buffer_index = ds->buffer_index;
-    int16_t current_sample, next_sample, dest_sample;
+    int16_t current_sample;
 
     current_sample = ds->fifo[ds->fifo_base] << 4;
     ds->fifo_base = (ds->fifo_base + 1) % 32;
-    next_sample = ds->fifo[ds->fifo_base] << 4;
 
     if (sound_on == 1) {
         if (ds->volume == DIRECT_SOUND_VOLUME_50) {
             current_sample >>= 1;
-            next_sample >>= 1;
         }
 
         switch (ds->status) {
@@ -132,7 +129,7 @@ void sound_timer(uint32_t frequency_step, uint32_t channel)
 
 void sound_reset_fifo(uint32_t channel)
 {
-    direct_sound_struct *ds = direct_sound_channel;
+    direct_sound_struct *ds = direct_sound_channel + channel;
 
     memset(ds->fifo, 0, 32);
 }
@@ -506,7 +503,7 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
             uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
             sound_copy_null(sound_buffer_base, partial_length);
             source = (int16_t *)sound_buffer;
-            sound_copy(0, length - partial_length, normal);
+            sound_copy_null(0, length - partial_length);
             sound_buffer_base = (length - partial_length) / 2;
         }
         else {
@@ -607,19 +604,20 @@ void quit_sound()
 
 void init_sound(int need_reset)
 {
-    SDL_AudioSpec sound_settings;
-
     sound_exit_flag = 0;
     audio_buffer_size = 4096;
 
+    sound_frequency = 48000;
     SDL_AudioSpec desired_spec = { sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0, sound_callback, NULL };
 
     sound_mutex = SDL_CreateMutex();
     sound_cv = SDL_CreateCond();
 
-    SDL_OpenAudio(&desired_spec, &sound_settings);
-    sound_frequency = sound_settings.freq;
-    audio_buffer_size = sound_settings.size;
+    // obtained = NULL: SDL guarantees the requested format (48kHz/S16/stereo)
+    // and converts to the hardware format itself if needed.
+    if (SDL_OpenAudio(&desired_spec, NULL) < 0)
+        printf("audio: SDL_OpenAudio failed: %s\n", SDL_GetError());
+    audio_buffer_size = desired_spec.size;
     printf("audio: freq %d, size %d\n", sound_frequency, audio_buffer_size);
 
     gbc_sound_tick_step = float_to_fp16_16(256.0f / sound_frequency);

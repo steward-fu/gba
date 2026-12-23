@@ -148,10 +148,10 @@ void sound_reset_fifo(uint32_t channel)
 // Square waves range from -8 (low) to 7 (high)
 
 int8_t square_pattern_duty[4][8] = {
-    {0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0xF8, 0xF8, 0xF8},
-    {0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0x07, 0xF8, 0xF8},
-    {0xF8, 0xF8, 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8},
-    {0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8, 0x07, 0x07},
+    { 0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0xF8, 0xF8, 0xF8 },
+    { 0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0x07, 0xF8, 0xF8 },
+    { 0xF8, 0xF8, 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8 },
+    { 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8, 0x07, 0x07 },
 };
 
 int8_t wave_samples[64];
@@ -159,14 +159,14 @@ int8_t wave_samples[64];
 uint32_t noise_table15[1024];
 uint32_t noise_table7[4];
 
-uint32_t gbc_sound_master_volume_table[4] = {1, 2, 4, 0};
+uint32_t gbc_sound_master_volume_table[4] = { 1, 2, 4, 0 };
 
-uint32_t gbc_sound_channel_volume_table[8] = {fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
-                                              fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12)};
+uint32_t gbc_sound_channel_volume_table[8] = { fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
+                                               fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12) };
 
-uint32_t gbc_sound_envelope_volume_table[16] = {fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14), fixed_div(4, 15, 14),  fixed_div(5, 15, 14),
-                                                fixed_div(6, 15, 14),  fixed_div(7, 15, 14),  fixed_div(8, 15, 14),  fixed_div(9, 15, 14), fixed_div(10, 15, 14), fixed_div(11, 15, 14),
-                                                fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14)};
+uint32_t gbc_sound_envelope_volume_table[16] = { fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14), fixed_div(4, 15, 14),  fixed_div(5, 15, 14),
+                                                 fixed_div(6, 15, 14),  fixed_div(7, 15, 14),  fixed_div(8, 15, 14),  fixed_div(9, 15, 14), fixed_div(10, 15, 14), fixed_div(11, 15, 14),
+                                                 fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14) };
 
 uint32_t gbc_sound_buffer_index = 0;
 uint32_t gbc_sound_last_cpu_ticks = 0;
@@ -361,27 +361,25 @@ void update_gbc_sound(uint32_t cpu_ticks)
     }
 
     SDL_LockMutex(sound_mutex);
-    if (synchronize_flag) {
-        if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2)) {
-            while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) > (audio_buffer_size * 3 / 2)) {
-                SDL_CondWait(sound_cv, sound_mutex);
-            }
+    if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2)) {
+        while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) > (audio_buffer_size * 3 / 2)) {
+            SDL_CondWait(sound_cv, sound_mutex);
+        }
 
-            if (current_frameskip_type == auto_frameskip) {
-                /*
-                        u64 current_ticks;
-                        u64 next_ticks;
-                        get_ticks_us(&current_ticks);
+        if (current_frameskip_type == auto_frameskip) {
+            /*
+                    u64 current_ticks;
+                    u64 next_ticks;
+                    get_ticks_us(&current_ticks);
 
-                        next_ticks = ((current_ticks + 16666) / 16667) * 16667;
-                        delay_us(next_ticks - current_ticks);
+                    next_ticks = ((current_ticks + 16666) / 16667) * 16667;
+                    delay_us(next_ticks - current_ticks);
 
-                        get_ticks_us(&frame_count_initial_timestamp);
-                */
-                /* prevent frameskip, or it will cause more audio,
-                 * then more waiting here, then frame skip again, ... */
-                num_skipped_frames = 100;
-            }
+                    get_ticks_us(&frame_count_initial_timestamp);
+            */
+            /* prevent frameskip, or it will cause more audio,
+             * then more waiting here, then frame skip again, ... */
+            // num_skipped_frames = 100;
         }
     }
     if (sound_on == 1) {
@@ -614,7 +612,7 @@ void init_sound(int need_reset)
     sound_exit_flag = 0;
     audio_buffer_size = 4096;
 
-    SDL_AudioSpec desired_spec = {sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0, sound_callback, NULL};
+    SDL_AudioSpec desired_spec = { sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0, sound_callback, NULL };
 
     sound_mutex = SDL_CreateMutex();
     sound_cv = SDL_CreateCond();

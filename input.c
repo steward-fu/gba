@@ -88,6 +88,10 @@ uint32_t map_key(uint32_t k)
         return BUTTON_A;
     case MYKEY_B:
         return BUTTON_B;
+    case MYKEY_X:
+        return BUTTON_R;
+    case MYKEY_Y:
+        return BUTTON_L;
     case MYKEY_L:
         return BUTTON_L;
     case MYKEY_R:
@@ -103,8 +107,8 @@ uint32_t map_key(uint32_t k)
 
 uint32_t update_input(void)
 {
-    SDL_Event e = {0};
-    char buf[255] = {0};
+    SDL_Event e = { 0 };
+    char buf[255] = { 0 };
 
     while (SDL_PollEvent(&e)) {
         switch (e.type) {
@@ -127,7 +131,7 @@ uint32_t update_input(void)
                 reg[CHANGED_PC_STATUS] = 1;
             }
             else if (e.key.keysym.sym == MYKEY_QSAVE) {
-                char f[255] = {0};
+                char f[255] = { 0 };
                 uint16_t *s = copy_screen();
 
                 show_qsave_info = 100;
@@ -136,7 +140,7 @@ uint32_t update_input(void)
                 free(s);
             }
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
-                char f[255] = {0};
+                char f[255] = { 0 };
 
                 show_qload_info = 100;
                 get_savestate_filename(savestate_slot, f);

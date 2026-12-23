@@ -56,7 +56,7 @@ struct {
     char rom_dir[255];
     char rom_file[255];
     char history[MAX_FILE_LIST][255];
-} mycfg = {0};
+} mycfg = { 0 };
 
 static int skip_file(const struct dirent *entry) { return strcmp(entry->d_name, ".."); }
 
@@ -144,8 +144,8 @@ void draw_file(const char *text, int hl, int x, int y)
 {
     uint32_t bg = 0;
     int w = 0, h = 0;
-    SDL_Rect rt = {0};
-    SDL_Color col = {0};
+    SDL_Rect rt = { 0 };
+    SDL_Color col = { 0 };
     SDL_Surface *t1 = NULL;
 
     if (hl) {
@@ -195,7 +195,7 @@ void draw_file(const char *text, int hl, int x, int y)
 
 static uint64_t get_time_us(void)
 {
-    struct timeval tv = {0};
+    struct timeval tv = { 0 };
 
     gettimeofday(&tv, NULL);
 
@@ -206,8 +206,8 @@ static int get_thumb_file(char *buf)
 {
     int i = 0;
     int pos = 0;
-    char ext[32] = {0};
-    char name[255] = {0};
+    char ext[32] = { 0 };
+    char name[255] = { 0 };
     int len = strlen(mycfg.rom_file);
 
     strcpy(name, mycfg.rom_file);
@@ -237,14 +237,14 @@ static int draw_history_list(void)
     int s0 = 0;
     int s1 = 0;
     int cur_sel_type = 0;
-    char buf[255] = {0};
-    char file[255] = {0};
+    char buf[255] = { 0 };
+    char file[255] = { 0 };
     SDL_Surface *png = NULL;
 
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
 
     for (i = 0; i < MAX_FILE_LIST; i++) {
-        SDL_Rect rt = {3, 8 + (i * (FONT_FILE_SIZE + 4)), 20, 20};
+        SDL_Rect rt = { 3, 8 + (i * (FONT_FILE_SIZE + 4)), 20, 20 };
         SDL_BlitSurface(rom_icon, NULL, screen, &rt);
 
         sprintf(buf, "%s", basename(mycfg.history[i]));
@@ -260,7 +260,7 @@ static int draw_history_list(void)
     }
 
     if (png) {
-        SDL_Rect rt = {0};
+        SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
         float mul = 320.0 / w;
@@ -293,8 +293,8 @@ static int draw_file_list(const char *path, int start)
     int s0 = 0;
     int s1 = 0;
     int cur_sel_type = 0;
-    char file[255] = {0};
-    char buf[255] = {0};
+    char file[255] = { 0 };
+    char buf[255] = { 0 };
     SDL_Surface *png = NULL;
 
     if (mycfg.total_file > MAX_FILE_LIST) {
@@ -316,7 +316,7 @@ static int draw_file_list(const char *path, int start)
     SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
 
     for (i = s0; i < s1; i++) {
-        SDL_Rect rt = {3, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)), 20, 20};
+        SDL_Rect rt = { 3, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)), 20, 20 };
         int r = get_file_path(mycfg.rom_dir, i, file, 0);
 
         if (r == DT_DIR) {
@@ -340,7 +340,7 @@ static int draw_file_list(const char *path, int start)
     }
 
     if (png) {
-        SDL_Rect rt = {0};
+        SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
         float mul = 320.0 / w;
@@ -377,9 +377,9 @@ int load_file(char *result)
     int last_keysym = 0;
     int show_history = 0;
     int cur_sel_type = 0;
-    char buf[255] = {0};
-    char path[255] = {0};
-    SDL_Event event = {0};
+    char buf[255] = { 0 };
+    char path[255] = { 0 };
+    SDL_Event event = { 0 };
 
     memset(&mycfg, 0, sizeof(mycfg));
 

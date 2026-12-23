@@ -8,19 +8,13 @@
 
 int init_video(void);
 int quit_video(void);
-void update_scanline(void);
-void update_screen(void);
+int update_screen(void);
+int update_scanline(void);
 void clear_screen(uint16_t color);
 void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
-uint16_t *copy_screen(void);
-void flip_screen(void);
 void video_write_mem_savestate(FILE *savestate_file);
 void video_read_savestate(FILE *savestate_file);
-
-extern uint32_t frame_speed;
-
-extern int32_t affine_reference_x[2];
-extern int32_t affine_reference_y[2];
+uint16_t *copy_screen(void);
 
 typedef void (*tile_render_function)(uint32_t layer_number, uint32_t start, uint32_t end, void *dest_ptr);
 typedef void (*bitmap_render_function)(uint32_t start, uint32_t end, void *dest_ptr);

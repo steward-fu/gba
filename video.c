@@ -7,8 +7,10 @@
 #include <string.h>
 #include <unistd.h>
 #include <stdarg.h>
+#include <fcntl.h>
+#include <linux/fb.h>
 #include <sys/time.h>
-#include <sys/syscall.h>
+#include <sys/ioctl.h>
 
 #include <SDL.h>
 #include <SDL_ttf.h>
@@ -28,48 +30,50 @@ TTF_Font *font_info = NULL;
 SDL_Surface *screen = NULL;
 SDL_Surface *dir_icon = NULL;
 SDL_Surface *rom_icon = NULL;
+int show_qsave_info = 0;
+int show_qload_info = 0;
 
 #define expand_normal(screen_ptr, start, end)
+
 void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
 static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
                                              const tile_layer_render_struct *layer_renderers);
-static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
-                                               const bitmap_layer_render_struct *layer_renderers);
+static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt, const bitmap_layer_render_struct *layer_renderers);
 
 #define no_op
 
-// This old version is not necessary if the palette is either being converted
-// transparently or the ABGR 1555 format is being used natively. The direct
-// version (without conversion) is much faster.
-
-#define tile_lookup_palette_full(palette, source)                                                                                                                                                      \
-    current_pixel = palette[source];                                                                                                                                                                   \
+#define tile_lookup_palette_full(palette, source) \
+    current_pixel = palette[source]; \
     convert_palette(current_pixel)
 
-#define tile_lookup_palette(palette, source) current_pixel = palette[source];
+#define tile_lookup_palette(palette, source) \
+    current_pixel = palette[source];
 
-#define tile_expand_base_normal(index)                                                                                                                                                                 \
-    tile_lookup_palette(palette, current_pixel);                                                                                                                                                       \
+#define tile_expand_base_normal(index) \
+    tile_lookup_palette(palette, current_pixel); \
     dest_ptr[index] = current_pixel
 
-#define tile_expand_transparent_normal(index) tile_expand_base_normal(index)
+#define tile_expand_transparent_normal(index) \
+    tile_expand_base_normal(index)
 
-#define tile_expand_copy(index) dest_ptr[index] = copy_ptr[index]
+#define tile_expand_copy(index) \
+    dest_ptr[index] = copy_ptr[index]
 
-#define advance_dest_ptr_base(delta) dest_ptr += delta
+#define advance_dest_ptr_base(delta) \
+    dest_ptr += delta
 
-#define advance_dest_ptr_transparent(delta) advance_dest_ptr_base(delta)
+#define advance_dest_ptr_transparent(delta) \
+    advance_dest_ptr_base(delta)
 
-#define advance_dest_ptr_copy(delta)                                                                                                                                                                   \
-    advance_dest_ptr_base(delta);                                                                                                                                                                      \
+#define advance_dest_ptr_copy(delta) \
+    advance_dest_ptr_base(delta); \
     copy_ptr += delta
 
-#define color_combine_mask_a(layer) ((io_registers[REG_BLDCNT] >> layer) & 0x01)
+#define color_combine_mask_a(layer) \
+    ((io_registers[REG_BLDCNT] >> layer) & 0x01)
 
-// For color blending operations, will create a mask that has in bit
-// 10 if the layer is target B, and bit 9 if the layer is target A.
-
-#define color_combine_mask(layer) (color_combine_mask_a(layer) | ((io_registers[REG_BLDCNT] >> (layer + 7)) & 0x02)) << 9
+#define color_combine_mask(layer) \
+    (color_combine_mask_a(layer) | ((io_registers[REG_BLDCNT] >> (layer + 7)) & 0x02)) << 9
 
 // For alpha blending renderers, draw the palette index (9bpp) and
 // layer bits rather than the raw RGB. For the base this should write to
@@ -723,7 +727,7 @@ static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uin
 
 #define render_scanline_extra_variables_transparent_color32(bg_type) render_scanline_extra_variables_transparent_color()
 
-static const uint32_t map_widths[] = {256, 512, 256, 512};
+static const uint32_t map_widths[] = { 256, 512, 256, 512 };
 
 // Build text scanline rendering functions.
 
@@ -791,8 +795,8 @@ render_scanline_text_builder(transparent, color32);
 render_scanline_text_builder(base, alpha);
 render_scanline_text_builder(transparent, alpha);
 
-int32_t affine_reference_x[2];
-int32_t affine_reference_y[2];
+int32_t affine_reference_x[2] = { 0 };
+int32_t affine_reference_y[2] = { 0 };
 
 #define affine_render_bg_pixel_normal() current_pixel = palette_ram_converted[0]
 
@@ -1159,11 +1163,12 @@ render_scanline_bitmap_builder(mode5, normal, 160, 128);
 // Structs containing functions to render the layers for each mode, for
 // each render type.
 static const tile_layer_render_struct tile_mode_renderers[3][4] = {
-    {tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(text)},
-    {tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(affine), tile_layer_render_functions(text)},
-    {tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(affine), tile_layer_render_functions(affine)}};
+    { tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(text) },
+    { tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(affine), tile_layer_render_functions(text) },
+    { tile_layer_render_functions(text), tile_layer_render_functions(text), tile_layer_render_functions(affine), tile_layer_render_functions(affine) }
+};
 
-static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {bitmap_layer_render_functions(mode3), bitmap_layer_render_functions(mode4), bitmap_layer_render_functions(mode5)};
+static const bitmap_layer_render_struct bitmap_mode_renderers[3] = { bitmap_layer_render_functions(mode3), bitmap_layer_render_functions(mode4), bitmap_layer_render_functions(mode5) };
 
 #define render_scanline_layer_functions_tile() const tile_layer_render_struct *layer_renderers = tile_mode_renderers[dispcnt & 0x07]
 
@@ -1444,8 +1449,8 @@ static const bitmap_layer_render_struct bitmap_mode_renderers[3] = {bitmap_layer
         }                                                                                                                                                                                              \
     }
 
-static const uint32_t obj_width_table[] = {8, 16, 32, 64, 16, 32, 32, 64, 8, 8, 16, 32};
-static const uint32_t obj_height_table[] = {8, 16, 32, 64, 8, 8, 16, 32, 16, 32, 32, 64};
+static const uint32_t obj_width_table[] = { 8, 16, 32, 64, 16, 32, 32, 64, 8, 8, 16, 32 };
+static const uint32_t obj_height_table[] = { 8, 16, 32, 64, 8, 8, 16, 32, 16, 32, 32, 64 };
 
 static uint8_t obj_priority_list[5][160][128];
 static uint32_t obj_priority_count[5][160];
@@ -2202,44 +2207,6 @@ static void render_scanline_bitmap(uint16_t *scanline, uint32_t dispcnt)
     skip:;                                                                                                                                                                                             \
     }
 
-// Render all of the BG and OBJ in a tiled scanline from start to end ONLY if
-// enable_flag allows that layer/OBJ. Also conditionally render color effects.
-
-static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
-                                             const tile_layer_render_struct *layer_renderers)
-{
-    uint32_t current_layer;
-    uint32_t layer_order_pos = 0;
-
-    render_layers_color_effect(render_layers_conditional, (layer_count && (enable_flags & 0x1F)), ((enable_flags & 0x20) && render_condition_alpha), ((enable_flags & 0x20) && render_condition_fade),
-                               start, end);
-}
-
-// Render the BG and OBJ in a bitmap scanline from start to end ONLY if
-// enable_flag allows that layer/OBJ. Also conditionally render color effects.
-
-static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
-                                               const bitmap_layer_render_struct *layer_renderers)
-{
-    uint32_t current_layer;
-    uint32_t layer_order_pos;
-
-    fill_line_bg(normal, scanline, start, end);
-
-    for (layer_order_pos = 0; layer_order_pos < layer_count; layer_order_pos++) {
-        current_layer = layer_order[layer_order_pos];
-        if (current_layer & 0x04) {
-            if (enable_flags & 0x10) {
-                render_obj_layer(normal, scanline, start, end);
-            }
-        }
-        else {
-            if (enable_flags & 0x04)
-                layer_renderers->normal_render(start, end, scanline);
-        }
-    }
-}
-
 #define window_x_coords(window_number)                                                                                                                                                                 \
     window_##window_number##_x1 = io_registers[REG_WIN##window_number##H] >> 8;                                                                                                                        \
     window_##window_number##_x2 = io_registers[REG_WIN##window_number##H] & 0xFF;                                                                                                                      \
@@ -2471,9 +2438,41 @@ static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uin
 render_scanline_window_builder(tile);
 render_scanline_window_builder(bitmap);
 
-static const uint32_t active_layers[6] = {0x1F, 0x17, 0x1C, 0x14, 0x14, 0x14};
+static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
+                                             const tile_layer_render_struct *layer_renderers)
+{
+    uint32_t current_layer;
+    uint32_t layer_order_pos = 0;
 
-void update_scanline(void)
+    render_layers_color_effect(render_layers_conditional, (layer_count && (enable_flags & 0x1F)), ((enable_flags & 0x20) && render_condition_alpha), ((enable_flags & 0x20) && render_condition_fade),
+                               start, end);
+}
+
+static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
+                                               const bitmap_layer_render_struct *layer_renderers)
+{
+    uint32_t current_layer;
+    uint32_t layer_order_pos;
+
+    fill_line_bg(normal, scanline, start, end);
+
+    for (layer_order_pos = 0; layer_order_pos < layer_count; layer_order_pos++) {
+        current_layer = layer_order[layer_order_pos];
+        if (current_layer & 0x04) {
+            if (enable_flags & 0x10) {
+                render_obj_layer(normal, scanline, start, end);
+            }
+        }
+        else {
+            if (enable_flags & 0x04)
+                layer_renderers->normal_render(start, end, scanline);
+        }
+    }
+}
+
+static const uint32_t active_layers[6] = { 0x1F, 0x17, 0x1C, 0x14, 0x14, 0x14 };
+
+int update_scanline(void)
 {
     uint32_t pitch = 240;
     uint32_t dispcnt = io_registers[REG_DISPCNT];
@@ -2481,8 +2480,6 @@ void update_scanline(void)
     uint16_t *screen_offset = (uint16_t *)screen->pixels + (vcount * pitch);
     uint32_t video_mode = dispcnt & 0x07;
 
-    // If OAM has been modified since the last scanline has been updated then
-    // reorder and reprofile the OBJ lists.
     if (oam_update) {
         order_obj(video_mode);
         oam_update = 0;
@@ -2490,10 +2487,10 @@ void update_scanline(void)
 
     order_layers((dispcnt >> 8) & active_layers[video_mode]);
 
-    if (skip_next_frame)
-        return;
+    if (skip_next_frame) {
+        return 0;
+    }
 
-    // If the screen is in in forced blank draw pure white.
     if (dispcnt & 0x80) {
         fill_line_color16(0xFFFF, screen_offset, 0, 240);
     }
@@ -2507,10 +2504,12 @@ void update_scanline(void)
             }
         }
         else {
-            if (dispcnt >> 13)
+            if (dispcnt >> 13) {
                 render_scanline_window_bitmap(screen_offset, dispcnt);
-            else
+            }
+            else {
                 render_scanline_bitmap(screen_offset, dispcnt);
+            }
         }
     }
 
@@ -2518,60 +2517,65 @@ void update_scanline(void)
     affine_reference_y[0] += (int16_t)io_registers[REG_BG2PD];
     affine_reference_x[1] += (int16_t)io_registers[REG_BG3PB];
     affine_reference_y[1] += (int16_t)io_registers[REG_BG3PD];
+
+    return 0;
 }
 
-int show_qsave_info = 0;
-int show_qload_info = 0;
+static int draw_string(int x, int y, const char *s, uint8_t r, uint8_t g, uint8_t b)
+{
+    int w = 0;
+    int h = 0;
+    SDL_Color col = { 0 };
 
-void flip_screen(void)
+    col.r = r;
+    col.g = g;
+    col.b = b;
+    TTF_SizeUTF8(font_info, s, &w, &h);
+    SDL_Surface *t = TTF_RenderUTF8_Solid(font_info, s, col);
+
+    if (t) {
+        SDL_Rect rt = { 0 };
+
+        rt.x = x;
+        rt.y = y;
+        rt.w = w + 3;
+        rt.h = h + 2;
+        SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 0, 0, 0));
+
+        rt.x = x + 2;
+        rt.y = y - 1;
+        rt.w = w;
+        rt.h = h;
+        SDL_BlitSurface(t, NULL, screen, &rt);
+        SDL_FreeSurface(t);
+    }
+}
+
+static int flip_screen(void)
 {
     if (show_qsave_info || show_qload_info) {
-        int w = 0;
-        int h = 0;
-        SDL_Color col = {0};
-        const char *pinfo = NULL;
-
         if (show_qsave_info > 0) {
-            pinfo = "SAVE";
             show_qsave_info -= 1;
+            draw_string(0, 150, "SAVE", 255, 255, 0);
         }
         if (show_qload_info > 0) {
-            pinfo = "LOAD";
             show_qload_info -= 1;
-        }
-
-        col.r = 255;
-        col.g = 255;
-        col.b = 0;
-        TTF_SizeUTF8(font_info, pinfo, &w, &h);
-        SDL_Surface *t = TTF_RenderUTF8_Solid(font_info, pinfo, col);
-        if (t) {
-            SDL_Rect rt = {0};
-
-            rt.x = 0;
-            rt.y = 160 - (h + 2);
-            rt.w = w + 3;
-            rt.h = h + 2;
-            SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 0, 0, 0));
-
-            rt.x = 2;
-            rt.y = 160 - (h + 2 - 1);
-            rt.w = w;
-            rt.h = h;
-            SDL_BlitSurface(t, NULL, screen, &rt);
-            SDL_FreeSurface(t);
+            draw_string(0, 150, "LOAD", 255, 255, 0);
         }
     }
+
     SDL_Flip(screen);
 }
 
 uint32_t frame_to_render;
 
-void update_screen(void)
+int update_screen(void)
 {
     if (!skip_next_frame) {
         flip_screen();
     }
+
+    return 0;
 }
 
 int init_video(void)

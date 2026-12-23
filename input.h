@@ -37,6 +37,8 @@ typedef enum {
 #define MYKEY_RIGHT 100
 #define MYKEY_A 108
 #define MYKEY_B 107
+#define MYKEY_X 111
+#define MYKEY_Y 105
 #define MYKEY_SELECT 44
 #define MYKEY_START 46
 #define MYKEY_DEL 8

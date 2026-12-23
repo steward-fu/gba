@@ -1,22 +1,4 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- * Copyright (C) 2006 SiberianSTAR
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "common.h"
 #include <zlib.h>
@@ -30,7 +12,7 @@ struct SZIPFileDataDescriptor {
 } __attribute__((packed));
 
 struct SZIPFileHeader {
-    char Sig[4]; // EDIT: Used to be int32_t Sig;
+    char Sig[4];
     int16_t VersionToExtract;
     int16_t GeneralBitFlag;
     int16_t CompressionMethod;
@@ -53,13 +35,15 @@ uint32_t load_file_zip(char *filename)
 
     file_open(fd, filename, read);
 
-    if (!file_check_valid(fd))
+    if (!file_check_valid(fd)) {
         return -1;
+    }
 
     while (1) {
         ret = file_read(fd, &data, sizeof(data));
-        if (ret != sizeof(data))
+        if (ret != sizeof(data)) {
             break;
+        }
 
         // It checks for the following: 0x50 0x4B 0x03 0x04 (PK..)
         if (data.Sig[0] != 0x50 || data.Sig[1] != 0x4B || data.Sig[2] != 0x03 || data.Sig[3] != 0x04) {
@@ -67,13 +51,15 @@ uint32_t load_file_zip(char *filename)
         }
 
         ret = file_read(fd, tmp, data.FilenameLength);
-        if (ret != data.FilenameLength)
+        if (ret != data.FilenameLength) {
             break;
+        }
 
-        tmp[data.FilenameLength] = 0; // end string
+        tmp[data.FilenameLength] = 0;
 
-        if (data.ExtraFieldLength)
+        if (data.ExtraFieldLength) {
             file_seek(fd, data.ExtraFieldLength, SEEK_CUR);
+        }
 
         if (data.GeneralBitFlag & 0x0008) {
             file_read(fd, &data.DataDescriptor, sizeof(struct SZIPFileDataDescriptor));
@@ -82,8 +68,9 @@ uint32_t load_file_zip(char *filename)
         ext = strrchr(tmp, '.') + 1;
 
         // file is too big
-        if (data.DataDescriptor.UncompressedSize > gamepak_ram_buffer_size)
+        if (data.DataDescriptor.UncompressedSize > gamepak_ram_buffer_size) {
             goto skip;
+        }
 
         if (!strcasecmp(ext, "bin") || !strcasecmp(ext, "gba")) {
             buffer = gamepak_rom;

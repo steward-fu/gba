@@ -29,8 +29,8 @@ void decrypt_gsa_code(uint32_t *address_ptr, uint32_t *value_ptr, cheat_variant_
     uint32_t value = *value_ptr;
     uint32_t r = 0xc6ef3720;
 
-    uint32_t seeds_v1[4] = {0x09f4fbbd, 0x9681884a, 0x352027e9, 0xf3dee5a7};
-    uint32_t seeds_v3[4] = {0x7aa9648f, 0x7fae6994, 0xc0efaad5, 0x42712c57};
+    uint32_t seeds_v1[4] = { 0x09f4fbbd, 0x9681884a, 0x352027e9, 0xf3dee5a7 };
+    uint32_t seeds_v3[4] = { 0x7aa9648f, 0x7fae6994, 0xc0efaad5, 0x42712c57 };
     uint32_t *seeds;
 
     if (cheat_variant == CHEAT_TYPE_GAMESHARK_V1)

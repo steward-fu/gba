@@ -8,6 +8,8 @@ CFLAGS += -mtune=cortex-a15
 CFLAGS += -mfpu=neon-vfpv4
 CFLAGS += -marm
 CFLAGS += -ggdb
+CFLAGS += -MMD
+CFLAGS += -MP
 CFLAGS += `sdl-config --cflags`
 
 LIBS   += -lz
@@ -39,4 +41,6 @@ $(BIN): $(OBJS)
 	$(CC) $(OBJS) $(LIBS) -o $(BIN)
 
 clean:
-	rm -f *.o $(BIN)
+	rm -f *.o *.d $(BIN)
+
+-include $(OBJS:.o=.d)

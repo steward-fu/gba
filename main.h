@@ -69,7 +69,6 @@ extern frameskip_type current_frameskip_type;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
 extern uint32_t global_cycles_per_instruction;
-extern uint32_t synchronize_flag;
 extern uint32_t skip_next_frame;
 
 extern uint32_t cycle_memory_access;
@@ -88,9 +87,8 @@ extern char main_path[255];
 
 extern uint32_t clock_speed;
 
-uint32_t update_gba();
-void reset_gba();
-void synchronize();
+uint32_t update_gba(void);
+void reset_gba(void);
 int init_main(void);
 int quit_main(void);
 void delay_us(uint32_t us_count);
@@ -107,7 +105,7 @@ extern uint32_t max_frameskip;
 extern uint32_t num_skipped_frames;
 
 extern timer_type timer[4];
-static uint32_t prescale_table[] = {0, 6, 8, 10};
+static uint32_t prescale_table[] = { 0, 6, 8, 10 };
 
 #define count_timer(timer_number)                                                                                                                                                                      \
     timer[timer_number].reload = 0x10000 - value;                                                                                                                                                      \
@@ -163,7 +161,6 @@ static uint32_t prescale_table[] = {0, 6, 8, 10};
 void change_ext(const char *src, char *buffer, const char *extension);
 void make_rpath(char *buff, size_t size, const char *ext);
 
-void set_clock_speed();
 void flush_cache(void *start, uint32_t size);
 
 #endif

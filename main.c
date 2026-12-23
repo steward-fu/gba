@@ -24,8 +24,10 @@
 #include "memory.h"
 
 extern dma_transfer_type dma[4];
+extern int32_t affine_reference_x[2];
+extern int32_t affine_reference_y[2];
 
-timer_type timer[4] = {0};
+timer_type timer[4] = { 0 };
 uint32_t breakpoint_value = 0x7c5000;
 uint32_t global_cycles_per_instruction = 1;
 
@@ -57,8 +59,6 @@ uint32_t cycle_dma32_words = 0;
 uint32_t flush_ram_count = 0;
 uint32_t gbc_update_count = 0;
 uint32_t oam_update_count = 0;
-
-uint32_t synchronize_flag = 1;
 
 char main_path[255];
 uint32_t event_cycles = 0;
@@ -169,7 +169,7 @@ int init_main(void)
 int main(int argc, char *argv[])
 {
     int ret = 0;
-    char bios_filename[512] = {0};
+    char bios_filename[512] = { 0 };
 
     init_gamepak_buffer();
     ChangeWorkingDirectory(argv[0]);
@@ -199,7 +199,7 @@ int main(int argc, char *argv[])
         init_memory();
     }
     else {
-        char load_filename[512] = {0};
+        char load_filename[512] = { 0 };
 
         if (load_file(load_filename) == -1) {
             error("Failed to load rom\n");
@@ -245,7 +245,7 @@ void print_memory_stats(uint32_t *counter, uint32_t *region_stats, char *stats_s
     memset(region_stats, 0, sizeof(uint32_t) * 16);
 }
 
-uint32_t update_gba()
+uint32_t update_gba(void)
 {
     irq_type irq_raised = IRQ_NONE;
 
@@ -334,13 +334,8 @@ uint32_t update_gba()
 
                     update_gbc_sound(cpu_ticks);
 
-                    if (!synchronize_flag) {
-                        // print_string("-FF-", 0xFFFF, 0x000, 216, 0);
-                    }
-
                     update_screen();
-
-                    synchronize();
+                    // synchronize();
 
                     update_backup();
 
@@ -384,70 +379,6 @@ uint32_t update_gba()
     return execute_cycles;
 }
 
-uint32_t real_frame_count = 0;
-uint32_t virtual_frame_count = 0;
-uint32_t num_skipped_frames = 0;
-uint32_t interval_skipped_frames;
-uint32_t frames;
-
-//const uint32_t frame_interval = 60;
-
-void synchronize()
-{
-    uint64_t new_ticks;
-    uint64_t time_delta;
-
-    get_ticks_us(&new_ticks);
-
-    skip_next_frame = 0;
-    virtual_frame_count++;
-
-    real_frame_count = (new_ticks * 3) / 50000;
-
-    if (real_frame_count >= virtual_frame_count) {
-        if ((real_frame_count > virtual_frame_count) && (current_frameskip_type == auto_frameskip) && (num_skipped_frames < frameskip_value)) {
-            skip_next_frame = 1;
-            num_skipped_frames++;
-        }
-        else {
-            virtual_frame_count = real_frame_count;
-            num_skipped_frames = 0;
-        }
-    }
-    else if (synchronize_flag) {
-        // fb_wait_vsync();
-    }
-
-    frames++;
-/*
-    if (frames == frame_interval) {
-        uint32_t new_fps;
-        uint32_t new_frames_drawn;
-        static uint64_t last_frame_interval_timestamp = 0;
-
-        time_delta = new_ticks - last_frame_interval_timestamp;
-        new_fps = (uint64_t)((uint64_t)1000000 * (uint64_t)frame_interval) / time_delta;
-        new_frames_drawn = (frame_interval - interval_skipped_frames) * (60 / frame_interval);
-
-        // Left open for rolling averages
-        fps = new_fps;
-        frames_drawn = new_frames_drawn;
-
-        last_frame_interval_timestamp = new_ticks;
-        interval_skipped_frames = 0;
-        frames = 0;
-    }*/
-
-    if (current_frameskip_type == manual_frameskip) {
-        frameskip_counter = (frameskip_counter + 1) % (frameskip_value + 1);
-        if (frameskip_counter) {
-            skip_next_frame = 1;
-        }
-    }
-
-    interval_skipped_frames += skip_next_frame;
-}
-
 int quit_main(void)
 {
     quit_sound();
@@ -481,12 +412,12 @@ void delay_us(uint32_t us_count)
     SDL_Delay(us_count / 1000);
 }
 
-void get_ticks_us(uint64_t *ticks_return)
+void get_ticks_us(uint64_t *r)
 {
-    struct timeval current_time;
-    gettimeofday(&current_time, NULL);
+    struct timeval c = { 0 };
 
-    *ticks_return = (uint64_t)current_time.tv_sec * 1000000 + current_time.tv_usec;
+    gettimeofday(&c, NULL);
+    *r = (uint64_t)c.tv_sec * 1000000 + c.tv_usec;
 }
 
 void change_ext(const char *src, char *buffer, const char *extension)

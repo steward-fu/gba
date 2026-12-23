@@ -1,46 +1,32 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #include "common.h"
+
+extern int32_t affine_reference_x[2];
+extern int32_t affine_reference_y[2];
 
 // This table is configured for sequential access on system defaults
 
 uint32_t waitstate_cycles_sequential[16][3] = {
-    {1, 1, 1},  // BIOS
-    {1, 1, 1},  // Invalid
-    {3, 3, 6},  // EWRAM (default settings)
-    {1, 1, 1},  // IWRAM
-    {1, 1, 1},  // IO Registers
-    {1, 1, 2},  // Palette RAM
-    {1, 1, 2},  // VRAM
-    {1, 1, 2},  // OAM
-    {3, 3, 6},  // Gamepak (wait 0)
-    {3, 3, 6},  // Gamepak (wait 0)
-    {5, 5, 9},  // Gamepak (wait 1)
-    {5, 5, 9},  // Gamepak (wait 1)
-    {9, 9, 17}, // Gamepak (wait 2)
-    {9, 9, 17}, // Gamepak (wait 2)
+    { 1, 1, 1 },  // BIOS
+    { 1, 1, 1 },  // Invalid
+    { 3, 3, 6 },  // EWRAM (default settings)
+    { 1, 1, 1 },  // IWRAM
+    { 1, 1, 1 },  // IO Registers
+    { 1, 1, 2 },  // Palette RAM
+    { 1, 1, 2 },  // VRAM
+    { 1, 1, 2 },  // OAM
+    { 3, 3, 6 },  // Gamepak (wait 0)
+    { 3, 3, 6 },  // Gamepak (wait 0)
+    { 5, 5, 9 },  // Gamepak (wait 1)
+    { 5, 5, 9 },  // Gamepak (wait 1)
+    { 9, 9, 17 }, // Gamepak (wait 2)
+    { 9, 9, 17 }, // Gamepak (wait 2)
 };
 
 // Different settings for gamepak ws0-2 sequential (2nd) access
 
-uint32_t gamepak_waitstate_sequential[2][3][3] = {{{3, 3, 6}, {5, 5, 9}, {9, 9, 17}}, {{2, 2, 3}, {2, 2, 3}, {2, 2, 3}}};
+uint32_t gamepak_waitstate_sequential[2][3][3] = { { { 3, 3, 6 }, { 5, 5, 9 }, { 9, 9, 17 } }, { { 2, 2, 3 }, { 2, 2, 3 }, { 2, 2, 3 } } };
 
 uint16_t palette_ram[512];
 uint16_t oam_ram[512];

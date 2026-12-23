@@ -10,6 +10,7 @@
 // run GBA at 60Hz (~0.5% faster) to better match host display
 //#define GBC_BASE_RATE GBA_60HZ_RATE
 #define GBC_BASE_RATE GBA_XTAL
+//#define GBC_BASE_RATE (228 * (272 + 960) * 60)
 
 typedef enum { DIRECT_SOUND_INACTIVE, DIRECT_SOUND_RIGHT, DIRECT_SOUND_LEFT, DIRECT_SOUND_LEFTRIGHT } direct_sound_status_type;
 
@@ -149,7 +150,7 @@ void sound_read_savestate(FILE *savestate_file);
         address16(io_registers, 0x70) = value;                                                                                                                                                         \
     }
 
-static uint32_t gbc_sound_wave_volume[4] = {0, 16384, 8192, 4096};
+static uint32_t gbc_sound_wave_volume[4] = { 0, 16384, 8192, 4096 };
 
 #define gbc_sound_tone_control_low_wave()                                                                                                                                                              \
     {                                                                                                                                                                                                  \

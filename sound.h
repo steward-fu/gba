@@ -5,7 +5,6 @@
 
 #define BUFFER_SIZE 65536
 #define GBC_BASE_RATE 16777216.0f
-//#define GBC_BASE_RATE (228 * (272 + 960) * 60)
 
 typedef enum { DIRECT_SOUND_INACTIVE, DIRECT_SOUND_RIGHT, DIRECT_SOUND_LEFT, DIRECT_SOUND_LEFTRIGHT } direct_sound_status_type;
 
@@ -16,8 +15,6 @@ typedef struct {
     uint32_t fifo_base;
     uint32_t fifo_top;
     uint32_t fifo_fractional;
-    // The + 1 is to give some extra room for linear interpolation
-    // when wrapping around.
     uint32_t buffer_index;
     direct_sound_status_type status;
     direct_sound_volume_type volume;

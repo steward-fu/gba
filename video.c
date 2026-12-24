@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <png.h>
 #include <time.h>
 #include <stdio.h>
 #include <stdint.h>
@@ -2650,12 +2651,73 @@ uint16_t *copy_screen(void)
     return r;
 }
 
-#define video_savestate_builder(type)                                                                                                                                                                  \
-    void video_##type##_savestate(FILE *savestate_file)                                                                                                                                                \
-    {                                                                                                                                                                                                  \
-        file_##type##_array(savestate_file, affine_reference_x);                                                                                                                                       \
-        file_##type##_array(savestate_file, affine_reference_y);                                                                                                                                       \
+int save_png(const char *fpath)
+{
+    int y = 0;
+    FILE *fp = NULL;
+    png_structp png = { 0 };
+    png_infop info = { 0 };
+
+    fp = fopen(fpath, "wb");
+    if (!fp) {
+        error("failed to create png file\n");
+        return -1;
     }
 
-video_savestate_builder(read);
-video_savestate_builder(write_mem);
+    SDL_Surface *rgba = NULL;
+    uint32_t rmask = 0;
+    uint32_t gmask = 0;
+    uint32_t bmask = 0;
+    uint32_t amask = 0;
+    int ret = 0;
+
+    rmask = 0x000000ff;
+    gmask = 0x0000ff00;
+    bmask = 0x00ff0000;
+    amask = 0xff000000;
+
+    rgba = SDL_CreateRGBSurface(SDL_SWSURFACE, screen->w, screen->h, 32, rmask, gmask, bmask, amask);
+    if (!rgba) {
+        fclose(fp);
+        error("failed to careate surface\n");
+        return -1;
+    }
+    SDL_BlitSurface(screen, NULL, rgba, NULL);
+
+    png  = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    info = png_create_info_struct(png);
+    if (setjmp(png_jmpbuf(png))) {
+        fclose(fp);
+        SDL_FreeSurface(rgba);
+        png_destroy_write_struct(&png, &info);
+        return -1;
+    }
+
+    png_init_io(png, fp);
+    png_set_IHDR(png, info, rgba->w, rgba->h, 8, PNG_COLOR_TYPE_RGBA, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT, PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(png, info);
+
+    for (y = 0; y < rgba->h; y++) {
+        png_write_row(png, (png_bytep)rgba->pixels + y * rgba->pitch);
+    }
+
+    SDL_FreeSurface(rgba);
+    png_write_end(png, NULL);
+    png_destroy_write_struct(&png, &info);
+    fclose(fp);
+
+    return 0;
+}
+
+void video_read_savestate(FILE *f)
+{
+    file_read_array(f, affine_reference_x);
+    file_read_array(f, affine_reference_y);
+}
+
+void video_write_mem_savestate(FILE *f)
+{
+    file_write_mem_array(f, affine_reference_x);
+    file_write_mem_array(f, affine_reference_y);
+}
+

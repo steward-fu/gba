@@ -36,7 +36,6 @@
 
 #define SCREEN_W 960
 #define SCREEN_H 540
-#define THUMB_PATH "thumbnails"
 #define MAX_FILE_LIST 22
 #define FONT_FILE_SIZE 20
 #define FONT_INFO_SIZE 10
@@ -58,7 +57,10 @@ struct {
     char history[MAX_FILE_LIST][255];
 } mycfg = { 0 };
 
-static int skip_file(const struct dirent *entry) { return strcmp(entry->d_name, ".."); }
+static int skip_file(const struct dirent *entry) 
+{
+    return strcmp(entry->d_name, "..");// || !strstr(entry->d_name, ".sav");
+}
 
 static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
 {
@@ -202,25 +204,18 @@ static uint64_t get_time_us(void)
     return (uint64_t)tv.tv_sec * 1000000ULL + tv.tv_usec;
 }
 
-static int get_thumb_file(char *buf)
+int get_shot_file(char *buf)
 {
     int i = 0;
     int pos = 0;
-    char ext[32] = { 0 };
     char name[255] = { 0 };
     int len = strlen(mycfg.rom_file);
 
     strcpy(name, mycfg.rom_file);
 
     for (i = len - 1; i > 0; i--) {
-        if ((ext[0] == 0) && (name[i] == '.')) {
-            name[i] = 0;
-            strcpy(ext, &name[i + 1]);
-        }
-        else if (name[i] == '/') {
-            strcat(buf, THUMB_PATH);
-            strcat(buf, "/");
-            strcat(buf, ext);
+        if (name[i] == '/') {
+            strcat(buf, SHOT_PATH);
             strcat(buf, "/");
             strcat(buf, &name[i + 1]);
             strcat(buf, ".png");
@@ -254,7 +249,7 @@ static int draw_history_list(void)
             strcpy(mycfg.rom_file, mycfg.history[i]);
 
             memset(buf, 0, sizeof(buf));
-            get_thumb_file(buf);
+            get_shot_file(buf);
             png = IMG_Load(buf);
         }
     }
@@ -263,7 +258,7 @@ static int draw_history_list(void)
         SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
-        float mul = 320.0 / w;
+        float mul = 320.0 / png->w;
 
         rt.w = png->w * mul + 2;
         rt.h = png->h * mul + 2;
@@ -334,7 +329,7 @@ static int draw_file_list(const char *path, int start)
             get_file_path(mycfg.rom_dir, i, mycfg.rom_file, 1);
 
             memset(buf, 0, sizeof(buf));
-            get_thumb_file(buf);
+            get_shot_file(buf);
             png = IMG_Load(buf);
         }
     }
@@ -343,7 +338,7 @@ static int draw_file_list(const char *path, int start)
         SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
-        float mul = 320.0 / w;
+        float mul = 320.0 / png->w;
 
         rt.w = png->w * mul + 2;
         rt.h = png->h * mul + 2;
@@ -373,7 +368,6 @@ int load_file(char *result)
     int fd = -1;
     int ret = 0;
     int update = 0;
-    int delay_time = 30;
     int last_keysym = 0;
     int show_history = 0;
     int cur_sel_type = 0;
@@ -423,7 +417,6 @@ int load_file(char *result)
                 }
                 break;
             case SDL_KEYDOWN:
-                delay_time = 100;
                 last_keysym = event.key.keysym.sym;
                 break;
             }
@@ -594,10 +587,7 @@ int load_file(char *result)
             SDL_Flip(screen);
         }
 
-        SDL_Delay(delay_time);
-        if (delay_time != 30) {
-            delay_time = 30;
-        }
+        SDL_Delay(100);
     }
 
     if (ret > 0) {

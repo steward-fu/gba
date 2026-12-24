@@ -9,4 +9,5 @@ gpsp.cfg
 cscope.out
 gba_bios.bin
 romdir.txt
-qsave
+save
+shot

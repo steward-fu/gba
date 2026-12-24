@@ -147,6 +147,10 @@ int init_main(void)
         mkdir(QSAVE_PATH, 0700);
     }
 
+    if (stat(SHOT_PATH, &st) == -1) {
+        mkdir(SHOT_PATH, 0700);
+    }
+
     skip_next_frame = 0;
 
     for (i = 0; i < 4; i++) {

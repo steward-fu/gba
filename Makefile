@@ -1,6 +1,4 @@
-BIN    = gpsp
-
-VPATH  += .
+BIN     = mygba
 
 #CFLAGS += -O2
 CFLAGS += -mcpu=cortex-a9
@@ -13,13 +11,15 @@ CFLAGS += -MP
 CFLAGS += `sdl-config --cflags`
 
 LIBS   += -lz
+LIBS   += -lpng
 LIBS   += -lpulse
 LIBS   += -lpthread
 LIBS   += -lSDL_ttf
 LIBS   += -lSDL_image
 LIBS   += `sdl-config --libs`
 
-OBJS   = main.o \
+VPATH   = .
+OBJS    = main.o \
 		 zip.o \
 		 cpu.o \
 		 menu.o \

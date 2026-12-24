@@ -1,18 +1,4 @@
-/*
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,28 +14,6 @@ extern int show_qsave_info;
 extern int show_qload_info;
 
 static uint32_t cur_keys = 0;
-
-int SDL_ChangeShaderCode(const char *n);
-
-#define COLOR_BG color16(0, 0, 0)
-
-#define color16(red, green, blue) (red << 11) | (green << 5) | blue
-
-#define COLOR_ROM_INFO color16(22, 36, 26)
-#define COLOR_ACTIVE_ITEM color16(31, 63, 31)
-#define COLOR_INACTIVE_ITEM color16(13, 40, 18)
-#define COLOR_FRAMESKIP_BAR color16(15, 31, 31)
-#define COLOR_HELP_TEXT color16(16, 40, 24)
-
-uint32_t savestate_slot = 0;
-
-void get_savestate_filename(uint32_t slot, char *name_buffer)
-{
-    char savestate_ext[16];
-
-    sprintf(savestate_ext, "%d.svs", slot);
-    make_rpath(name_buffer, 512, savestate_ext);
-}
 
 static int trigger_key(uint32_t key)
 {
@@ -73,7 +37,7 @@ static int trigger_key(uint32_t key)
     return 0;
 }
 
-uint32_t map_key(uint32_t k)
+static uint32_t map_key(uint32_t k)
 {
     switch (k) {
     case MYKEY_UP:
@@ -135,15 +99,19 @@ uint32_t update_input(void)
                 uint16_t *s = copy_screen();
 
                 show_qsave_info = 100;
-                get_savestate_filename(savestate_slot, f);
+                make_rpath(f, sizeof(f), ".svs");
                 save_state(f, s);
                 free(s);
+
+                f[0] = 0;
+                get_shot_file(f);
+                save_png(f);
             }
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
                 char f[255] = { 0 };
 
                 show_qload_info = 100;
-                get_savestate_filename(savestate_slot, f);
+                make_rpath(f, sizeof(f), ".svs");
                 load_state(f);
                 return 1;
             }
@@ -162,8 +130,6 @@ uint32_t update_input(void)
         case SDL_KEYUP:
             cur_keys &= ~map_key(e.key.keysym.sym);
             break;
-        default:
-            break;
         }
     }
     io_registers[REG_P1] = (~cur_keys) & 0x3ff;
@@ -171,6 +137,12 @@ uint32_t update_input(void)
     return 0;
 }
 
-void input_read_savestate(FILE *savestate_file) { file_read_variable(savestate_file, cur_keys); }
+void input_read_savestate(FILE *f)
+{
+    file_read_variable(f, cur_keys);
+}
 
-void input_write_mem_savestate(FILE *savestate_file) { file_write_mem_variable(savestate_file, cur_keys); }
+void input_write_mem_savestate(FILE *f)
+{
+    file_write_mem_variable(f, cur_keys);
+}

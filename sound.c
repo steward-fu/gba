@@ -615,18 +615,19 @@ void init_sound(int need_reset)
 
     // obtained = NULL: SDL guarantees the requested format (48kHz/S16/stereo)
     // and converts to the hardware format itself if needed.
-    if (SDL_OpenAudio(&desired_spec, NULL) < 0)
+    if (SDL_OpenAudio(&desired_spec, NULL) < 0) {
         printf("audio: SDL_OpenAudio failed: %s\n", SDL_GetError());
+    }
     audio_buffer_size = desired_spec.size;
-    printf("audio: freq %d, size %d\n", sound_frequency, audio_buffer_size);
 
     gbc_sound_tick_step = float_to_fp16_16(256.0f / sound_frequency);
 
     init_noise_table(noise_table15, 32767, 14);
     init_noise_table(noise_table7, 127, 6);
 
-    if (need_reset)
+    if (need_reset) {
         reset_sound();
+    }
 
     SDL_PauseAudio(0);
 }

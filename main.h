@@ -4,8 +4,9 @@
 #define __MAIN_H__
 
 #define RES_PATH "res"
-#define QSAVE_PATH "qsave"
-#define THUMB_PATH "thumbnails"
+#define SHOT_PATH "shot"
+#define QSAVE_PATH "save"
+#define GBA_CFG_FILE "mygba.cfg"
 
 #define error(...)                                                                                                                                                                                     \
     {                                                                                                                                                                                                  \
@@ -162,5 +163,7 @@ void change_ext(const char *src, char *buffer, const char *extension);
 void make_rpath(char *buff, size_t size, const char *ext);
 
 void flush_cache(void *start, uint32_t size);
+int SDL_ChangeShaderCode(const char *n);
+
 
 #endif

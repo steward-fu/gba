@@ -3,6 +3,8 @@
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
+#include "sound.h"
+
 #define RES_PATH "res"
 #define SHOT_PATH "shot"
 #define QSAVE_PATH "save"
@@ -108,6 +110,8 @@ extern uint32_t num_skipped_frames;
 extern timer_type timer[4];
 static uint32_t prescale_table[] = { 0, 6, 8, 10 };
 
+#define sound_update_frequency_step(timer_number) timer[timer_number].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ))
+
 #define count_timer(timer_number)                                                                                                                                                                      \
     timer[timer_number].reload = 0x10000 - value;                                                                                                                                                      \
     if (timer_number < 2) {                                                                                                                                                                            \
@@ -117,7 +121,7 @@ static uint32_t prescale_table[] = { 0, 6, 8, 10 };
 
 #define adjust_sound_buffer(timer_number, channel)                                                                                                                                                     \
     if (timer[timer_number].direct_sound_channels & (0x01 << channel)) {                                                                                                                               \
-        direct_sound_channel[channel].buffer_index = (gbc_sound_buffer_index + buffer_adjust) % BUFFER_SIZE;                                                                                           \
+        mysnd.ds.ch[channel].buffer_index = (mysnd.gs.buf_index + buffer_adjust) % SND_BUF_SIZE;                                                                                           \
     }
 
 #define trigger_timer(timer_number)                                                                                                                                                                    \
@@ -143,7 +147,7 @@ static uint32_t prescale_table[] = { 0, 6, 8, 10 };
                 execute_cycles = timer_reload;                                                                                                                                                         \
                                                                                                                                                                                                        \
             if (timer_number < 2) {                                                                                                                                                                    \
-                uint32_t buffer_adjust = (uint32_t)(((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency) / GBC_BASE_RATE) * 2;                                                            \
+                uint32_t buffer_adjust = (uint32_t)(((float)(cpu_ticks - mysnd.cpu_ticks) * SND_FREQ) / GBA_XTAL) * 2;                                                            \
                                                                                                                                                                                                        \
                 sound_update_frequency_step(timer_number);                                                                                                                                             \
                 adjust_sound_buffer(timer_number, 0);                                                                                                                                                  \
@@ -158,6 +162,22 @@ static uint32_t prescale_table[] = { 0, 6, 8, 10 };
         }                                                                                                                                                                                              \
     }                                                                                                                                                                                                  \
     address16(io_registers, 0x102 + (timer_number * 4)) = value;
+
+#define float_to_fp16_16(value) (uint32_t)((value)*65536.0)
+
+#define fp16_16_to_float(value) (float)((value) / 65536.0)
+
+#define u32_to_fp16_16(value) ((value) << 16)
+
+#define fp16_16_to_u32(value) ((value) >> 16)
+
+#define fp16_16_fractional_part(value) ((value)&0xFFFF)
+
+#define float_to_fp8_24(value) (uint32_t)((value)*16777216.0)
+
+#define fp8_24_fractional_part(value) ((value)&0xFFFFFF)
+
+#define fixed_div(numerator, denominator, bits) (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
 
 void change_ext(const char *src, char *buffer, const char *extension);
 void make_rpath(char *buff, size_t size, const char *ext);

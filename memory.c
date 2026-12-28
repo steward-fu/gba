@@ -1,9 +1,28 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <time.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <stdarg.h>
+#include <sys/time.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/syscall.h>
+
+#include "sound.h"
 #include "common.h"
+
+extern mysnd_t mysnd;
 
 extern int32_t affine_reference_x[2];
 extern int32_t affine_reference_y[2];
+extern int8_t square_pattern_duty[4][8];
+extern uint32_t gbc_sound_master_volume_table[4];
+extern uint32_t gbc_sound_channel_volume_table[8];
+extern uint32_t gbc_sound_envelope_volume_table[16];
 
 // This table is configured for sequential access on system defaults
 
@@ -597,138 +616,138 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     // Sound 1 control sweep
     case 0x60:
         access_register8_low(0x60);
-        gbc_sound_tone_control_sweep();
+        gbc_sound_tone_control_sweep(value);
         break;
 
     case 0x61:
         access_register8_low(0x60);
-        gbc_sound_tone_control_sweep();
+        gbc_sound_tone_control_sweep(value);
         break;
 
     // Sound 1 control duty/length/envelope
     case 0x62:
         access_register8_low(0x62);
-        gbc_sound_tone_control_low(0, 0x62);
+        gbc_sound_tone_control_low(0, 0x62, value);
         break;
 
     case 0x63:
         access_register8_high(0x62);
-        gbc_sound_tone_control_low(0, 0x62);
+        gbc_sound_tone_control_low(0, 0x62, value);
         break;
 
     // Sound 1 control frequency
     case 0x64:
         access_register8_low(0x64);
-        gbc_sound_tone_control_high(0, 0x64);
+        gbc_sound_tone_control_high(0, 0x64, value);
         break;
 
     case 0x65:
         access_register8_high(0x64);
-        gbc_sound_tone_control_high(0, 0x64);
+        gbc_sound_tone_control_high(0, 0x64, value);
         break;
 
     // Sound 2 control duty/length/envelope
     case 0x68:
         access_register8_low(0x68);
-        gbc_sound_tone_control_low(1, 0x68);
+        gbc_sound_tone_control_low(1, 0x68, value);
         break;
 
     case 0x69:
         access_register8_high(0x68);
-        gbc_sound_tone_control_low(1, 0x68);
+        gbc_sound_tone_control_low(1, 0x68, value);
         break;
 
     // Sound 2 control frequency
     case 0x6C:
         access_register8_low(0x6C);
-        gbc_sound_tone_control_high(1, 0x6C);
+        gbc_sound_tone_control_high(1, 0x6C, value);
         break;
 
     case 0x6D:
         access_register8_high(0x6C);
-        gbc_sound_tone_control_high(1, 0x6C);
+        gbc_sound_tone_control_high(1, 0x6C, value);
         break;
 
     // Sound 3 control wave
     case 0x70:
         access_register8_low(0x70);
-        gbc_sound_wave_control();
+        gbc_sound_wave_control(value);
         break;
 
     case 0x71:
         access_register8_high(0x70);
-        gbc_sound_wave_control();
+        gbc_sound_wave_control(value);
         break;
 
     // Sound 3 control length/volume
     case 0x72:
         access_register8_low(0x72);
-        gbc_sound_tone_control_low_wave();
+        gbc_sound_tone_control_low_wave(value);
         break;
 
     case 0x73:
         access_register8_high(0x72);
-        gbc_sound_tone_control_low_wave();
+        gbc_sound_tone_control_low_wave(value);
         break;
 
     // Sound 3 control frequency
     case 0x74:
         access_register8_low(0x74);
-        gbc_sound_tone_control_high_wave();
+        gbc_sound_tone_control_high_wave(value);
         break;
 
     case 0x75:
         access_register8_high(0x74);
-        gbc_sound_tone_control_high_wave();
+        gbc_sound_tone_control_high_wave(value);
         break;
 
     // Sound 4 control length/envelope
     case 0x78:
         access_register8_low(0x78);
-        gbc_sound_tone_control_low(3, 0x78);
+        gbc_sound_tone_control_low(3, 0x78, value);
         break;
 
     case 0x79:
         access_register8_high(0x78);
-        gbc_sound_tone_control_low(3, 0x78);
+        gbc_sound_tone_control_low(3, 0x78, value);
         break;
 
     // Sound 4 control frequency
     case 0x7C:
         access_register8_low(0x7C);
-        gbc_sound_noise_control();
+        gbc_sound_noise_control(value);
         break;
 
     case 0x7D:
         access_register8_high(0x7C);
-        gbc_sound_noise_control();
+        gbc_sound_noise_control(value);
         break;
 
     // Sound control L
     case 0x80:
         access_register8_low(0x80);
-        gbc_trigger_sound();
+        trigger_gbc_sound(value);
         break;
 
     case 0x81:
         access_register8_high(0x80);
-        gbc_trigger_sound();
+        trigger_gbc_sound(value);
         break;
 
     // Sound control H
     case 0x82:
         access_register8_low(0x82);
-        trigger_sound();
+        trigger_direct_sound(value);
         break;
 
     case 0x83:
         access_register8_high(0x82);
-        trigger_sound();
+        trigger_direct_sound(value);
         break;
 
     // Sound control X
     case 0x84:
-        sound_on();
+        enable_sound(value);
         break;
 
     // Sound wave RAM
@@ -933,67 +952,67 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 
     // Sound 1 control sweep
     case 0x60:
-        gbc_sound_tone_control_sweep();
+        gbc_sound_tone_control_sweep(value);
         break;
 
     // Sound 1 control duty/length/envelope
     case 0x62:
-        gbc_sound_tone_control_low(0, 0x62);
+        gbc_sound_tone_control_low(0, 0x62, value);
         break;
 
     // Sound 1 control frequency
     case 0x64:
-        gbc_sound_tone_control_high(0, 0x64);
+        gbc_sound_tone_control_high(0, 0x64, value);
         break;
 
     // Sound 2 control duty/length/envelope
     case 0x68:
-        gbc_sound_tone_control_low(1, 0x68);
+        gbc_sound_tone_control_low(1, 0x68, value);
         break;
 
     // Sound 2 control frequency
     case 0x6C:
-        gbc_sound_tone_control_high(1, 0x6C);
+        gbc_sound_tone_control_high(1, 0x6C, value);
         break;
 
     // Sound 3 control wave
     case 0x70:
-        gbc_sound_wave_control();
+        gbc_sound_wave_control(value);
         break;
 
     // Sound 3 control length/volume
     case 0x72:
-        gbc_sound_tone_control_low_wave();
+        gbc_sound_tone_control_low_wave(value);
         break;
 
     // Sound 3 control frequency
     case 0x74:
-        gbc_sound_tone_control_high_wave();
+        gbc_sound_tone_control_high_wave(value);
         break;
 
     // Sound 4 control length/envelope
     case 0x78:
-        gbc_sound_tone_control_low(3, 0x78);
+        gbc_sound_tone_control_low(3, 0x78, value);
         break;
 
     // Sound 4 control frequency
     case 0x7C:
-        gbc_sound_noise_control();
+        gbc_sound_noise_control(value);
         break;
 
     // Sound control L
     case 0x80:
-        gbc_trigger_sound();
+        trigger_gbc_sound(value);
         break;
 
     // Sound control H
     case 0x82:
-        trigger_sound();
+        trigger_direct_sound(value);
         break;
 
     // Sound control X
     case 0x84:
-        sound_on();
+        enable_sound(value);
         break;
 
     // Sound wave RAM
@@ -2792,7 +2811,7 @@ void load_state(char *savestate_filename)
 
         // Oops, these contain raw pointers
         for (i = 0; i < 4; i++) {
-            gbc_sound_channel[i].sample_data = square_pattern_duty[2];
+            mysnd.gs.ch[i].sample_data = square_pattern_duty[2];
         }
         // current_debug_state = STEP;
         instruction_count = 0;

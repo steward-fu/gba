@@ -80,7 +80,7 @@ uint32_t update_input(void)
             if (e.key.keysym.sym == MYKEY_EXIT) {
                 quit_main();
             }
-            else if (e.key.keysym.sym == MYKEY_ROM) {
+            else if (e.key.keysym.sym == MYKEY_MENU) {
                 if (load_file(buf) != -1) {
                     if (load_gamepak(buf) == -1) {
                         quit_main();

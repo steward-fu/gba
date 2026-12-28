@@ -34,8 +34,6 @@ SDL_Surface *rom_icon = NULL;
 int show_qsave_info = 0;
 int show_qload_info = 0;
 
-#define expand_normal(screen_ptr, start, end)
-
 void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
 static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
                                              const tile_layer_render_struct *layer_renderers);
@@ -2062,7 +2060,6 @@ static void expand_brighten_partial_alpha(uint32_t *screen_src_ptr, uint16_t *sc
                 }                                                                                                                                                                                      \
                                                                                                                                                                                                        \
                 renderer(normal, normal, scanline);                                                                                                                                                    \
-                expand_normal(scanline, _start, _end);                                                                                                                                                 \
             }                                                                                                                                                                                          \
         }                                                                                                                                                                                              \
         else {                                                                                                                                                                                         \

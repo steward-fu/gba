@@ -28,11 +28,11 @@ typedef enum {
 #define MYKEY_SELECT 44
 #define MYKEY_START 46
 #define MYKEY_DEL 8
-#define MYKEY_EXIT 13
+#define MYKEY_EXIT 306
 #define MYKEY_L 113
 #define MYKEY_R 101
 #define MYKEY_RESET 8
-#define MYKEY_ROM 32
+#define MYKEY_MENU 32
 #define MYKEY_QSAVE 49
 #define MYKEY_QLOAD 48
 #define MYKEY_FILTER 96

@@ -1,148 +1,38 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <time.h>
+#include <stdio.h>
+#include <stdint.h>
+#include <stdlib.h>
+#include <string.h>
+#include <unistd.h>
+#include <stdarg.h>
+#include <sys/time.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/syscall.h>
+
 #include <SDL.h>
 
-#include "common.h"
+#include "cpu.h"
+#include "main.h"
+#include "sound.h"
+#include "memory.h"
 
-uint32_t global_enable_audio = 1;
+mysnd_t mysnd = { 0 };
 
-direct_sound_struct direct_sound_channel[2];
-gbc_sound_struct gbc_sound_channel[4];
+extern dma_transfer_type dma[4];
 
-uint32_t sound_frequency = 48000; // 44100;
+enum {
+    GBC_NOISE_WRAP_FULL = 32767,
+    GBC_NOISE_WRAP_HALF = 126
+};
 
-SDL_mutex *sound_mutex;
-static SDL_cond *sound_cv;
-
-uint32_t audio_buffer_size_number = 4;
-
-uint32_t sound_on;
-static uint32_t audio_buffer_size;
-static int16_t sound_buffer[BUFFER_SIZE];
-static uint32_t sound_buffer_base;
-
-static uint32_t sound_last_cpu_ticks;
-static uint32_t gbc_sound_tick_step;
-
-static uint32_t sound_exit_flag;
-
-// Queue 1, 2, or 4 samples to the top of the DS FIFO, wrap around circularly
-
-#define sound_timer_queue(size, value)                                                                                                                                                                 \
-    *((int##size##_t *)(ds->fifo + ds->fifo_top)) = value;                                                                                                                                             \
-    ds->fifo_top = (ds->fifo_top + 1) % 32;
-
-void sound_timer_queue8(uint32_t channel, uint8_t value)
-{
-    direct_sound_struct *ds = direct_sound_channel + channel;
-    sound_timer_queue(8, value);
-}
-
-void sound_timer_queue16(uint32_t channel, uint16_t value)
-{
-    direct_sound_struct *ds = direct_sound_channel + channel;
-    sound_timer_queue(8, value & 0xFF);
-    sound_timer_queue(8, value >> 8);
-}
-
-void sound_timer_queue32(uint32_t channel, uint32_t value)
-{
-    direct_sound_struct *ds = direct_sound_channel + channel;
-
-    sound_timer_queue(8, value & 0xFF);
-    sound_timer_queue(8, (value >> 8) & 0xFF);
-    sound_timer_queue(8, (value >> 16) & 0xFF);
-    sound_timer_queue(8, value >> 24);
-}
-
-// Unqueue 1 sample from the base of the DS FIFO and place it on the audio
-// buffer for as many samples as necessary. If the DS FIFO is 16 bytes or
-// smaller and if DMA is enabled for the sound channel initiate a DMA transfer
-// to the DS FIFO.
-
-#define render_sample_null()
-
-#define render_sample_left() sound_buffer[buffer_index] += current_sample
-
-#define render_sample_right() sound_buffer[buffer_index + 1] += current_sample
-
-#define render_sample_both() \
-    sound_buffer[buffer_index] += current_sample; \
-    sound_buffer[buffer_index + 1] += current_sample
-
-#define render_samples(type)                                                                                                                                                                           \
-    while (fifo_fractional <= 0xFFFFFF) {                                                                                                                                                              \
-        render_sample_##type();                                                                                                                                                                        \
-        fifo_fractional += frequency_step;                                                                                                                                                             \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
-    }
-
-void sound_timer(uint32_t frequency_step, uint32_t channel)
-{
-    direct_sound_struct *ds = direct_sound_channel + channel;
-
-    uint32_t fifo_fractional = ds->fifo_fractional;
-    uint32_t buffer_index = ds->buffer_index;
-    int16_t current_sample;
-
-    current_sample = ds->fifo[ds->fifo_base] << 4;
-    ds->fifo_base = (ds->fifo_base + 1) % 32;
-
-    if (sound_on == 1) {
-        if (ds->volume == DIRECT_SOUND_VOLUME_50) {
-            current_sample >>= 1;
-        }
-
-        switch (ds->status) {
-        case DIRECT_SOUND_INACTIVE:
-            render_samples(null);
-            break;
-
-        case DIRECT_SOUND_RIGHT:
-            render_samples(right);
-            break;
-
-        case DIRECT_SOUND_LEFT:
-            render_samples(left);
-            break;
-
-        case DIRECT_SOUND_LEFTRIGHT:
-            render_samples(both);
-            break;
-        }
-    }
-    else {
-        render_samples(null);
-    }
-
-    ds->buffer_index = buffer_index;
-    ds->fifo_fractional = fp8_24_fractional_part(fifo_fractional);
-
-    if (((ds->fifo_top - ds->fifo_base) % 32) <= 16) {
-        if (dma[1].direct_sound_channel == channel)
-            dma_transfer(dma + 1);
-
-        if (dma[2].direct_sound_channel == channel)
-            dma_transfer(dma + 2);
-    }
-}
-
-void sound_reset_fifo(uint32_t channel)
-{
-    direct_sound_struct *ds = direct_sound_channel + channel;
-
-    memset(ds->fifo, 0, 32);
-}
-
-// Initial pattern data = 4bits (signed)
-// Channel volume = 12bits
-// Envelope volume = 14bits
-// Master volume = 2bits
-
-// Recalculate left and right volume as volume changes.
-// To calculate the current sample, use (sample * volume) >> 16
-
-// Square waves range from -8 (low) to 7 (high)
+typedef enum {
+    GBC_RENDER_SAMPLES,
+    GBC_RENDER_NOISE_FULL,
+    GBC_RENDER_NOISE_HALF
+} gbc_render_type;
 
 int8_t square_pattern_duty[4][8] = {
     { 0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0xF8, 0xF8, 0xF8 },
@@ -151,216 +41,329 @@ int8_t square_pattern_duty[4][8] = {
     { 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8, 0x07, 0x07 },
 };
 
-int8_t wave_samples[64];
+static SDL_cond *cond = NULL;
+static SDL_mutex *mutex = NULL;
+static uint32_t buf_size = 0;
+static int16_t *buf_addr = NULL;
+static uint32_t noise_table7[4] = { 0 };
+static uint32_t noise_table15[1024] = { 0 };
 
-uint32_t noise_table15[1024];
-uint32_t noise_table7[4];
+static const uint32_t ds_vol[8] = {
+    fixed_div(0, 7, 12),
+    fixed_div(1, 7, 12),
+    fixed_div(2, 7, 12),
+    fixed_div(3, 7, 12),
+    fixed_div(4, 7, 12),
+    fixed_div(5, 7, 12),
+    fixed_div(6, 7, 12),
+    fixed_div(7, 7, 12)
+};
 
-uint32_t gbc_sound_master_volume_table[4] = { 1, 2, 4, 0 };
+static const uint32_t gs_vol[4] = {
+    1, 2, 4, 0
+};
 
-uint32_t gbc_sound_channel_volume_table[8] = { fixed_div(0, 7, 12), fixed_div(1, 7, 12), fixed_div(2, 7, 12), fixed_div(3, 7, 12),
-                                               fixed_div(4, 7, 12), fixed_div(5, 7, 12), fixed_div(6, 7, 12), fixed_div(7, 7, 12) };
+static const uint32_t gs_env_vol[16] = {
+    fixed_div(0, 15, 14),
+    fixed_div(1, 15, 14),
+    fixed_div(2, 15, 14),
+    fixed_div(3, 15, 14),
+    fixed_div(4, 15, 14),
+    fixed_div(5, 15, 14),
+    fixed_div(6, 15, 14),
+    fixed_div(7, 15, 14),
+    fixed_div(8, 15, 14),
+    fixed_div(9, 15, 14),
+    fixed_div(10, 15, 14),
+    fixed_div(11, 15, 14),
+    fixed_div(12, 15, 14),
+    fixed_div(13, 15, 14),
+    fixed_div(14, 15, 14),
+    fixed_div(15, 15, 14)
+};
 
-uint32_t gbc_sound_envelope_volume_table[16] = { fixed_div(0, 15, 14),  fixed_div(1, 15, 14),  fixed_div(2, 15, 14),  fixed_div(3, 15, 14), fixed_div(4, 15, 14),  fixed_div(5, 15, 14),
-                                                 fixed_div(6, 15, 14),  fixed_div(7, 15, 14),  fixed_div(8, 15, 14),  fixed_div(9, 15, 14), fixed_div(10, 15, 14), fixed_div(11, 15, 14),
-                                                 fixed_div(12, 15, 14), fixed_div(13, 15, 14), fixed_div(14, 15, 14), fixed_div(15, 15, 14) };
+static int sound_timer_queue(direct_sound_struct *ds, int8_t value)
+{
+    *((int8_t *)(ds->fifo + ds->fifo_top)) = value;
+    ds->fifo_top = (ds->fifo_top + 1) % 32;
 
-uint32_t gbc_sound_buffer_index = 0;
-uint32_t gbc_sound_last_cpu_ticks = 0;
-uint32_t gbc_sound_partial_ticks = 0;
+    return 0;
+}
 
-uint32_t gbc_sound_master_volume_left;
-uint32_t gbc_sound_master_volume_right;
-uint32_t gbc_sound_master_volume;
+int sound_timer_queue8(uint32_t channel, uint8_t value)
+{
+    direct_sound_struct *ds = mysnd.ds.ch + channel;
 
-#define update_volume_channel_envelope(channel)                                                                                                                                                        \
-    volume_##channel = gbc_sound_envelope_volume_table[envelope_volume] * gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] * gbc_sound_master_volume_table[gbc_sound_master_volume]
+    sound_timer_queue(ds, value);
+    return 0;
+}
 
-#define update_volume_channel_noenvelope(channel)                                                                                                                                                      \
-    volume_##channel = gs->wave_volume * gbc_sound_channel_volume_table[gbc_sound_master_volume_##channel] * gbc_sound_master_volume_table[gbc_sound_master_volume]
+int sound_timer_queue16(uint32_t channel, uint16_t value)
+{
+    direct_sound_struct *ds = mysnd.ds.ch + channel;
 
-#define update_volume(type)                                                                                                                                                                            \
-    update_volume_channel_##type(left);                                                                                                                                                                \
-    update_volume_channel_##type(right)
+    sound_timer_queue(ds, value & 0xff);
+    sound_timer_queue(ds, value >> 8);
 
-#define update_tone_sweep()                                                                                                                                                                            \
-    if (gs->sweep_status) {                                                                                                                                                                            \
-        uint32_t sweep_ticks = gs->sweep_ticks - 1;                                                                                                                                                    \
-                                                                                                                                                                                                       \
-        if (sweep_ticks == 0) {                                                                                                                                                                        \
-            uint32_t rate = gs->rate;                                                                                                                                                                  \
-                                                                                                                                                                                                       \
-            if (gs->sweep_direction)                                                                                                                                                                   \
-                rate = rate - (rate >> gs->sweep_shift);                                                                                                                                               \
-            else                                                                                                                                                                                       \
-                rate = rate + (rate >> gs->sweep_shift);                                                                                                                                               \
-                                                                                                                                                                                                       \
-            if (rate > 2048)                                                                                                                                                                           \
-                rate = 2048;                                                                                                                                                                           \
-                                                                                                                                                                                                       \
-            frequency_step = float_to_fp16_16(((131072.0f / (2048 - rate)) * 8.0f) / sound_frequency);                                                                                                 \
-                                                                                                                                                                                                       \
-            gs->frequency_step = frequency_step;                                                                                                                                                       \
-            gs->rate = rate;                                                                                                                                                                           \
-                                                                                                                                                                                                       \
-            sweep_ticks = gs->sweep_initial_ticks;                                                                                                                                                     \
-        }                                                                                                                                                                                              \
-        gs->sweep_ticks = sweep_ticks;                                                                                                                                                                 \
+    return 0;
+}
+
+int sound_timer_queue32(uint32_t channel, uint32_t value)
+{
+    direct_sound_struct *ds = mysnd.ds.ch + channel;
+
+    sound_timer_queue(ds, value & 0xff);
+    sound_timer_queue(ds, (value >> 8) & 0xff);
+    sound_timer_queue(ds, (value >> 16) & 0xff);
+    sound_timer_queue(ds, value >> 24);
+
+    return 0;
+}
+
+void sound_timer(uint32_t frequency_step, uint32_t channel)
+{
+    direct_sound_struct *ds = mysnd.ds.ch + channel;
+
+    uint32_t fifo_fractional = ds->fifo_fractional;
+    uint32_t buffer_index = ds->buffer_index;
+    int16_t current_sample;
+
+    current_sample = ds->fifo[ds->fifo_base] << 4;
+    ds->fifo_base = (ds->fifo_base + 1) % 32;
+
+    if (mysnd.enable) {
+        if (ds->volume == DIRECT_SOUND_VOLUME_50) {
+            current_sample >>= 1;
+        }
+
+        switch (ds->status) {
+        case DIRECT_SOUND_INACTIVE:
+            while (fifo_fractional <= 0xFFFFFF) {
+                fifo_fractional += frequency_step;
+                buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+            }
+            break;
+
+        case DIRECT_SOUND_RIGHT:
+            while (fifo_fractional <= 0xFFFFFF) {
+                buf_addr[buffer_index + 1] += current_sample;
+                fifo_fractional += frequency_step;
+                buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+            }
+            break;
+
+        case DIRECT_SOUND_LEFT:
+            while (fifo_fractional <= 0xFFFFFF) {
+                buf_addr[buffer_index] += current_sample;
+                fifo_fractional += frequency_step;
+                buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+            }
+            break;
+
+        case DIRECT_SOUND_LEFTRIGHT:
+            while (fifo_fractional <= 0xFFFFFF) {
+                buf_addr[buffer_index] += current_sample;
+                buf_addr[buffer_index + 1] += current_sample;
+                fifo_fractional += frequency_step;
+                buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+            }
+            break;
+        }
+    }
+    else {
+        while (fifo_fractional <= 0xFFFFFF) {
+            fifo_fractional += frequency_step;
+            buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+        }
     }
 
-#define update_tone_nosweep()
+    ds->buffer_index = buffer_index;
+    ds->fifo_fractional = fp8_24_fractional_part(fifo_fractional);
 
-#define update_tone_envelope()                                                                                                                                                                         \
-    if (gs->envelope_status) {                                                                                                                                                                         \
-        uint32_t envelope_ticks = gs->envelope_ticks - 1;                                                                                                                                              \
-        envelope_volume = gs->envelope_volume;                                                                                                                                                         \
-                                                                                                                                                                                                       \
-        if (envelope_ticks == 0) {                                                                                                                                                                     \
-            if (gs->envelope_direction) {                                                                                                                                                              \
-                if (envelope_volume != 15)                                                                                                                                                             \
-                    envelope_volume = gs->envelope_volume + 1;                                                                                                                                         \
-            }                                                                                                                                                                                          \
-            else {                                                                                                                                                                                     \
-                if (envelope_volume != 0)                                                                                                                                                              \
-                    envelope_volume = gs->envelope_volume - 1;                                                                                                                                         \
-            }                                                                                                                                                                                          \
-                                                                                                                                                                                                       \
-            update_volume(envelope);                                                                                                                                                                   \
-                                                                                                                                                                                                       \
-            gs->envelope_volume = envelope_volume;                                                                                                                                                     \
-            gs->envelope_ticks = gs->envelope_initial_ticks;                                                                                                                                           \
-        }                                                                                                                                                                                              \
-        else {                                                                                                                                                                                         \
-            gs->envelope_ticks = envelope_ticks;                                                                                                                                                       \
-        }                                                                                                                                                                                              \
+    if (((ds->fifo_top - ds->fifo_base) % 32) <= 16) {
+        if (dma[1].direct_sound_channel == channel) {
+            dma_transfer(dma + 1);
+        }
+
+        if (dma[2].direct_sound_channel == channel) {
+            dma_transfer(dma + 2);
+        }
+    }
+}
+
+void sound_reset_fifo(uint32_t channel)
+{
+    direct_sound_struct *ds = mysnd.ds.ch + channel;
+    memset(ds->fifo, 0, 32);
+}
+
+static void gbc_sound_update_volume(const gbc_sound_struct *gs, uint32_t envelope, int32_t *volume_left, int32_t *volume_right)
+{
+    uint32_t base = envelope ? gs_env_vol[gs->envelope_volume] : gs->wave_volume;
+    uint32_t master = gs_vol[mysnd.gs.vol_master];
+
+    *volume_left = base * ds_vol[mysnd.gs.vol_left] * master;
+    *volume_right = base * ds_vol[mysnd.gs.vol_right] * master;
+}
+
+static void gbc_sound_update_tone_sweep(gbc_sound_struct *gs, uint32_t *frequency_step)
+{
+    if (gs->sweep_status) {
+        uint32_t sweep_ticks = gs->sweep_ticks - 1;
+
+        if (sweep_ticks == 0) {
+            uint32_t rate = gs->rate;
+
+            if (gs->sweep_direction)
+                rate = rate - (rate >> gs->sweep_shift);
+            else
+                rate = rate + (rate >> gs->sweep_shift);
+
+            if (rate > 2048)
+                rate = 2048;
+
+            *frequency_step = float_to_fp16_16(((131072.0f / (2048 - rate)) * 8.0f) / SND_FREQ);
+
+            gs->frequency_step = *frequency_step;
+            gs->rate = rate;
+
+            sweep_ticks = gs->sweep_initial_ticks;
+        }
+        gs->sweep_ticks = sweep_ticks;
+    }
+}
+
+static void gbc_sound_update_tone_envelope(gbc_sound_struct *gs, int32_t *volume_left, int32_t *volume_right)
+{
+    if (gs->envelope_status) {
+        uint32_t envelope_ticks = gs->envelope_ticks - 1;
+
+        if (envelope_ticks == 0) {
+            if (gs->envelope_direction) {
+                if (gs->envelope_volume != 15)
+                    gs->envelope_volume++;
+            }
+            else {
+                if (gs->envelope_volume != 0)
+                    gs->envelope_volume--;
+            }
+
+            gbc_sound_update_volume(gs, 1, volume_left, volume_right);
+            gs->envelope_ticks = gs->envelope_initial_ticks;
+        }
+        else {
+            gs->envelope_ticks = envelope_ticks;
+        }
+    }
+}
+
+// return 0 when the channel length counter expires (channel stops)
+static int gbc_sound_update_tone_counters(gbc_sound_struct *gs, uint32_t envelope, uint32_t sweep, uint32_t *tick_counter,
+                                                 uint32_t *frequency_step, int32_t *volume_left, int32_t *volume_right)
+{
+    *tick_counter += float_to_fp16_16(256.0f / SND_FREQ);
+    if (*tick_counter > 0xFFFF) {
+        if (gs->length_status) {
+            uint32_t length_ticks = gs->length_ticks - 1;
+            gs->length_ticks = length_ticks;
+
+            if (length_ticks == 0) {
+                gs->active_flag = 0;
+                return 0;
+            }
+        }
+
+        if (envelope)
+            gbc_sound_update_tone_envelope(gs, volume_left, volume_right);
+        if (sweep)
+            gbc_sound_update_tone_sweep(gs, frequency_step);
+
+        *tick_counter &= 0xFFFF;
     }
 
-#define update_tone_noenvelope()
+    return 1;
+}
 
-#define update_tone_counters(envelope_op, sweep_op)                                                                                                                                                    \
-    tick_counter += gbc_sound_tick_step;                                                                                                                                                               \
-    if (tick_counter > 0xFFFF) {                                                                                                                                                                       \
-        if (gs->length_status) {                                                                                                                                                                       \
-            uint32_t length_ticks = gs->length_ticks - 1;                                                                                                                                              \
-            gs->length_ticks = length_ticks;                                                                                                                                                           \
-                                                                                                                                                                                                       \
-            if (length_ticks == 0) {                                                                                                                                                                   \
-                gs->active_flag = 0;                                                                                                                                                                   \
-                break;                                                                                                                                                                                 \
-            }                                                                                                                                                                                          \
-        }                                                                                                                                                                                              \
-                                                                                                                                                                                                       \
-        update_tone_##envelope_op();                                                                                                                                                                   \
-        update_tone_##sweep_op();                                                                                                                                                                      \
-                                                                                                                                                                                                       \
-        tick_counter &= 0xFFFF;                                                                                                                                                                        \
+static void gbc_sound_render_channel(gbc_sound_struct *gs, const int8_t *sample_data, uint32_t sample_length,
+                                            gbc_render_type type, uint32_t envelope, uint32_t sweep, uint32_t buffer_ticks)
+{
+    uint32_t i;
+    uint32_t buffer_index = mysnd.gs.buf_index;
+    uint32_t sample_index = gs->sample_index;
+    uint32_t frequency_step = gs->frequency_step;
+    uint32_t tick_counter = gs->tick_counter;
+    int32_t volume_left, volume_right;
+    int32_t current_sample;
+    int render_left = (gs->status == GBC_SOUND_LEFT) || (gs->status == GBC_SOUND_LEFTRIGHT);
+    int render_right = (gs->status == GBC_SOUND_RIGHT) || (gs->status == GBC_SOUND_LEFTRIGHT);
+    const uint32_t *noise_table = (type == GBC_RENDER_NOISE_HALF) ? noise_table7 : noise_table15;
+    uint32_t noise_wrap = (type == GBC_RENDER_NOISE_HALF) ? GBC_NOISE_WRAP_HALF : GBC_NOISE_WRAP_FULL;
+
+    gbc_sound_update_volume(gs, envelope, &volume_left, &volume_right);
+
+    if (render_left || render_right) {
+        for (i = 0; i < buffer_ticks; i++) {
+            if (type == GBC_RENDER_SAMPLES) {
+                current_sample = sample_data[fp16_16_to_u32(sample_index) % sample_length];
+            }
+            else {
+                uint32_t pos = fp16_16_to_u32(sample_index);
+                current_sample = ((int32_t)(noise_table[pos >> 5] << (pos & 0x1F)) >> 31) & 0x0F;
+            }
+
+            if (render_right)
+                buf_addr[buffer_index + 1] += (current_sample * volume_right) >> 22;
+            if (render_left)
+                buf_addr[buffer_index] += (current_sample * volume_left) >> 22;
+
+            sample_index += frequency_step;
+            if (type != GBC_RENDER_SAMPLES) {
+                if (sample_index >= u32_to_fp16_16(noise_wrap))
+                    sample_index -= u32_to_fp16_16(noise_wrap);
+            }
+
+            buffer_index = (buffer_index + 2) % SND_BUF_SIZE;
+
+            if (!gbc_sound_update_tone_counters(gs, envelope, sweep, &tick_counter, &frequency_step, &volume_left, &volume_right))
+                break;
+        }
     }
 
-#define gbc_sound_render_sample_right() sound_buffer[buffer_index + 1] += (current_sample * volume_right) >> 22
-
-#define gbc_sound_render_sample_left() sound_buffer[buffer_index] += (current_sample * volume_left) >> 22
-
-#define gbc_sound_render_sample_both()                                                                                                                                                                 \
-    gbc_sound_render_sample_right();                                                                                                                                                                   \
-    gbc_sound_render_sample_left()
-
-#define gbc_sound_render_samples(type, sample_length, envelope_op, sweep_op)                                                                                                                           \
-    for (i = 0; i < buffer_ticks; i++) {                                                                                                                                                               \
-        current_sample = sample_data[fp16_16_to_u32(sample_index) % sample_length];                                                                                                                    \
-        gbc_sound_render_sample_##type();                                                                                                                                                              \
-                                                                                                                                                                                                       \
-        sample_index += frequency_step;                                                                                                                                                                \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
-                                                                                                                                                                                                       \
-        update_tone_counters(envelope_op, sweep_op);                                                                                                                                                   \
-    }
-
-#define gbc_noise_wrap_full 32767
-
-#define gbc_noise_wrap_half 126
-
-#define get_noise_sample_full() current_sample = ((int32_t)(noise_table15[fp16_16_to_u32(sample_index) >> 5] << (fp16_16_to_u32(sample_index) & 0x1F)) >> 31) & 0x0F
-
-#define get_noise_sample_half() current_sample = ((int32_t)(noise_table7[fp16_16_to_u32(sample_index) >> 5] << (fp16_16_to_u32(sample_index) & 0x1F)) >> 31) & 0x0F
-
-#define gbc_sound_render_noise(type, noise_type, envelope_op, sweep_op)                                                                                                                                \
-    for (i = 0; i < buffer_ticks; i++) {                                                                                                                                                               \
-        get_noise_sample_##noise_type();                                                                                                                                                               \
-        gbc_sound_render_sample_##type();                                                                                                                                                              \
-                                                                                                                                                                                                       \
-        sample_index += frequency_step;                                                                                                                                                                \
-                                                                                                                                                                                                       \
-        if (sample_index >= u32_to_fp16_16(gbc_noise_wrap_##noise_type))                                                                                                                               \
-            sample_index -= u32_to_fp16_16(gbc_noise_wrap_##noise_type);                                                                                                                               \
-                                                                                                                                                                                                       \
-        buffer_index = (buffer_index + 2) % BUFFER_SIZE;                                                                                                                                               \
-        update_tone_counters(envelope_op, sweep_op);                                                                                                                                                   \
-    }
-
-#define gbc_sound_render_channel(type, sample_length, envelope_op, sweep_op)                                                                                                                           \
-    buffer_index = gbc_sound_buffer_index;                                                                                                                                                             \
-    sample_index = gs->sample_index;                                                                                                                                                                   \
-    frequency_step = gs->frequency_step;                                                                                                                                                               \
-    tick_counter = gs->tick_counter;                                                                                                                                                                   \
-                                                                                                                                                                                                       \
-    update_volume(envelope_op);                                                                                                                                                                        \
-                                                                                                                                                                                                       \
-    switch (gs->status) {                                                                                                                                                                              \
-    case GBC_SOUND_INACTIVE:                                                                                                                                                                           \
-        break;                                                                                                                                                                                         \
-                                                                                                                                                                                                       \
-    case GBC_SOUND_LEFT:                                                                                                                                                                               \
-        gbc_sound_render_##type(left, sample_length, envelope_op, sweep_op);                                                                                                                           \
-        break;                                                                                                                                                                                         \
-                                                                                                                                                                                                       \
-    case GBC_SOUND_RIGHT:                                                                                                                                                                              \
-        gbc_sound_render_##type(right, sample_length, envelope_op, sweep_op);                                                                                                                          \
-        break;                                                                                                                                                                                         \
-                                                                                                                                                                                                       \
-    case GBC_SOUND_LEFTRIGHT:                                                                                                                                                                          \
-        gbc_sound_render_##type(both, sample_length, envelope_op, sweep_op);                                                                                                                           \
-        break;                                                                                                                                                                                         \
-    }                                                                                                                                                                                                  \
-                                                                                                                                                                                                       \
-    gs->sample_index = sample_index;                                                                                                                                                                   \
+    gs->sample_index = sample_index;
     gs->tick_counter = tick_counter;
+}
 
-#define gbc_sound_load_wave_ram(bank)                                                                                                                                                                  \
-    wave_bank = wave_samples + (bank * 32);                                                                                                                                                            \
-    for (i = 0, i2 = 0; i < 16; i++, i2 += 2) {                                                                                                                                                        \
-        current_sample = wave_ram[i];                                                                                                                                                                  \
-        wave_bank[i2] = (((current_sample >> 4) & 0x0F) - 8);                                                                                                                                          \
-        wave_bank[i2 + 1] = ((current_sample & 0x0F) - 8);                                                                                                                                             \
+static void gbc_sound_load_wave_ram(uint32_t bank)
+{
+    uint32_t i, i2;
+    const uint8_t *wave_ram = ((uint8_t *)io_registers) + 0x90;
+    int8_t *wave_bank = mysnd.wave + (bank * 32);
+
+    for (i = 0, i2 = 0; i < 16; i++, i2 += 2) {
+        uint8_t current_sample = wave_ram[i];
+        wave_bank[i2] = (((current_sample >> 4) & 0x0F) - 8);
+        wave_bank[i2 + 1] = ((current_sample & 0x0F) - 8);
     }
+}
 
 void update_gbc_sound(uint32_t cpu_ticks)
 {
-    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - gbc_sound_last_cpu_ticks) * sound_frequency / GBC_BASE_RATE);
-    uint32_t i, i2;
-    gbc_sound_struct *gs = gbc_sound_channel;
-    uint32_t sample_index, frequency_step;
-    uint32_t tick_counter;
-    uint32_t buffer_index;
-    int32_t volume_left, volume_right;
-    uint32_t envelope_volume;
-    int32_t current_sample;
+    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - mysnd.cpu_ticks) * SND_FREQ / GBA_XTAL);
+    gbc_sound_struct *gs = mysnd.gs.ch;
     uint32_t sound_status = address16(io_registers, 0x84) & 0xFFF0;
-    int8_t *sample_data;
-    int8_t *wave_bank;
-    uint8_t *wave_ram = ((uint8_t *)io_registers) + 0x90;
 
-    gbc_sound_partial_ticks += fp16_16_fractional_part(buffer_ticks);
+    mysnd.gs.ticks += fp16_16_fractional_part(buffer_ticks);
     buffer_ticks = fp16_16_to_u32(buffer_ticks);
 
-    if (gbc_sound_partial_ticks > 0xFFFF) {
+    if (mysnd.gs.ticks > 0xFFFF) {
         buffer_ticks += 1;
-        gbc_sound_partial_ticks &= 0xFFFF;
+        mysnd.gs.ticks &= 0xFFFF;
     }
 
-    SDL_LockMutex(sound_mutex);
-    if (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) >= (audio_buffer_size * 2)) {
-        while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) > (audio_buffer_size * 3 / 2)) {
-            SDL_CondWait(sound_cv, sound_mutex);
+    SDL_LockMutex(mutex);
+    if (((mysnd.gs.buf_index - mysnd.ds.off) % SND_BUF_SIZE) >= (buf_size * 2)) {
+        while (((mysnd.gs.buf_index - mysnd.ds.off) % SND_BUF_SIZE) > (buf_size * 3 / 2)) {
+            SDL_CondWait(cond, mutex);
         }
 
         if (current_frameskip_type == auto_frameskip) {
@@ -379,160 +382,119 @@ void update_gbc_sound(uint32_t cpu_ticks)
             // num_skipped_frames = 100;
         }
     }
-    if (sound_on == 1) {
-        gs = gbc_sound_channel + 0;
+    if (mysnd.enable) {
+        gs = mysnd.gs.ch + 0;
         if (gs->active_flag) {
             sound_status |= 0x01;
-            sample_data = gs->sample_data;
-            envelope_volume = gs->envelope_volume;
-            gbc_sound_render_channel(samples, 8, envelope, sweep);
+            gbc_sound_render_channel(gs, gs->sample_data, 8, GBC_RENDER_SAMPLES, 1, 1, buffer_ticks);
         }
 
-        gs = gbc_sound_channel + 1;
+        gs = mysnd.gs.ch + 1;
         if (gs->active_flag) {
             sound_status |= 0x02;
-            sample_data = gs->sample_data;
-            envelope_volume = gs->envelope_volume;
-            gbc_sound_render_channel(samples, 8, envelope, nosweep);
+            gbc_sound_render_channel(gs, gs->sample_data, 8, GBC_RENDER_SAMPLES, 1, 0, buffer_ticks);
         }
 
-        gs = gbc_sound_channel + 2;
+        gs = mysnd.gs.ch + 2;
         if (gbc_sound_wave_update) {
-            if (gs->wave_bank == 1) {
-                gbc_sound_load_wave_ram(1);
-            }
-            else {
-                gbc_sound_load_wave_ram(0);
-            }
+            gbc_sound_load_wave_ram((gs->wave_bank == 1) ? 1 : 0);
 
             gbc_sound_wave_update = 0;
         }
 
         if ((gs->active_flag) && (gs->master_enable)) {
             sound_status |= 0x04;
-            sample_data = wave_samples;
             if (gs->wave_type == 0) {
-                if (gs->wave_bank == 1)
-                    sample_data += 32;
-
-                gbc_sound_render_channel(samples, 32, noenvelope, nosweep);
+                const int8_t *sample_data = mysnd.wave + ((gs->wave_bank == 1) ? 32 : 0);
+                gbc_sound_render_channel(gs, sample_data, 32, GBC_RENDER_SAMPLES, 0, 0, buffer_ticks);
             }
             else {
-                gbc_sound_render_channel(samples, 64, noenvelope, nosweep);
+                gbc_sound_render_channel(gs, mysnd.wave, 64, GBC_RENDER_SAMPLES, 0, 0, buffer_ticks);
             }
         }
 
-        gs = gbc_sound_channel + 3;
+        gs = mysnd.gs.ch + 3;
         if (gs->active_flag) {
             sound_status |= 0x08;
-            envelope_volume = gs->envelope_volume;
-
             if (gs->noise_type == 1) {
-                gbc_sound_render_channel(noise, half, envelope, nosweep);
+                gbc_sound_render_channel(gs, NULL, 0, GBC_RENDER_NOISE_HALF, 1, 0, buffer_ticks);
             }
             else {
-                gbc_sound_render_channel(noise, full, envelope, nosweep);
+                gbc_sound_render_channel(gs, NULL, 0, GBC_RENDER_NOISE_FULL, 1, 0, buffer_ticks);
             }
         }
     }
 
     address16(io_registers, 0x84) = sound_status;
 
-    gbc_sound_last_cpu_ticks = cpu_ticks;
-    gbc_sound_buffer_index = (gbc_sound_buffer_index + (buffer_ticks * 2)) % BUFFER_SIZE;
+    mysnd.cpu_ticks = cpu_ticks;
+    mysnd.gs.buf_index = (mysnd.gs.buf_index + (buffer_ticks * 2)) % SND_BUF_SIZE;
 
-    SDL_UnlockMutex(sound_mutex);
+    SDL_UnlockMutex(mutex);
 
-    SDL_CondSignal(sound_cv);
+    SDL_CondSignal(cond);
 }
 
-#define sound_copy_normal() current_sample = source[i]
+// source_offset and samples are counted in int16_t samples (not bytes)
+static void sound_copy(int16_t *dest, uint32_t source_offset, uint32_t samples, int copy)
+{
+    uint32_t i;
+    int16_t *source = buf_addr + source_offset;
 
-#define sound_copy(source_offset, length, render_type)                                                                                                                                                 \
-    _length = (length) / 2;                                                                                                                                                                            \
-    source = (int16_t *)(sound_buffer + source_offset);                                                                                                                                                \
-    for (i = 0; i < _length; i++) {                                                                                                                                                                    \
-        sound_copy_##render_type();                                                                                                                                                                    \
-        if (current_sample > 2047)                                                                                                                                                                     \
-            current_sample = 2047;                                                                                                                                                                     \
-        if (current_sample < -2048)                                                                                                                                                                    \
-            current_sample = -2048;                                                                                                                                                                    \
-                                                                                                                                                                                                       \
-        stream_base[i] = current_sample << 4;                                                                                                                                                          \
-        source[i] = 0;                                                                                                                                                                                 \
-    }
+    for (i = 0; i < samples; i++) {
+        if (copy) {
+            int32_t current_sample = source[i];
 
-#define sound_copy_null(source_offset, length)                                                                                                                                                         \
-    _length = (length) / 2;                                                                                                                                                                            \
-    source = (int16_t *)(sound_buffer + source_offset);                                                                                                                                                \
-    for (i = 0; i < _length; i++) {                                                                                                                                                                    \
-        stream_base[i] = 0;                                                                                                                                                                            \
-        source[i] = 0;                                                                                                                                                                                 \
+            if (current_sample > 2047)
+                current_sample = 2047;
+            if (current_sample < -2048)
+                current_sample = -2048;
+
+            dest[i] = current_sample << 4;
+        }
+        else {
+            dest[i] = 0;
+        }
+        source[i] = 0;
     }
+}
 
 void sound_callback(void *userdata, Uint8 *stream, int length)
 {
     uint32_t sample_length = length / 2;
-    uint32_t _length;
-    uint32_t i;
     int16_t *stream_base = (int16_t *)stream;
-    int16_t *source;
-    int32_t current_sample;
 
-    SDL_LockMutex(sound_mutex);
+    SDL_LockMutex(mutex);
 
-    while (((gbc_sound_buffer_index - sound_buffer_base) % BUFFER_SIZE) < length && !sound_exit_flag) {
-        SDL_CondWait(sound_cv, sound_mutex);
+    while (((mysnd.gs.buf_index - mysnd.ds.off) % SND_BUF_SIZE) < sample_length && mysnd.running) {
+        SDL_CondWait(cond, mutex);
     }
 
-    if (global_enable_audio) {
-        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE) {
-            uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
-            sound_copy(sound_buffer_base, partial_length, normal);
-            source = (int16_t *)sound_buffer;
-            sound_copy(0, length - partial_length, normal);
-            sound_buffer_base = (length - partial_length) / 2;
-        }
-        else {
-            sound_copy(sound_buffer_base, length, normal);
-            sound_buffer_base += sample_length;
-        }
+    if ((mysnd.ds.off + sample_length) >= SND_BUF_SIZE) {
+        // ring buffer wraps: copy the tail, then continue from the start
+        uint32_t partial_length = SND_BUF_SIZE - mysnd.ds.off;
+
+        sound_copy(stream_base, mysnd.ds.off, partial_length, mysnd.enable);
+        sound_copy(stream_base + partial_length, 0, sample_length - partial_length, mysnd.enable);
+        mysnd.ds.off = sample_length - partial_length;
     }
     else {
-        if ((sound_buffer_base + sample_length) >= BUFFER_SIZE) {
-            uint32_t partial_length = (BUFFER_SIZE - sound_buffer_base) * 2;
-            sound_copy_null(sound_buffer_base, partial_length);
-            source = (int16_t *)sound_buffer;
-            sound_copy_null(0, length - partial_length);
-            sound_buffer_base = (length - partial_length) / 2;
-        }
-        else {
-            sound_copy_null(sound_buffer_base, length);
-            sound_buffer_base += sample_length;
-        }
+        sound_copy(stream_base, mysnd.ds.off, sample_length, mysnd.enable);
+        mysnd.ds.off += sample_length;
     }
 
-    SDL_CondSignal(sound_cv);
+    SDL_CondSignal(cond);
 
-    SDL_UnlockMutex(sound_mutex);
+    SDL_UnlockMutex(mutex);
 }
-
-// Special thanks to blarrg for the LSFR frequency used in Meridian, as posted
-// on the forum at http://meridian.overclocked.org:
-// http://meridian.overclocked.org/cgi-bin/wwwthreads/showpost.pl?Board=merid
-// angeneraldiscussion&Number=2069&page=0&view=expanded&mode=threaded&sb=4
-// Hope you don't mind me borrowing it ^_-
 
 void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
 {
-    uint32_t shift_register = 0xFF;
+    uint32_t shift_register = 0xff;
     uint32_t mask = ~(1 << bit_length);
     int32_t table_pos, bit_pos;
     uint32_t current_entry;
     uint32_t table_period = (period + 31) / 32;
-
-    // Bits are stored in reverse order so they can be more easily moved to
-    // bit 31, for sign extended shift down.
 
     for (table_pos = 0; table_pos < table_period; table_pos++) {
         current_entry = 0;
@@ -546,18 +508,17 @@ void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
     }
 }
 
-void reset_sound()
+int reset_sound(void)
 {
-    direct_sound_struct *ds = direct_sound_channel;
-    gbc_sound_struct *gs = gbc_sound_channel;
-    uint32_t i;
+    uint32_t i = 0;
+    gbc_sound_struct *gs = mysnd.gs.ch;
+    direct_sound_struct *ds = mysnd.ds.ch;
 
-    SDL_LockMutex(sound_mutex);
+    SDL_LockMutex(mutex);
 
-    sound_on = 0;
-    sound_buffer_base = 0;
-    sound_last_cpu_ticks = 0;
-    memset(sound_buffer, 0, sizeof(sound_buffer));
+    mysnd.ds.off = 0;
+    mysnd.cpu_ticks = 0;
+    memset(buf_addr, 0, SND_BUF_SIZE * sizeof(int16_t));
 
     for (i = 0; i < 2; i++, ds++) {
         ds->buffer_index = 0;
@@ -569,14 +530,13 @@ void reset_sound()
         memset(ds->fifo, 0, 32);
     }
 
-    gbc_sound_buffer_index = 0;
-    gbc_sound_last_cpu_ticks = 0;
-    gbc_sound_partial_ticks = 0;
+    mysnd.gs.buf_index = 0;
+    mysnd.gs.ticks = 0;
 
-    gbc_sound_master_volume_left = 0;
-    gbc_sound_master_volume_right = 0;
-    gbc_sound_master_volume = 0;
-    memset(wave_samples, 0, 64);
+    mysnd.gs.vol_left = 0;
+    mysnd.gs.vol_right = 0;
+    mysnd.gs.vol_master = 0;
+    memset(mysnd.wave, 0, 64);
 
     for (i = 0; i < 4; i++, gs++) {
         gs->status = GBC_SOUND_INACTIVE;
@@ -584,70 +544,283 @@ void reset_sound()
         gs->active_flag = 0;
     }
 
-    SDL_UnlockMutex(sound_mutex);
+    SDL_UnlockMutex(mutex);
+
+    return 0;
 }
 
-void quit_sound()
+int quit_sound(void)
 {
     SDL_PauseAudio(1);
 
-    SDL_LockMutex(sound_mutex);
-    gbc_sound_buffer_index = (sound_buffer_base + audio_buffer_size) % BUFFER_SIZE;
-    sound_exit_flag = 1;
-    SDL_CondBroadcast(sound_cv);
-    SDL_UnlockMutex(sound_mutex);
+    SDL_LockMutex(mutex);
+    mysnd.gs.buf_index = (mysnd.ds.off + buf_size) % SND_BUF_SIZE;
+    mysnd.running = 0;
+    SDL_CondBroadcast(cond);
+    SDL_UnlockMutex(mutex);
     SDL_CloseAudio();
-    SDL_DestroyMutex(sound_mutex);
-    sound_mutex = NULL;
-    SDL_DestroyCond(sound_cv);
+    SDL_DestroyMutex(mutex);
+    mutex = NULL;
+    SDL_DestroyCond(cond);
+    if (buf_addr) {
+        free(buf_addr);
+        buf_addr = NULL;
+    }
+
+    return 0;
 }
 
-void init_sound(int need_reset)
+int init_sound(void)
 {
-    sound_exit_flag = 0;
-    audio_buffer_size = 4096;
+    mysnd.enable = 0;
+    mysnd.running = 1;
+    buf_addr = malloc(SND_BUF_SIZE * 2);
+    SDL_AudioSpec desired_spec = {
+        SND_FREQ,
+        AUDIO_S16,
+        2,
+        0,
+        1024,
+        0,
+        0,
+        sound_callback,
+        NULL
+    };
 
-    sound_frequency = 48000;
-    SDL_AudioSpec desired_spec = { sound_frequency, AUDIO_S16, 2, 0, audio_buffer_size / 4, 0, 0, sound_callback, NULL };
+    cond = SDL_CreateCond();
+    mutex = SDL_CreateMutex();
 
-    sound_mutex = SDL_CreateMutex();
-    sound_cv = SDL_CreateCond();
-
-    // obtained = NULL: SDL guarantees the requested format (48kHz/S16/stereo)
-    // and converts to the hardware format itself if needed.
     if (SDL_OpenAudio(&desired_spec, NULL) < 0) {
-        printf("audio: SDL_OpenAudio failed: %s\n", SDL_GetError());
+        error("failed to open audio (%s)\n", SDL_GetError());
+        return -1;
     }
-    audio_buffer_size = desired_spec.size;
 
-    gbc_sound_tick_step = float_to_fp16_16(256.0f / sound_frequency);
+    buf_size = desired_spec.size;
+    printf("audio freq=%d, size=%d\n", desired_spec.freq, desired_spec.size);
 
     init_noise_table(noise_table15, 32767, 14);
     init_noise_table(noise_table7, 127, 6);
 
-    if (need_reset) {
-        reset_sound();
-    }
-
+    reset_sound();
     SDL_PauseAudio(0);
+
+    return 0;
 }
 
-#define sound_savestate_builder(type)                                                                                                                                                                  \
-    void sound_##type##_savestate(FILE *savestate_file)                                                                                                                                                \
-    {                                                                                                                                                                                                  \
-        file_##type##_variable(savestate_file, sound_on);                                                                                                                                              \
-        file_##type##_variable(savestate_file, sound_buffer_base);                                                                                                                                     \
-        file_##type##_variable(savestate_file, sound_last_cpu_ticks);                                                                                                                                  \
-        file_##type##_variable(savestate_file, gbc_sound_buffer_index);                                                                                                                                \
-        file_##type##_variable(savestate_file, gbc_sound_last_cpu_ticks);                                                                                                                              \
-        file_##type##_variable(savestate_file, gbc_sound_partial_ticks);                                                                                                                               \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume_left);                                                                                                                          \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume_right);                                                                                                                         \
-        file_##type##_variable(savestate_file, gbc_sound_master_volume);                                                                                                                               \
-        file_##type##_array(savestate_file, wave_samples);                                                                                                                                             \
-        file_##type##_array(savestate_file, direct_sound_channel);                                                                                                                                     \
-        file_##type##_array(savestate_file, gbc_sound_channel);                                                                                                                                        \
+void sound_read_savestate(FILE *savestate_file)
+{
+    file_read_variable(savestate_file, mysnd.enable);
+    file_read_variable(savestate_file, mysnd.ds.off);
+    file_read_variable(savestate_file, mysnd.gs.buf_index);
+    file_read_variable(savestate_file, mysnd.gs.ticks);
+    file_read_variable(savestate_file, mysnd.gs.vol_left);
+    file_read_variable(savestate_file, mysnd.gs.vol_right);
+    file_read_variable(savestate_file, mysnd.gs.vol_master);
+    file_read_array(savestate_file, mysnd.wave);
+    file_read_array(savestate_file, mysnd.ds.ch);
+    file_read_array(savestate_file, mysnd.gs.ch);
+}
+
+void sound_write_mem_savestate(FILE *savestate_file)
+{
+    file_write_mem_variable(savestate_file, mysnd.enable);
+    file_write_mem_variable(savestate_file, mysnd.ds.off);
+    file_write_mem_variable(savestate_file, mysnd.gs.buf_index);
+    file_write_mem_variable(savestate_file, mysnd.gs.ticks);
+    file_write_mem_variable(savestate_file, mysnd.gs.vol_left);
+    file_write_mem_variable(savestate_file, mysnd.gs.vol_right);
+    file_write_mem_variable(savestate_file, mysnd.gs.vol_master);
+    file_write_mem_array(savestate_file, mysnd.wave);
+    file_write_mem_array(savestate_file, mysnd.ds.ch);
+    file_write_mem_array(savestate_file, mysnd.gs.ch);
+}
+
+int gbc_sound_tone_control_low(uint32_t channel, uint32_t address, uint32_t value)
+{
+    uint32_t initial_volume = (value >> 12) & 0x0f;
+    uint32_t envelope_ticks = ((value >> 8) & 0x07) * 4;
+
+    mysnd.gs.ch[channel].length_ticks = 64 - (value & 0x3f);
+    mysnd.gs.ch[channel].sample_data = square_pattern_duty[(value >> 6) & 0x03];
+    mysnd.gs.ch[channel].envelope_direction = (value >> 11) & 1;
+    mysnd.gs.ch[channel].envelope_initial_volume = initial_volume;
+    mysnd.gs.ch[channel].envelope_volume = initial_volume;
+    mysnd.gs.ch[channel].envelope_initial_ticks = envelope_ticks;
+    mysnd.gs.ch[channel].envelope_ticks = envelope_ticks;
+    mysnd.gs.ch[channel].envelope_status = (envelope_ticks != 0);
+    mysnd.gs.ch[channel].envelope_volume = initial_volume;
+    gbc_sound_update = 1;
+    address16(io_registers, address) = value;
+
+    return 0;
+}
+
+int gbc_sound_tone_control_high(uint32_t channel, uint32_t address, uint32_t value)
+{
+    uint32_t rate = value & 0x7ff;
+
+    mysnd.gs.ch[channel].rate = rate;
+    mysnd.gs.ch[channel].frequency_step = float_to_fp16_16(((131072.0 / (2048 - rate)) * 8.0) / SND_FREQ);
+    mysnd.gs.ch[channel].length_status = (value >> 14) & 0x01;
+    if (value & 0x8000) {
+        mysnd.gs.ch[channel].active_flag = 1;
+        mysnd.gs.ch[channel].sample_index -= float_to_fp16_16(1.0 / 12.0);
+        mysnd.gs.ch[channel].envelope_ticks = mysnd.gs.ch[channel].envelope_initial_ticks;
+        mysnd.gs.ch[channel].envelope_volume = mysnd.gs.ch[channel].envelope_initial_volume;
     }
 
-sound_savestate_builder(read);
-sound_savestate_builder(write_mem);
+    gbc_sound_update = 1;
+    address16(io_registers, address) = value;
+    return 0;
+}
+
+int gbc_sound_tone_control_sweep(uint32_t value)
+{
+    uint32_t sweep_ticks = ((value >> 4) & 0x07) * 2;
+
+    mysnd.gs.ch[0].sweep_shift = value & 0x07;
+    mysnd.gs.ch[0].sweep_direction = (value >> 3) & 0x01;
+    mysnd.gs.ch[0].sweep_status = (value != 8);
+    mysnd.gs.ch[0].sweep_ticks = sweep_ticks;
+    mysnd.gs.ch[0].sweep_initial_ticks = sweep_ticks;
+    gbc_sound_update = 1;
+    address16(io_registers, 0x60) = value;
+
+    return 0;
+}
+
+int gbc_sound_wave_control(uint32_t value)
+{
+    mysnd.gs.ch[2].wave_type = (value >> 5) & 0x01;
+    mysnd.gs.ch[2].wave_bank = (value >> 6) & 0x01;
+    if (value & 0x80) {
+        mysnd.gs.ch[2].master_enable = 1;
+    }
+    else {
+        mysnd.gs.ch[2].master_enable = 0;
+    }
+
+    gbc_sound_update = 1;
+    address16(io_registers, 0x70) = value;
+
+    return 0;
+}
+
+int gbc_sound_tone_control_low_wave(uint32_t value)
+{
+    const uint32_t vol[4] = { 0, 16384, 8192, 4096 };
+
+    mysnd.gs.ch[2].length_ticks = 256 - (value & 0xff);
+    if ((value >> 15) & 1) {
+        mysnd.gs.ch[2].wave_volume = 12288;
+    }
+    else {
+        mysnd.gs.ch[2].wave_volume = vol[(value >> 13) & 3];
+    }
+    gbc_sound_update = 1;
+    address16(io_registers, 0x72) = value;
+
+    return 0;
+}
+
+int gbc_sound_tone_control_high_wave(uint32_t value)
+{
+    uint32_t rate = value & 0x7ff;
+
+    mysnd.gs.ch[2].rate = rate;
+    mysnd.gs.ch[2].frequency_step = float_to_fp16_16((2097152.0 / (2048 - rate)) / SND_FREQ);
+    mysnd.gs.ch[2].length_status = (value >> 14) & 0x01;
+    if (value & 0x8000) {
+        mysnd.gs.ch[2].sample_index = 0;
+        mysnd.gs.ch[2].active_flag = 1;
+    }
+    gbc_sound_update = 1;
+    address16(io_registers, 0x74) = value;
+
+    return 0;
+}
+
+int gbc_sound_noise_control(uint32_t value)
+{
+    uint32_t dividing_ratio = value & 0x07;
+    uint32_t frequency_shift = (value >> 4) & 0x0f;
+
+    if (dividing_ratio == 0) {
+        mysnd.gs.ch[3].frequency_step = float_to_fp16_16(1048576.0 / (1 << (frequency_shift + 1)) / SND_FREQ);
+    }
+    else {
+        mysnd.gs.ch[3].frequency_step = float_to_fp16_16(524288.0 / (dividing_ratio * (1 << (frequency_shift + 1))) / SND_FREQ);
+    }
+    mysnd.gs.ch[3].noise_type = (value >> 3) & 1;
+    mysnd.gs.ch[3].length_status = (value >> 14) & 1;
+    if (value & 0x8000) {
+        mysnd.gs.ch[3].sample_index = 0;
+        mysnd.gs.ch[3].active_flag = 1;
+        mysnd.gs.ch[3].envelope_ticks = mysnd.gs.ch[3].envelope_initial_ticks;
+        mysnd.gs.ch[3].envelope_volume = mysnd.gs.ch[3].envelope_initial_volume;
+    }
+    gbc_sound_update = 1;
+    address16(io_registers, 0x7c) = value;
+
+    return 0;
+}
+
+static int gbc_trigger_sound_channel(uint32_t channel, uint32_t value)
+{
+    mysnd.gs.vol_right = value & 0x07;
+    mysnd.gs.vol_left = (value >> 4) & 0x07;
+    mysnd.gs.ch[channel].status = ((value >> (channel + 8)) & 0x01) | ((value >> (channel + 11)) & 0x03);
+
+    return 0;
+}
+
+int trigger_gbc_sound(uint32_t value)
+{
+    gbc_trigger_sound_channel(0, value);
+    gbc_trigger_sound_channel(1, value);
+    gbc_trigger_sound_channel(2, value);
+    gbc_trigger_sound_channel(3, value);
+    address16(io_registers, 0x80) = value;
+
+    return 0;
+}
+
+int trigger_direct_sound(uint32_t value)
+{
+    timer[0].direct_sound_channels = (((value >> 10) & 0x01) == 0) | ((((value >> 14) & 0x01) == 0) << 1);
+    timer[1].direct_sound_channels = (((value >> 10) & 0x01) == 1) | ((((value >> 14) & 0x01) == 1) << 1);
+    mysnd.ds.ch[0].volume = (value >> 2) & 0x01;
+    mysnd.ds.ch[0].status = (value >> 8) & 0x03;
+    mysnd.ds.ch[1].volume = (value >> 3) & 0x01;
+    mysnd.ds.ch[1].status = (value >> 12) & 0x03;
+    mysnd.gs.vol_master = value & 0x03;
+
+    if ((value >> 11) & 0x01) {
+        sound_reset_fifo(0);
+    }
+    if ((value >> 15) & 0x01) {
+        sound_reset_fifo(1);
+    }
+    address16(io_registers, 0x82) = value;
+
+    return 0;
+}
+
+int enable_sound(uint32_t value)
+{
+    if (value & 0x80) {
+        if (mysnd.enable != 1) {
+            mysnd.enable = 1;
+        }
+    }
+    else {
+        for (int i = 0; i < 4; i++) {
+            mysnd.gs.ch[i].active_flag = 0;
+        }
+        mysnd.enable = 0;
+    }
+    address16(io_registers, 0x84) = (address16(io_registers, 0x84) & 0x000F) | (value & 0xFFF0);
+
+    return 0;
+}
+

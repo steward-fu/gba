@@ -57,9 +57,18 @@ struct {
     char history[MAX_FILE_LIST][255];
 } mycfg = { 0 };
 
-static int skip_file(const struct dirent *entry) 
+static int skip_file(const struct dirent *entry)
 {
-    return strcmp(entry->d_name, "..");// || !strstr(entry->d_name, ".sav");
+    const char *n = entry->d_name;
+    size_t len = strlen(n);
+
+    if (!strcmp(n, ".")) {
+        return 0;
+    }
+    if ((len > 4) && !strcasecmp(n + len - 4, ".sav")) {
+        return 0;
+    }
+    return 1;
 }
 
 static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
@@ -258,13 +267,24 @@ static int draw_history_list(void)
         SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
-        float mul = 320.0 / png->w;
+        float mul = 480.0 / png->w;
 
         rt.w = png->w * mul + 2;
         rt.h = png->h * mul + 2;
         rt.x = SCREEN_W - rt.w;
         rt.y = SCREEN_H - rt.h;
-        SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 255, 0, 0));
+
+        SDL_Rect b;
+        Uint32 red = SDL_MapRGB(screen->format, 255, 0, 0);
+
+        b = (SDL_Rect){ rt.x, rt.y, rt.w, 1 };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x, rt.y + rt.h - 1, rt.w, 1 };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x, rt.y, 1, rt.h };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x + rt.w - 1, rt.y, 1, rt.h };
+        SDL_FillRect(screen, &b, red);
 
         SDL_Surface *t0 = SDL_CreateRGBSurface(SDL_SWSURFACE, png->w * mul, png->h * mul, 32, 0, 0, 0, 0);
         SDL_Surface *t1 = SDL_ConvertSurface(png, t0->format, 0);
@@ -273,6 +293,7 @@ static int draw_history_list(void)
         rt.x = SCREEN_W - t0->w - 1;
         rt.y = SCREEN_H - t0->h - 1;
         SDL_SoftStretch(t1, NULL, t0, NULL);
+        SDL_SetAlpha(t0, SDL_SRCALPHA, 96);
         SDL_BlitSurface(t0, NULL, screen, &rt);
         SDL_FreeSurface(t0);
         SDL_FreeSurface(t1);
@@ -338,13 +359,24 @@ static int draw_file_list(const char *path, int start)
         SDL_Rect rt = { 0 };
         int w = png->w;
         int h = png->h;
-        float mul = 320.0 / png->w;
+        float mul = 480.0 / png->w;
 
         rt.w = png->w * mul + 2;
         rt.h = png->h * mul + 2;
         rt.x = SCREEN_W - rt.w;
         rt.y = SCREEN_H - rt.h;
-        SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 255, 0, 0));
+
+        SDL_Rect b;
+        Uint32 red = SDL_MapRGB(screen->format, 255, 0, 0);
+
+        b = (SDL_Rect){ rt.x, rt.y, rt.w, 1 };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x, rt.y + rt.h - 1, rt.w, 1 };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x, rt.y, 1, rt.h };
+        SDL_FillRect(screen, &b, red);
+        b = (SDL_Rect){ rt.x + rt.w - 1, rt.y, 1, rt.h };
+        SDL_FillRect(screen, &b, red);
 
         SDL_Surface *t0 = SDL_CreateRGBSurface(SDL_SWSURFACE, png->w * mul, png->h * mul, 32, 0, 0, 0, 0);
         SDL_Surface *t1 = SDL_ConvertSurface(png, t0->format, 0);
@@ -353,6 +385,7 @@ static int draw_file_list(const char *path, int start)
         rt.x = SCREEN_W - t0->w - 1;
         rt.y = SCREEN_H - t0->h - 1;
         SDL_SoftStretch(t1, NULL, t0, NULL);
+        SDL_SetAlpha(t0, SDL_SRCALPHA, 96);
         SDL_BlitSurface(t0, NULL, screen, &rt);
         SDL_FreeSurface(t0);
         SDL_FreeSurface(t1);
@@ -564,13 +597,13 @@ int load_file(char *result)
                 }
             }
         }
-        else if (last_keysym == MYKEY_SELECT) {
-            ret = -1;
-            break;
-        }
         else if (last_keysym == MYKEY_START) {
             show_history ^= 1;
             update = 1;
+        }
+        else if (last_keysym == MYKEY_MENU) {
+            ret = -1;
+            break;
         }
         else if (last_keysym == MYKEY_EXIT) {
             quit_main();

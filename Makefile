@@ -12,7 +12,6 @@ CFLAGS += `sdl-config --cflags`
 
 LIBS   += -lz
 LIBS   += -lpng
-LIBS   += -lpulse
 LIBS   += -lpthread
 LIBS   += -lSDL_ttf
 LIBS   += -lSDL_image
@@ -25,12 +24,12 @@ OBJS    = main.o \
 		 menu.o \
 		 input.o \
 		 video.o \
+		 blend.o \
 		 sound.o \
          cheat.o \
 		 memory.o \
 		 arm_stub.o \
-		 video_blend.o \
-		 cpu_threaded.o
+		 threaded.o
 
 all: $(BIN)
 

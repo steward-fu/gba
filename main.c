@@ -194,11 +194,12 @@ int main(int argc, char *argv[])
     sprintf(bios_filename, "%s" PATH_SEPARATOR "%s", main_path, "gba_bios.bin");
     ret = load_bios(bios_filename);
     if (ret != 0) {
+        printf("failed to load bios\n");
         quit_main();
     }
 
     init_main();
-    init_sound(1);
+    init_sound();
 
     if (argc > 1) {
         if (load_gamepak(argv[1]) == -1) {

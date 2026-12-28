@@ -43,22 +43,6 @@ typedef signed long long int s64;
 #define stdio_file_open_read "rb"
 #define stdio_file_open_write "wb"
 
-#define float_to_fp16_16(value) (uint32_t)((value)*65536.0)
-
-#define fp16_16_to_float(value) (float)((value) / 65536.0)
-
-#define u32_to_fp16_16(value) ((value) << 16)
-
-#define fp16_16_to_u32(value) ((value) >> 16)
-
-#define fp16_16_fractional_part(value) ((value)&0xFFFF)
-
-#define float_to_fp8_24(value) (uint32_t)((value)*16777216.0)
-
-#define fp8_24_fractional_part(value) ((value)&0xFFFFFF)
-
-#define fixed_div(numerator, denominator, bits) (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
-
 #include <unistd.h>
 #include <time.h>
 #include <stdio.h>

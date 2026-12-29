@@ -23,7 +23,7 @@
 #include "timer.h"
 #include "cheat.h"
 
-extern mysnd_t mysnd;
+extern mygba_t mygba;
 extern uint32_t instruction_count;
 extern uint32_t cpu_ticks;
 extern uint32_t execute_cycles;
@@ -1867,11 +1867,11 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
     char config_path[512];
     FILE *config_file;
 
-    idle_loop_target_pc = 0xFFFFFFFF;
-    iwram_stack_optimize = 1;
+    mygba.jit.cfg.idle_loop_target_pc = 0xFFFFFFFF;
+    mygba.jit.cfg.iwram_stack_optimize = 1;
     bios_rom[0x39] = 0x00;
     bios_rom[0x2C] = 0x00;
-    translation_gate_targets = 0;
+    mygba.jit.cfg.gate_targets = 0;
     flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
 
     sprintf(config_path, "%s/%s", home, CONFIG_FILENAME);
@@ -1900,18 +1900,18 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
                         }
 
                         if (!strcmp(current_variable, "idle_loop_eliminate_target"))
-                            idle_loop_target_pc = strtol(current_value, NULL, 16);
+                            mygba.jit.cfg.idle_loop_target_pc = strtol(current_value, NULL, 16);
 
                         if (!strcmp(current_variable, "translation_gate_target")) {
-                            if (translation_gate_targets < MAX_TRANSLATION_GATES) {
-                                translation_gate_target_pc[translation_gate_targets] = strtol(current_value, NULL, 16);
-                                translation_gate_targets++;
+                            if (mygba.jit.cfg.gate_targets < MAX_TRANSLATION_GATES) {
+                                mygba.jit.cfg.gate_target_pc[mygba.jit.cfg.gate_targets] = strtol(current_value, NULL, 16);
+                                mygba.jit.cfg.gate_targets++;
                             }
                         }
 
                         if (!strcmp(current_variable, "iwram_stack_optimize") && !strcmp(current_value, "no\0"))
                         {
-                            iwram_stack_optimize = 0;
+                            mygba.jit.cfg.iwram_stack_optimize = 0;
                         }
 
                         if (!strcmp(current_variable, "flash_rom_type") && !strcmp(current_value, "128KB")) {
@@ -2857,7 +2857,7 @@ void load_state(char *savestate_filename)
 
         // Oops, these contain raw pointers
         for (i = 0; i < 4; i++) {
-            mysnd.gbc_sound.ch[i].sample_data = square_pattern_duty[2];
+            mygba.snd.gbc_sound.ch[i].sample_data = square_pattern_duty[2];
         }
         // current_debug_state = STEP;
         instruction_count = 0;

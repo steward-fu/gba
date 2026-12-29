@@ -34,7 +34,7 @@ OBJS    = main.o \
          cheat.o \
 		 memory.o \
 		 arm_stub.o \
-		 threaded.o
+		 jit.o
 
 all: $(BIN)
 

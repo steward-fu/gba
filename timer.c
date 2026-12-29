@@ -22,16 +22,7 @@
 #include "cheat.h"
 #include "memory.h"
 
-extern mysnd_t mysnd;
-extern uint32_t frameskip_value;
-extern uint32_t random_skip;
-extern uint32_t skip_next_frame;
-extern uint64_t base_timestamp;
-extern char main_path[255];
-extern uint32_t clock_speed;
-
 extern mygba_t mygba;
-mytimer_t mytimer[4] = { 0 };
 
 static int check_count(int v)
 {
@@ -43,8 +34,8 @@ static int check_count(int v)
 
 int check_timer(int n)
 {
-    if (mytimer[n].status == TIMER_PRESCALE) {
-        check_count(mytimer[n].count);
+    if (mygba.timer[n].status == TIMER_PRESCALE) {
+        check_count(mygba.timer[n].count);
     }
     return 0;
 }
@@ -59,33 +50,33 @@ uint32_t update_timer(int n)
         IRQ_TIMER3,
     };
 
-    if (mytimer[n].status != TIMER_INACTIVE) {
-        if (mytimer[n].status != TIMER_CASCADE) {
-            mytimer[n].count -= mygba.exe_cycles;
-            io_registers[REG_TM0D + (n * 2)] = -(mytimer[n].count >> mytimer[n].prescale);
+    if (mygba.timer[n].status != TIMER_INACTIVE) {
+        if (mygba.timer[n].status != TIMER_CASCADE) {
+            mygba.timer[n].count -= mygba.exe_cycles;
+            io_registers[REG_TM0D + (n * 2)] = -(mygba.timer[n].count >> mygba.timer[n].prescale);
         }
 
-        if (mytimer[n].count <= 0) {
-            if (mytimer[n].irq == TIMER_TRIGGER_IRQ) {
+        if (mygba.timer[n].count <= 0) {
+            if (mygba.timer[n].irq == TIMER_TRIGGER_IRQ) {
                 r = irq_idx[n];
             }
 
-            if ((n != 3) && (mytimer[n + 1].status == TIMER_CASCADE)) {
-                mytimer[n + 1].count -= 1;
-                io_registers[REG_TM0D + (n + 1) * 2] = -(mytimer[n + 1].count);
+            if ((n != 3) && (mygba.timer[n + 1].status == TIMER_CASCADE)) {
+                mygba.timer[n + 1].count -= 1;
+                io_registers[REG_TM0D + (n + 1) * 2] = -(mygba.timer[n + 1].count);
             }
 
             if (n < 2) {
-                if (mytimer[n].ds_sel & 1) {
-                    sound_timer(mytimer[n].frequency_step, 0);
+                if (mygba.timer[n].ds_sel & 1) {
+                    sound_timer(mygba.timer[n].frequency_step, 0);
                 }
 
-                if (mytimer[n].ds_sel & 2) {
-                    sound_timer(mytimer[n].frequency_step, 1);
+                if (mygba.timer[n].ds_sel & 2) {
+                    sound_timer(mygba.timer[n].frequency_step, 1);
                 }
             }
 
-            mytimer[n].count += (mytimer[n].reload << mytimer[n].prescale);
+            mygba.timer[n].count += (mygba.timer[n].reload << mygba.timer[n].prescale);
         }
     }
 
@@ -94,8 +85,8 @@ uint32_t update_timer(int n)
 
 static int adjust_sound_buffer(int n, int channel, uint32_t buffer_adjust)
 {
-    if (mytimer[n].ds_sel & (1 << channel)) {
-        mysnd.direct_sound.ch[channel].buffer_index = (mysnd.gbc_sound.buf_index + buffer_adjust) % SND_BUF_SIZE;
+    if (mygba.timer[n].ds_sel & (1 << channel)) {
+        mygba.snd.direct_sound.ch[channel].buffer_index = (mygba.snd.gbc_sound.buf_index + buffer_adjust) % SND_BUF_SIZE;
     }
 }
 
@@ -104,42 +95,42 @@ int trigger_timer(int n, uint32_t v)
     const uint32_t prescale_table[] = { 0, 6, 8, 10 };
 
     if (v & 0x80) {
-        if (mytimer[n].status == TIMER_INACTIVE) {
+        if (mygba.timer[n].status == TIMER_INACTIVE) {
             uint32_t prescale = prescale_table[v & 0x03];
-            uint32_t timer_reload = mytimer[n].reload;
+            uint32_t timer_reload = mygba.timer[n].reload;
 
             if ((v >> 2) & 0x01) {
-                mytimer[n].status = TIMER_CASCADE;
+                mygba.timer[n].status = TIMER_CASCADE;
             }
             else {
-                mytimer[n].status = TIMER_PRESCALE;
+                mygba.timer[n].status = TIMER_PRESCALE;
             }
 
-            mytimer[n].prescale = prescale;
-            mytimer[n].irq = (v >> 6) & 1;
+            mygba.timer[n].prescale = prescale;
+            mygba.timer[n].irq = (v >> 6) & 1;
 
             address16(io_registers, 0x100 + (n * 4)) = -timer_reload;
 
             timer_reload <<= prescale;
-            mytimer[n].count = timer_reload;
+            mygba.timer[n].count = timer_reload;
 
             if (timer_reload < mygba.exe_cycles) {
                 mygba.exe_cycles = timer_reload;
             }
 
             if (n < 2) {
-                uint32_t buffer_adjust = (uint32_t)(((float)(mygba.cpu_ticks - mysnd.cpu_ticks) * SND_FREQ) / GBA_XTAL) * 2; \
+                uint32_t buffer_adjust = (uint32_t)(((float)(mygba.cpu_ticks - mygba.snd.cpu_ticks) * SND_FREQ) / GBA_XTAL) * 2; \
 
-                mytimer[n].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ));
+                mygba.timer[n].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ));
                 adjust_sound_buffer(n, 0, buffer_adjust);
                 adjust_sound_buffer(n, 1, buffer_adjust);
             }
         }
     }
     else {
-        if (mytimer[n].status != TIMER_INACTIVE) {
-            mytimer[n].status = TIMER_INACTIVE;
-            mytimer[n].stop_cpu_ticks = mygba.cpu_ticks;
+        if (mygba.timer[n].status != TIMER_INACTIVE) {
+            mygba.timer[n].status = TIMER_INACTIVE;
+            mygba.timer[n].stop_cpu_ticks = mygba.cpu_ticks;
         }
     }
     address16(io_registers, 0x102 + (n * 4)) = v;
@@ -149,12 +140,12 @@ int trigger_timer(int n, uint32_t v)
 
 int count_timer(int n, uint32_t v)
 {
-    mytimer[n].reload = 0x10000 - v;
+    mygba.timer[n].reload = 0x10000 - v;
 
     if (n < 2) {
-        uint32_t timer_reload = mytimer[n].reload << mytimer[n].prescale;
+        uint32_t timer_reload = mygba.timer[n].reload << mygba.timer[n].prescale;
 
-        mytimer[n].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ));
+        mygba.timer[n].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ));
     }
 
     return 0;
@@ -167,12 +158,12 @@ int quit_timer(void)
 int init_timer(void)
 {
     for (int i = 0; i < 4; i++) {
-        mytimer[i].status = TIMER_INACTIVE;
-        mytimer[i].reload = 0x10000;
-        mytimer[i].stop_cpu_ticks = 0;
+        mygba.timer[i].status = TIMER_INACTIVE;
+        mygba.timer[i].reload = 0x10000;
+        mygba.timer[i].stop_cpu_ticks = 0;
     }
 
-    mytimer[0].ds_sel = TIMER_DS_CHANNEL_BOTH;
-    mytimer[1].ds_sel = TIMER_DS_CHANNEL_NONE;
+    mygba.timer[0].ds_sel = TIMER_DS_CHANNEL_BOTH;
+    mygba.timer[1].ds_sel = TIMER_DS_CHANNEL_NONE;
 }
 

@@ -28,29 +28,8 @@
 #include "zip.h"
 #include "cheat.h"
 
-
-#define SCREEN_W 960
-#define SCREEN_H 540
-#define MAX_FILE_LIST 22
-#define FONT_FILE_SIZE 20
-#define FONT_INFO_SIZE 10
-
-extern SDL_Surface *screen;
-extern SDL_Surface *dir_icon;
-extern SDL_Surface *rom_icon;
-extern TTF_Font *font_file;
-extern TTF_Font *font_info;
-extern char main_path[255];
-
-struct {
-    int cur_sel;
-    int cur_history;
-    int total_file;
-    int last_history;
-    char rom_dir[255];
-    char rom_file[255];
-    char history[MAX_FILE_LIST][255];
-} mycfg = { 0 };
+mycfg_t mycfg = { 0 };
+extern myvideo_t myvideo;
 
 static int skip_file(const struct dirent *entry)
 {
@@ -158,17 +137,17 @@ void draw_file(const char *text, int hl, int x, int y)
         col.r = 255;
         col.g = 255;
         col.b = 255;
-        bg = SDL_MapRGB(screen->format, 255, 0, 0);
+        bg = SDL_MapRGB(myvideo.screen->format, 255, 0, 0);
     }
     else {
         col.r = 255;
         col.g = 255;
         col.b = 255;
-        bg = SDL_MapRGB(screen->format, 0, 0, 0);
+        bg = SDL_MapRGB(myvideo.screen->format, 0, 0, 0);
     }
 
-    TTF_SizeUTF8(font_file, text, &w, &h);
-    SDL_Surface *t0 = TTF_RenderUTF8_Solid(font_file, text, col);
+    TTF_SizeUTF8(myvideo.font_file, text, &w, &h);
+    SDL_Surface *t0 = TTF_RenderUTF8_Solid(myvideo.font_file, text, col);
     if (t0) {
         if (hl) {
             t1 = SDL_CreateRGBSurface(SDL_SWSURFACE, t0->w, t0->h + 2, 16, 0, 0, 0, 0);
@@ -179,12 +158,12 @@ void draw_file(const char *text, int hl, int x, int y)
                 rt.y = y - 1;
                 rt.w = SCREEN_W - 5;
                 rt.h = t0->h + 2;
-                SDL_FillRect(screen, &rt, bg);
+                SDL_FillRect(myvideo.screen, &rt, bg);
 
                 rt.x = 32;
                 rt.w = 0;
                 rt.h = 0;
-                SDL_BlitSurface(t1, NULL, screen, &rt);
+                SDL_BlitSurface(t1, NULL, myvideo.screen, &rt);
                 SDL_FreeSurface(t1);
             }
         }
@@ -193,7 +172,7 @@ void draw_file(const char *text, int hl, int x, int y)
             rt.y = y - 1;
             rt.w = 0;
             rt.h = 0;
-            SDL_BlitSurface(t0, NULL, screen, &rt);
+            SDL_BlitSurface(t0, NULL, myvideo.screen, &rt);
         }
         SDL_FreeSurface(t0);
     }
@@ -240,11 +219,11 @@ static int draw_history_list(void)
     char file[255] = { 0 };
     SDL_Surface *png = NULL;
 
-    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
+    SDL_FillRect(myvideo.screen, &myvideo.screen->clip_rect, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
 
     for (i = 0; i < MAX_FILE_LIST; i++) {
         SDL_Rect rt = { 3, 8 + (i * (FONT_FILE_SIZE + 4)), 20, 20 };
-        SDL_BlitSurface(rom_icon, NULL, screen, &rt);
+        SDL_BlitSurface(myvideo.rom_icon, NULL, myvideo.screen, &rt);
 
         sprintf(buf, "%s", basename(mycfg.history[i]));
         draw_file(buf, i == mycfg.cur_history, 54, 8 + (i * (FONT_FILE_SIZE + 4)));
@@ -270,16 +249,16 @@ static int draw_history_list(void)
         rt.y = SCREEN_H - rt.h;
 
         SDL_Rect b;
-        Uint32 red = SDL_MapRGB(screen->format, 255, 0, 0);
+        uint32_t red = SDL_MapRGB(myvideo.screen->format, 255, 0, 0);
 
         b = (SDL_Rect){ rt.x, rt.y, rt.w, 1 };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x, rt.y + rt.h - 1, rt.w, 1 };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x, rt.y, 1, rt.h };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x + rt.w - 1, rt.y, 1, rt.h };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
 
         SDL_Surface *t0 = SDL_CreateRGBSurface(SDL_SWSURFACE, png->w * mul, png->h * mul, 32, 0, 0, 0, 0);
         SDL_Surface *t1 = SDL_ConvertSurface(png, t0->format, 0);
@@ -289,7 +268,7 @@ static int draw_history_list(void)
         rt.y = SCREEN_H - t0->h - 1;
         SDL_SoftStretch(t1, NULL, t0, NULL);
         SDL_SetAlpha(t0, SDL_SRCALPHA, 96);
-        SDL_BlitSurface(t0, NULL, screen, &rt);
+        SDL_BlitSurface(t0, NULL, myvideo.screen, &rt);
         SDL_FreeSurface(t0);
         SDL_FreeSurface(t1);
         SDL_FreeSurface(png);
@@ -324,7 +303,7 @@ static int draw_file_list(const char *path, int start)
         s0 = 0;
         s1 = mycfg.total_file;
     }
-    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
+    SDL_FillRect(myvideo.screen, &myvideo.screen->clip_rect, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
 
     for (i = s0; i < s1; i++) {
         SDL_Rect rt = { 3, 8 + ((i - s0) * (FONT_FILE_SIZE + 4)), 20, 20 };
@@ -332,10 +311,10 @@ static int draw_file_list(const char *path, int start)
 
         if (r == DT_DIR) {
             strcat(file, "/");
-            SDL_BlitSurface(dir_icon, NULL, screen, &rt);
+            SDL_BlitSurface(myvideo.dir_icon, NULL, myvideo.screen, &rt);
         }
         else {
-            SDL_BlitSurface(rom_icon, NULL, screen, &rt);
+            SDL_BlitSurface(myvideo.rom_icon, NULL, myvideo.screen, &rt);
         }
 
         sprintf(buf, "%s", file);
@@ -362,16 +341,16 @@ static int draw_file_list(const char *path, int start)
         rt.y = SCREEN_H - rt.h;
 
         SDL_Rect b;
-        Uint32 red = SDL_MapRGB(screen->format, 255, 0, 0);
+        uint32_t red = SDL_MapRGB(myvideo.screen->format, 255, 0, 0);
 
         b = (SDL_Rect){ rt.x, rt.y, rt.w, 1 };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x, rt.y + rt.h - 1, rt.w, 1 };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x, rt.y, 1, rt.h };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
         b = (SDL_Rect){ rt.x + rt.w - 1, rt.y, 1, rt.h };
-        SDL_FillRect(screen, &b, red);
+        SDL_FillRect(myvideo.screen, &b, red);
 
         SDL_Surface *t0 = SDL_CreateRGBSurface(SDL_SWSURFACE, png->w * mul, png->h * mul, 32, 0, 0, 0, 0);
         SDL_Surface *t1 = SDL_ConvertSurface(png, t0->format, 0);
@@ -381,7 +360,7 @@ static int draw_file_list(const char *path, int start)
         rt.y = SCREEN_H - t0->h - 1;
         SDL_SoftStretch(t1, NULL, t0, NULL);
         SDL_SetAlpha(t0, SDL_SRCALPHA, 96);
-        SDL_BlitSurface(t0, NULL, screen, &rt);
+        SDL_BlitSurface(t0, NULL, myvideo.screen, &rt);
         SDL_FreeSurface(t0);
         SDL_FreeSurface(t1);
         SDL_FreeSurface(png);
@@ -406,8 +385,8 @@ int load_file(char *result)
     memset(&mycfg, 0, sizeof(mycfg));
 
     SDL_ChangeShaderCode(NULL);
-    screen = SDL_SetVideoMode(960, 540, 16, SDL_SWSURFACE);
-    if (!screen) {
+    myvideo.screen = SDL_SetVideoMode(960, 540, 16, SDL_SWSURFACE);
+    if (!myvideo.screen) {
         error("Failed to set video mode to 960x540\n");
         quit_main();
         return -1;
@@ -612,7 +591,7 @@ int load_file(char *result)
             else {
                 cur_sel_type = draw_file_list(mycfg.rom_dir, mycfg.cur_sel);
             }
-            SDL_Flip(screen);
+            SDL_Flip(myvideo.screen);
         }
 
         SDL_Delay(100);
@@ -629,8 +608,8 @@ int load_file(char *result)
     }
 
     SDL_ChangeShaderCode("LCD3X");
-    screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE);
-    if (!screen) {
+    myvideo.screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE);
+    if (!myvideo.screen) {
         error("Failed to set video mode to 240x160\n");
         quit_main();
         return -1;

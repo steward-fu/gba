@@ -27,26 +27,11 @@
 #include "memory.h"
 
 extern mymem_t mymem;
-extern uint32_t cpu_ticks;
-extern uint32_t execute_cycles;
-//extern frameskip_type current_frameskip_type;
-extern uint32_t frameskip_value;
-extern uint32_t random_skip;
-extern uint64_t base_timestamp;
-extern char main_path[255];
-extern uint32_t clock_speed;
 
-TTF_Font *font_file = NULL;
-TTF_Font *font_info = NULL;
-SDL_Surface *screen = NULL;
-SDL_Surface *dir_icon = NULL;
-SDL_Surface *rom_icon = NULL;
-int show_qsave_info = 0;
-int show_qload_info = 0;
+myvideo_t myvideo = { 0 };
 
 void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
-static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt,
-                                             const tile_layer_render_struct *layer_renderers);
+static void render_scanline_conditional_tile(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt, const tile_layer_render_struct *layer_renderers);
 static void render_scanline_conditional_bitmap(uint32_t start, uint32_t end, uint16_t *scanline, uint32_t enable_flags, uint32_t dispcnt, uint32_t bldcnt, const bitmap_layer_render_struct *layer_renderers);
 
 #define no_op
@@ -2482,7 +2467,7 @@ int update_scanline(void)
     uint32_t pitch = 240;
     uint32_t dispcnt = io_registers[REG_DISPCNT];
     uint32_t vcount = io_registers[REG_VCOUNT];
-    uint16_t *screen_offset = (uint16_t *)screen->pixels + (vcount * pitch);
+    uint16_t *screen_offset = (uint16_t *)myvideo.screen->pixels + (vcount * pitch);
     uint32_t video_mode = dispcnt & 0x07;
 
     if (oam_update) {
@@ -2531,8 +2516,8 @@ static int draw_string(int x, int y, const char *s, uint8_t r, uint8_t g, uint8_
     col.r = r;
     col.g = g;
     col.b = b;
-    TTF_SizeUTF8(font_info, s, &w, &h);
-    SDL_Surface *t = TTF_RenderUTF8_Solid(font_info, s, col);
+    TTF_SizeUTF8(myvideo.font_info, s, &w, &h);
+    SDL_Surface *t = TTF_RenderUTF8_Solid(myvideo.font_info, s, col);
 
     if (t) {
         SDL_Rect rt = { 0 };
@@ -2541,31 +2526,31 @@ static int draw_string(int x, int y, const char *s, uint8_t r, uint8_t g, uint8_
         rt.y = y;
         rt.w = w + 3;
         rt.h = h + 2;
-        SDL_FillRect(screen, &rt, SDL_MapRGB(screen->format, 0, 0, 0));
+        SDL_FillRect(myvideo.screen, &rt, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
 
         rt.x = x + 2;
         rt.y = y - 1;
         rt.w = w;
         rt.h = h;
-        SDL_BlitSurface(t, NULL, screen, &rt);
+        SDL_BlitSurface(t, NULL, myvideo.screen, &rt);
         SDL_FreeSurface(t);
     }
 }
 
 static int flip_screen(void)
 {
-    if (show_qsave_info || show_qload_info) {
-        if (show_qsave_info > 0) {
-            show_qsave_info -= 1;
+    if (myvideo.show_save_info || myvideo.show_load_info) {
+        if (myvideo.show_save_info > 0) {
+            myvideo.show_save_info -= 1;
             draw_string(0, 150, "SAVE", 255, 255, 0);
         }
-        if (show_qload_info > 0) {
-            show_qload_info -= 1;
+        if (myvideo.show_load_info > 0) {
+            myvideo.show_load_info -= 1;
             draw_string(0, 150, "LOAD", 255, 255, 0);
         }
     }
 
-    SDL_Flip(screen);
+    SDL_Flip(myvideo.screen);
 }
 
 uint32_t frame_to_render;
@@ -2580,50 +2565,50 @@ int init_video(void)
 {
     SDL_Init(SDL_INIT_VIDEO);
 
-    screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
-    if (!screen) {
+    myvideo.screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
+    if (!myvideo.screen) {
         error("failed to set video mode");
         quit_main();
         return -1;
     }
 
-    SDL_FillRect(screen, &screen->clip_rect, SDL_MapRGB(screen->format, 0, 0, 0));
+    SDL_FillRect(myvideo.screen, &myvideo.screen->clip_rect, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
     SDL_ShowCursor(0);
 
     TTF_Init();
-    font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
-    if (font_file == NULL) {
+    myvideo.font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
+    if (myvideo.font_file == NULL) {
         error("failed to open font for file\n");
         quit_main();
         return -1;
     }
 
-    font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
-    if (font_info == NULL) {
+    myvideo.font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
+    if (myvideo.font_info == NULL) {
         error("failed to open font for info\n");
         quit_main();
         return -1;
     }
 
-    dir_icon = IMG_Load(RES_PATH "/dir.png");
-    rom_icon = IMG_Load(RES_PATH "/rom.png");
+    myvideo.dir_icon = IMG_Load(RES_PATH "/dir.png");
+    myvideo.rom_icon = IMG_Load(RES_PATH "/rom.png");
 
     return 0;
 }
 
 int quit_video(void)
 {
-    if (dir_icon) {
-        SDL_FreeSurface(dir_icon);
+    if (myvideo.dir_icon) {
+        SDL_FreeSurface(myvideo.dir_icon);
     }
-    if (rom_icon) {
-        SDL_FreeSurface(rom_icon);
+    if (myvideo.rom_icon) {
+        SDL_FreeSurface(myvideo.rom_icon);
     }
-    if (font_file) {
-        TTF_CloseFont(font_file);
+    if (myvideo.font_file) {
+        TTF_CloseFont(myvideo.font_file);
     }
-    if (font_info) {
-        TTF_CloseFont(font_info);
+    if (myvideo.font_info) {
+        TTF_CloseFont(myvideo.font_info);
     }
     TTF_Quit();
     SDL_Quit();
@@ -2633,7 +2618,7 @@ void clear_screen(uint16_t color)
 {
     int c = (240 * 160) / 2;
     uint32_t col = ((uint32_t)color << 16) | color;
-    uint32_t *p = (uint32_t *)screen->pixels;
+    uint32_t *p = (uint32_t *)myvideo.screen->pixels;
 
     while (c-- > 0) {
         *p++ = col;
@@ -2644,7 +2629,7 @@ uint16_t *copy_screen(void)
 {
     uint16_t *r = malloc(240 * 160 * 2);
 
-    memcpy(r, screen->pixels, 240 * 160 * 2);
+    memcpy(r, myvideo.screen->pixels, 240 * 160 * 2);
     return r;
 }
 
@@ -2673,13 +2658,13 @@ int save_png(const char *fpath)
     bmask = 0x00ff0000;
     amask = 0xff000000;
 
-    rgba = SDL_CreateRGBSurface(SDL_SWSURFACE, screen->w, screen->h, 32, rmask, gmask, bmask, amask);
+    rgba = SDL_CreateRGBSurface(SDL_SWSURFACE, myvideo.screen->w, myvideo.screen->h, 32, rmask, gmask, bmask, amask);
     if (!rgba) {
         fclose(fp);
         error("failed to careate surface\n");
         return -1;
     }
-    SDL_BlitSurface(screen, NULL, rgba, NULL);
+    SDL_BlitSurface(myvideo.screen, NULL, rgba, NULL);
 
     png  = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     info = png_create_info_struct(png);

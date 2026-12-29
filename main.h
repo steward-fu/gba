@@ -4,6 +4,9 @@
 #define __MAIN_H__
 
 #include "cpu.h"
+#include "jit.h"
+#include "timer.h"
+#include "input.h"
 #include "sound.h"
 #include "memory.h"
 
@@ -33,7 +36,11 @@ typedef struct {
     uint32_t cpu_ticks;
 
     mycpu_t cpu;
+    myjit_t jit;
     mymem_t mem;
+    mykey_t key;
+    mysnd_t snd;
+    mytimer_t timer[4];
 } mygba_t;
 
 int init_main(void);

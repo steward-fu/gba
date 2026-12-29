@@ -20,21 +20,7 @@
 #include "sound.h"
 #include "memory.h"
 
-mysnd_t mysnd = { 0 };
-
-extern uint32_t cpu_ticks;
-extern uint32_t frame_ticks;
-extern uint32_t execute_cycles;
-//extern frameskip_type current_frameskip_type;
-extern uint32_t frameskip_value;
-extern uint32_t random_skip;
-extern uint32_t skip_next_frame;
-extern uint64_t base_timestamp;
-extern char main_path[255];
-extern uint32_t clock_speed;
-
-extern dma_transfer_type dma[4];
-extern mytimer_t mytimer[4];
+extern mygba_t mygba;
 
 int8_t square_pattern_duty[4][8] = {
     { 0xF8, 0xF8, 0xF8, 0xF8, 0x07, 0xF8, 0xF8, 0xF8 },
@@ -93,7 +79,7 @@ static int sound_timer_queue(direct_sound_struct *ds, int8_t value)
 
 int sound_timer_queue8(uint32_t channel, uint8_t value)
 {
-    direct_sound_struct *ds = mysnd.direct_sound.ch + channel;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch + channel;
 
     sound_timer_queue(ds, value);
     return 0;
@@ -101,7 +87,7 @@ int sound_timer_queue8(uint32_t channel, uint8_t value)
 
 int sound_timer_queue16(uint32_t channel, uint16_t value)
 {
-    direct_sound_struct *ds = mysnd.direct_sound.ch + channel;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch + channel;
 
     sound_timer_queue(ds, value & 0xff);
     sound_timer_queue(ds, value >> 8);
@@ -110,7 +96,7 @@ int sound_timer_queue16(uint32_t channel, uint16_t value)
 
 int sound_timer_queue32(uint32_t channel, uint32_t value)
 {
-    direct_sound_struct *ds = mysnd.direct_sound.ch + channel;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch + channel;
 
     sound_timer_queue(ds, value & 0xff);
     sound_timer_queue(ds, (value >> 8) & 0xff);
@@ -121,7 +107,7 @@ int sound_timer_queue32(uint32_t channel, uint32_t value)
 
 int sound_timer(uint32_t freq_step, uint32_t channel)
 {
-    direct_sound_struct *ds = mysnd.direct_sound.ch + channel;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch + channel;
 
     uint32_t fifo_fractional = ds->fifo_fractional;
     uint32_t buffer_index = ds->buffer_index;
@@ -130,7 +116,7 @@ int sound_timer(uint32_t freq_step, uint32_t channel)
     current_sample = ds->fifo[ds->fifo_base] << 4;
     ds->fifo_base = (ds->fifo_base + 1) % 32;
 
-    if (mysnd.enable) {
+    if (mygba.snd.enable) {
         if (ds->volume == DIRECT_SOUND_VOLUME_50) {
             current_sample >>= 1;
         }
@@ -194,17 +180,17 @@ int sound_timer(uint32_t freq_step, uint32_t channel)
 
 void sound_reset_fifo(uint32_t channel)
 {
-    direct_sound_struct *ds = mysnd.direct_sound.ch + channel;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch + channel;
     memset(ds->fifo, 0, 32);
 }
 
 static void gbc_sound_update_volume(const gbc_sound_struct *gs, uint32_t env, int32_t *left, int32_t *right)
 {
     uint32_t base = env ? gbc_sound_env_vol[gs->envelope_volume] : gs->wave_volume;
-    uint32_t master = gbc_sound_vol[mysnd.gbc_sound.vol_master];
+    uint32_t master = gbc_sound_vol[mygba.snd.gbc_sound.vol_master];
 
-    *left = base * direct_sound_vol[mysnd.gbc_sound.vol_left] * master;
-    *right = base * direct_sound_vol[mysnd.gbc_sound.vol_right] * master;
+    *left = base * direct_sound_vol[mygba.snd.gbc_sound.vol_left] * master;
+    *right = base * direct_sound_vol[mygba.snd.gbc_sound.vol_right] * master;
 }
 
 static void gbc_sound_update_tone_sweep(gbc_sound_struct *gs, uint32_t *freq_step)
@@ -293,7 +279,7 @@ static int gbc_sound_update_tone_counters(gbc_sound_struct *gs, uint32_t envelop
 static void gbc_sound_render_channel(gbc_sound_struct *gs, const int8_t *sample_data, uint32_t sample_length, gbc_render_type type, uint32_t envelope, uint32_t sweep, uint32_t buffer_ticks)
 {
     uint32_t i;
-    uint32_t buffer_index = mysnd.gbc_sound.buf_index;
+    uint32_t buffer_index = mygba.snd.gbc_sound.buf_index;
     uint32_t sample_index = gs->sample_index;
     uint32_t freq_step = gs->freq_step;
     uint32_t tick_counter = gs->tick_counter;
@@ -345,7 +331,7 @@ static void gbc_sound_load_wave_ram(uint32_t bank)
 {
     uint32_t i, i2;
     const uint8_t *wave_ram = ((uint8_t *)io_registers) + 0x90;
-    int8_t *wave_bank = mysnd.wave + (bank * 32);
+    int8_t *wave_bank = mygba.snd.wave + (bank * 32);
 
     for (i = 0, i2 = 0; i < 16; i++, i2 += 2) {
         uint8_t current_sample = wave_ram[i];
@@ -356,39 +342,39 @@ static void gbc_sound_load_wave_ram(uint32_t bank)
 
 void update_gbc_sound(uint32_t cpu_ticks)
 {
-    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - mysnd.cpu_ticks) * SND_FREQ / GBA_XTAL);
-    gbc_sound_struct *gs = mysnd.gbc_sound.ch;
+    uint32_t buffer_ticks = float_to_fp16_16((float)(cpu_ticks - mygba.snd.cpu_ticks) * SND_FREQ / GBA_XTAL);
+    gbc_sound_struct *gs = mygba.snd.gbc_sound.ch;
     uint32_t sound_status = address16(io_registers, 0x84) & 0xFFF0;
 
-    mysnd.gbc_sound.ticks += fp16_16_fractional_part(buffer_ticks);
+    mygba.snd.gbc_sound.ticks += fp16_16_fractional_part(buffer_ticks);
     buffer_ticks = fp16_16_to_u32(buffer_ticks);
 
-    if (mysnd.gbc_sound.ticks > 0xFFFF) {
+    if (mygba.snd.gbc_sound.ticks > 0xFFFF) {
         buffer_ticks += 1;
-        mysnd.gbc_sound.ticks &= 0xFFFF;
+        mygba.snd.gbc_sound.ticks &= 0xFFFF;
     }
 
     SDL_LockMutex(mutex);
-    if (((mysnd.gbc_sound.buf_index - mysnd.direct_sound.off) % SND_BUF_SIZE) >= (buf_size * 2)) {
-        while (((mysnd.gbc_sound.buf_index - mysnd.direct_sound.off) % SND_BUF_SIZE) > (buf_size * 3 / 2)) {
+    if (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) >= (buf_size * 2)) {
+        while (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) > (buf_size * 3 / 2)) {
             SDL_CondWait(cond, mutex);
         }
     }
 
-    if (mysnd.enable) {
-        gs = mysnd.gbc_sound.ch + 0;
+    if (mygba.snd.enable) {
+        gs = mygba.snd.gbc_sound.ch + 0;
         if (gs->active) {
             sound_status |= 0x01;
             gbc_sound_render_channel(gs, gs->sample_data, 8, GBC_RENDER_SAMPLES, 1, 1, buffer_ticks);
         }
 
-        gs = mysnd.gbc_sound.ch + 1;
+        gs = mygba.snd.gbc_sound.ch + 1;
         if (gs->active) {
             sound_status |= 0x02;
             gbc_sound_render_channel(gs, gs->sample_data, 8, GBC_RENDER_SAMPLES, 1, 0, buffer_ticks);
         }
 
-        gs = mysnd.gbc_sound.ch + 2;
+        gs = mygba.snd.gbc_sound.ch + 2;
         if (gbc_sound_wave_update) {
             gbc_sound_load_wave_ram((gs->wave_bank == 1) ? 1 : 0);
 
@@ -398,15 +384,15 @@ void update_gbc_sound(uint32_t cpu_ticks)
         if ((gs->active) && (gs->master_enable)) {
             sound_status |= 0x04;
             if (gs->wave_type == 0) {
-                const int8_t *sample_data = mysnd.wave + ((gs->wave_bank == 1) ? 32 : 0);
+                const int8_t *sample_data = mygba.snd.wave + ((gs->wave_bank == 1) ? 32 : 0);
                 gbc_sound_render_channel(gs, sample_data, 32, GBC_RENDER_SAMPLES, 0, 0, buffer_ticks);
             }
             else {
-                gbc_sound_render_channel(gs, mysnd.wave, 64, GBC_RENDER_SAMPLES, 0, 0, buffer_ticks);
+                gbc_sound_render_channel(gs, mygba.snd.wave, 64, GBC_RENDER_SAMPLES, 0, 0, buffer_ticks);
             }
         }
 
-        gs = mysnd.gbc_sound.ch + 3;
+        gs = mygba.snd.gbc_sound.ch + 3;
         if (gs->active) {
             sound_status |= 0x08;
             if (gs->noise_type == 1) {
@@ -420,8 +406,8 @@ void update_gbc_sound(uint32_t cpu_ticks)
 
     address16(io_registers, 0x84) = sound_status;
 
-    mysnd.cpu_ticks = cpu_ticks;
-    mysnd.gbc_sound.buf_index = (mysnd.gbc_sound.buf_index + (buffer_ticks * 2)) % SND_BUF_SIZE;
+    mygba.snd.cpu_ticks = cpu_ticks;
+    mygba.snd.gbc_sound.buf_index = (mygba.snd.gbc_sound.buf_index + (buffer_ticks * 2)) % SND_BUF_SIZE;
 
     SDL_UnlockMutex(mutex);
     SDL_CondSignal(cond);
@@ -459,20 +445,20 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
 
     SDL_LockMutex(mutex);
 
-    while (((mysnd.gbc_sound.buf_index - mysnd.direct_sound.off) % SND_BUF_SIZE) < sample_length && mysnd.running) {
+    while (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) < sample_length && mygba.snd.running) {
         SDL_CondWait(cond, mutex);
     }
 
-    if ((mysnd.direct_sound.off + sample_length) >= SND_BUF_SIZE) {
-        uint32_t partial_length = SND_BUF_SIZE - mysnd.direct_sound.off;
+    if ((mygba.snd.direct_sound.off + sample_length) >= SND_BUF_SIZE) {
+        uint32_t partial_length = SND_BUF_SIZE - mygba.snd.direct_sound.off;
 
-        sound_copy(stream_base, mysnd.direct_sound.off, partial_length, mysnd.enable);
-        sound_copy(stream_base + partial_length, 0, sample_length - partial_length, mysnd.enable);
-        mysnd.direct_sound.off = sample_length - partial_length;
+        sound_copy(stream_base, mygba.snd.direct_sound.off, partial_length, mygba.snd.enable);
+        sound_copy(stream_base + partial_length, 0, sample_length - partial_length, mygba.snd.enable);
+        mygba.snd.direct_sound.off = sample_length - partial_length;
     }
     else {
-        sound_copy(stream_base, mysnd.direct_sound.off, sample_length, mysnd.enable);
-        mysnd.direct_sound.off += sample_length;
+        sound_copy(stream_base, mygba.snd.direct_sound.off, sample_length, mygba.snd.enable);
+        mygba.snd.direct_sound.off += sample_length;
     }
 
     SDL_CondSignal(cond);
@@ -502,13 +488,13 @@ void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
 int reset_sound(void)
 {
     uint32_t i = 0;
-    gbc_sound_struct *gs = mysnd.gbc_sound.ch;
-    direct_sound_struct *ds = mysnd.direct_sound.ch;
+    gbc_sound_struct *gs = mygba.snd.gbc_sound.ch;
+    direct_sound_struct *ds = mygba.snd.direct_sound.ch;
 
     SDL_LockMutex(mutex);
 
-    mysnd.direct_sound.off = 0;
-    mysnd.cpu_ticks = 0;
+    mygba.snd.direct_sound.off = 0;
+    mygba.snd.cpu_ticks = 0;
     memset(buf_addr, 0, SND_BUF_SIZE * sizeof(int16_t));
 
     for (i = 0; i < 2; i++, ds++) {
@@ -521,13 +507,13 @@ int reset_sound(void)
         memset(ds->fifo, 0, 32);
     }
 
-    mysnd.gbc_sound.buf_index = 0;
-    mysnd.gbc_sound.ticks = 0;
+    mygba.snd.gbc_sound.buf_index = 0;
+    mygba.snd.gbc_sound.ticks = 0;
 
-    mysnd.gbc_sound.vol_left = 0;
-    mysnd.gbc_sound.vol_right = 0;
-    mysnd.gbc_sound.vol_master = 0;
-    memset(mysnd.wave, 0, 64);
+    mygba.snd.gbc_sound.vol_left = 0;
+    mygba.snd.gbc_sound.vol_right = 0;
+    mygba.snd.gbc_sound.vol_master = 0;
+    memset(mygba.snd.wave, 0, 64);
 
     for (i = 0; i < 4; i++, gs++) {
         gs->status = GBC_SOUND_INACTIVE;
@@ -545,8 +531,8 @@ int quit_sound(void)
     SDL_PauseAudio(1);
 
     SDL_LockMutex(mutex);
-    mysnd.gbc_sound.buf_index = (mysnd.direct_sound.off + buf_size) % SND_BUF_SIZE;
-    mysnd.running = 0;
+    mygba.snd.gbc_sound.buf_index = (mygba.snd.direct_sound.off + buf_size) % SND_BUF_SIZE;
+    mygba.snd.running = 0;
     SDL_CondBroadcast(cond);
     SDL_UnlockMutex(mutex);
     SDL_CloseAudio();
@@ -563,8 +549,8 @@ int quit_sound(void)
 
 int init_sound(void)
 {
-    mysnd.enable = 0;
-    mysnd.running = 1;
+    mygba.snd.enable = 0;
+    mygba.snd.running = 1;
     buf_addr = malloc(SND_BUF_SIZE * 2);
     SDL_AudioSpec desired_spec = {
         SND_FREQ,
@@ -600,40 +586,40 @@ int init_sound(void)
 
 void sound_read_savestate(FILE *savestate_file)
 {
-    fread(&mysnd.enable, 1, sizeof(mysnd.enable), savestate_file);
-    fread(&mysnd.direct_sound.off, 1, sizeof(mysnd.direct_sound.off), savestate_file);
-    fread(&mysnd.gbc_sound.buf_index, 1, sizeof(mysnd.gbc_sound.buf_index), savestate_file);
-    fread(&mysnd.gbc_sound.ticks, 1, sizeof(mysnd.gbc_sound.ticks), savestate_file);
-    fread(&mysnd.gbc_sound.vol_left, 1, sizeof(mysnd.gbc_sound.vol_left), savestate_file);
-    fread(&mysnd.gbc_sound.vol_right, 1, sizeof(mysnd.gbc_sound.vol_right), savestate_file);
-    fread(&mysnd.gbc_sound.vol_master, 1, sizeof(mysnd.gbc_sound.vol_master), savestate_file);
-    fread(mysnd.wave, 1, sizeof(mysnd.wave), savestate_file);
-    fread(mysnd.direct_sound.ch, 1, sizeof(mysnd.direct_sound.ch), savestate_file);
-    fread(mysnd.gbc_sound.ch, 1, sizeof(mysnd.gbc_sound.ch), savestate_file);
+    fread(&mygba.snd.enable, 1, sizeof(mygba.snd.enable), savestate_file);
+    fread(&mygba.snd.direct_sound.off, 1, sizeof(mygba.snd.direct_sound.off), savestate_file);
+    fread(&mygba.snd.gbc_sound.buf_index, 1, sizeof(mygba.snd.gbc_sound.buf_index), savestate_file);
+    fread(&mygba.snd.gbc_sound.ticks, 1, sizeof(mygba.snd.gbc_sound.ticks), savestate_file);
+    fread(&mygba.snd.gbc_sound.vol_left, 1, sizeof(mygba.snd.gbc_sound.vol_left), savestate_file);
+    fread(&mygba.snd.gbc_sound.vol_right, 1, sizeof(mygba.snd.gbc_sound.vol_right), savestate_file);
+    fread(&mygba.snd.gbc_sound.vol_master, 1, sizeof(mygba.snd.gbc_sound.vol_master), savestate_file);
+    fread(mygba.snd.wave, 1, sizeof(mygba.snd.wave), savestate_file);
+    fread(mygba.snd.direct_sound.ch, 1, sizeof(mygba.snd.direct_sound.ch), savestate_file);
+    fread(mygba.snd.gbc_sound.ch, 1, sizeof(mygba.snd.gbc_sound.ch), savestate_file);
 }
 
 void sound_write_mem_savestate(FILE *savestate_file)
 {
-    memcpy(write_mem_ptr, &mysnd.enable, sizeof(mysnd.enable));
-    write_mem_ptr += sizeof(mysnd.enable);
-    memcpy(write_mem_ptr, &mysnd.direct_sound.off, sizeof(mysnd.direct_sound.off));
-    write_mem_ptr += sizeof(mysnd.direct_sound.off);
-    memcpy(write_mem_ptr, &mysnd.gbc_sound.buf_index, sizeof(mysnd.gbc_sound.buf_index));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.buf_index);
-    memcpy(write_mem_ptr, &mysnd.gbc_sound.ticks, sizeof(mysnd.gbc_sound.ticks));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.ticks);
-    memcpy(write_mem_ptr, &mysnd.gbc_sound.vol_left, sizeof(mysnd.gbc_sound.vol_left));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.vol_left);
-    memcpy(write_mem_ptr, &mysnd.gbc_sound.vol_right, sizeof(mysnd.gbc_sound.vol_right));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.vol_right);
-    memcpy(write_mem_ptr, &mysnd.gbc_sound.vol_master, sizeof(mysnd.gbc_sound.vol_master));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.vol_master);
-    memcpy(write_mem_ptr, mysnd.wave, sizeof(mysnd.wave));
-    write_mem_ptr += sizeof(mysnd.wave);
-    memcpy(write_mem_ptr, mysnd.direct_sound.ch, sizeof(mysnd.direct_sound.ch));
-    write_mem_ptr += sizeof(mysnd.direct_sound.ch);
-    memcpy(write_mem_ptr, mysnd.gbc_sound.ch, sizeof(mysnd.gbc_sound.ch));
-    write_mem_ptr += sizeof(mysnd.gbc_sound.ch);
+    memcpy(write_mem_ptr, &mygba.snd.enable, sizeof(mygba.snd.enable));
+    write_mem_ptr += sizeof(mygba.snd.enable);
+    memcpy(write_mem_ptr, &mygba.snd.direct_sound.off, sizeof(mygba.snd.direct_sound.off));
+    write_mem_ptr += sizeof(mygba.snd.direct_sound.off);
+    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.buf_index, sizeof(mygba.snd.gbc_sound.buf_index));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.buf_index);
+    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.ticks, sizeof(mygba.snd.gbc_sound.ticks));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.ticks);
+    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_left, sizeof(mygba.snd.gbc_sound.vol_left));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_left);
+    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_right, sizeof(mygba.snd.gbc_sound.vol_right));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_right);
+    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_master, sizeof(mygba.snd.gbc_sound.vol_master));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_master);
+    memcpy(write_mem_ptr, mygba.snd.wave, sizeof(mygba.snd.wave));
+    write_mem_ptr += sizeof(mygba.snd.wave);
+    memcpy(write_mem_ptr, mygba.snd.direct_sound.ch, sizeof(mygba.snd.direct_sound.ch));
+    write_mem_ptr += sizeof(mygba.snd.direct_sound.ch);
+    memcpy(write_mem_ptr, mygba.snd.gbc_sound.ch, sizeof(mygba.snd.gbc_sound.ch));
+    write_mem_ptr += sizeof(mygba.snd.gbc_sound.ch);
 }
 
 int gbc_sound_tone_control_low(uint32_t channel, uint32_t address, uint32_t value)
@@ -641,15 +627,15 @@ int gbc_sound_tone_control_low(uint32_t channel, uint32_t address, uint32_t valu
     uint32_t initial_volume = (value >> 12) & 0x0f;
     uint32_t envelope_ticks = ((value >> 8) & 0x07) * 4;
 
-    mysnd.gbc_sound.ch[channel].length_ticks = 64 - (value & 0x3f);
-    mysnd.gbc_sound.ch[channel].sample_data = square_pattern_duty[(value >> 6) & 0x03];
-    mysnd.gbc_sound.ch[channel].envelope_direction = (value >> 11) & 1;
-    mysnd.gbc_sound.ch[channel].envelope_initial_volume = initial_volume;
-    mysnd.gbc_sound.ch[channel].envelope_volume = initial_volume;
-    mysnd.gbc_sound.ch[channel].envelope_initial_ticks = envelope_ticks;
-    mysnd.gbc_sound.ch[channel].envelope_ticks = envelope_ticks;
-    mysnd.gbc_sound.ch[channel].envelope_status = (envelope_ticks != 0);
-    mysnd.gbc_sound.ch[channel].envelope_volume = initial_volume;
+    mygba.snd.gbc_sound.ch[channel].length_ticks = 64 - (value & 0x3f);
+    mygba.snd.gbc_sound.ch[channel].sample_data = square_pattern_duty[(value >> 6) & 0x03];
+    mygba.snd.gbc_sound.ch[channel].envelope_direction = (value >> 11) & 1;
+    mygba.snd.gbc_sound.ch[channel].envelope_initial_volume = initial_volume;
+    mygba.snd.gbc_sound.ch[channel].envelope_volume = initial_volume;
+    mygba.snd.gbc_sound.ch[channel].envelope_initial_ticks = envelope_ticks;
+    mygba.snd.gbc_sound.ch[channel].envelope_ticks = envelope_ticks;
+    mygba.snd.gbc_sound.ch[channel].envelope_status = (envelope_ticks != 0);
+    mygba.snd.gbc_sound.ch[channel].envelope_volume = initial_volume;
     gbc_sound_update = 1;
     address16(io_registers, address) = value;
 
@@ -660,14 +646,14 @@ int gbc_sound_tone_control_high(uint32_t channel, uint32_t address, uint32_t val
 {
     uint32_t rate = value & 0x7ff;
 
-    mysnd.gbc_sound.ch[channel].rate = rate;
-    mysnd.gbc_sound.ch[channel].freq_step = float_to_fp16_16(((131072.0 / (2048 - rate)) * 8.0) / SND_FREQ);
-    mysnd.gbc_sound.ch[channel].length_status = (value >> 14) & 0x01;
+    mygba.snd.gbc_sound.ch[channel].rate = rate;
+    mygba.snd.gbc_sound.ch[channel].freq_step = float_to_fp16_16(((131072.0 / (2048 - rate)) * 8.0) / SND_FREQ);
+    mygba.snd.gbc_sound.ch[channel].length_status = (value >> 14) & 0x01;
     if (value & 0x8000) {
-        mysnd.gbc_sound.ch[channel].active = 1;
-        mysnd.gbc_sound.ch[channel].sample_index -= float_to_fp16_16(1.0 / 12.0);
-        mysnd.gbc_sound.ch[channel].envelope_ticks = mysnd.gbc_sound.ch[channel].envelope_initial_ticks;
-        mysnd.gbc_sound.ch[channel].envelope_volume = mysnd.gbc_sound.ch[channel].envelope_initial_volume;
+        mygba.snd.gbc_sound.ch[channel].active = 1;
+        mygba.snd.gbc_sound.ch[channel].sample_index -= float_to_fp16_16(1.0 / 12.0);
+        mygba.snd.gbc_sound.ch[channel].envelope_ticks = mygba.snd.gbc_sound.ch[channel].envelope_initial_ticks;
+        mygba.snd.gbc_sound.ch[channel].envelope_volume = mygba.snd.gbc_sound.ch[channel].envelope_initial_volume;
     }
 
     gbc_sound_update = 1;
@@ -679,11 +665,11 @@ int gbc_sound_tone_control_sweep(uint32_t value)
 {
     uint32_t sweep_ticks = ((value >> 4) & 0x07) * 2;
 
-    mysnd.gbc_sound.ch[0].sweep_shift = value & 0x07;
-    mysnd.gbc_sound.ch[0].sweep_direction = (value >> 3) & 0x01;
-    mysnd.gbc_sound.ch[0].sweep_status = (value != 8);
-    mysnd.gbc_sound.ch[0].sweep_ticks = sweep_ticks;
-    mysnd.gbc_sound.ch[0].sweep_initial_ticks = sweep_ticks;
+    mygba.snd.gbc_sound.ch[0].sweep_shift = value & 0x07;
+    mygba.snd.gbc_sound.ch[0].sweep_direction = (value >> 3) & 0x01;
+    mygba.snd.gbc_sound.ch[0].sweep_status = (value != 8);
+    mygba.snd.gbc_sound.ch[0].sweep_ticks = sweep_ticks;
+    mygba.snd.gbc_sound.ch[0].sweep_initial_ticks = sweep_ticks;
     gbc_sound_update = 1;
     address16(io_registers, 0x60) = value;
 
@@ -692,13 +678,13 @@ int gbc_sound_tone_control_sweep(uint32_t value)
 
 int gbc_sound_wave_control(uint32_t value)
 {
-    mysnd.gbc_sound.ch[2].wave_type = (value >> 5) & 0x01;
-    mysnd.gbc_sound.ch[2].wave_bank = (value >> 6) & 0x01;
+    mygba.snd.gbc_sound.ch[2].wave_type = (value >> 5) & 0x01;
+    mygba.snd.gbc_sound.ch[2].wave_bank = (value >> 6) & 0x01;
     if (value & 0x80) {
-        mysnd.gbc_sound.ch[2].master_enable = 1;
+        mygba.snd.gbc_sound.ch[2].master_enable = 1;
     }
     else {
-        mysnd.gbc_sound.ch[2].master_enable = 0;
+        mygba.snd.gbc_sound.ch[2].master_enable = 0;
     }
 
     gbc_sound_update = 1;
@@ -711,12 +697,12 @@ int gbc_sound_tone_control_low_wave(uint32_t value)
 {
     const uint32_t vol[4] = { 0, 16384, 8192, 4096 };
 
-    mysnd.gbc_sound.ch[2].length_ticks = 256 - (value & 0xff);
+    mygba.snd.gbc_sound.ch[2].length_ticks = 256 - (value & 0xff);
     if ((value >> 15) & 1) {
-        mysnd.gbc_sound.ch[2].wave_volume = 12288;
+        mygba.snd.gbc_sound.ch[2].wave_volume = 12288;
     }
     else {
-        mysnd.gbc_sound.ch[2].wave_volume = vol[(value >> 13) & 3];
+        mygba.snd.gbc_sound.ch[2].wave_volume = vol[(value >> 13) & 3];
     }
     gbc_sound_update = 1;
     address16(io_registers, 0x72) = value;
@@ -728,12 +714,12 @@ int gbc_sound_tone_control_high_wave(uint32_t value)
 {
     uint32_t rate = value & 0x7ff;
 
-    mysnd.gbc_sound.ch[2].rate = rate;
-    mysnd.gbc_sound.ch[2].freq_step = float_to_fp16_16((2097152.0 / (2048 - rate)) / SND_FREQ);
-    mysnd.gbc_sound.ch[2].length_status = (value >> 14) & 0x01;
+    mygba.snd.gbc_sound.ch[2].rate = rate;
+    mygba.snd.gbc_sound.ch[2].freq_step = float_to_fp16_16((2097152.0 / (2048 - rate)) / SND_FREQ);
+    mygba.snd.gbc_sound.ch[2].length_status = (value >> 14) & 0x01;
     if (value & 0x8000) {
-        mysnd.gbc_sound.ch[2].sample_index = 0;
-        mysnd.gbc_sound.ch[2].active = 1;
+        mygba.snd.gbc_sound.ch[2].sample_index = 0;
+        mygba.snd.gbc_sound.ch[2].active = 1;
     }
     gbc_sound_update = 1;
     address16(io_registers, 0x74) = value;
@@ -747,18 +733,18 @@ int gbc_sound_noise_control(uint32_t value)
     uint32_t frequency_shift = (value >> 4) & 0x0f;
 
     if (dividing_ratio == 0) {
-        mysnd.gbc_sound.ch[3].freq_step = float_to_fp16_16(1048576.0 / (1 << (frequency_shift + 1)) / SND_FREQ);
+        mygba.snd.gbc_sound.ch[3].freq_step = float_to_fp16_16(1048576.0 / (1 << (frequency_shift + 1)) / SND_FREQ);
     }
     else {
-        mysnd.gbc_sound.ch[3].freq_step = float_to_fp16_16(524288.0 / (dividing_ratio * (1 << (frequency_shift + 1))) / SND_FREQ);
+        mygba.snd.gbc_sound.ch[3].freq_step = float_to_fp16_16(524288.0 / (dividing_ratio * (1 << (frequency_shift + 1))) / SND_FREQ);
     }
-    mysnd.gbc_sound.ch[3].noise_type = (value >> 3) & 1;
-    mysnd.gbc_sound.ch[3].length_status = (value >> 14) & 1;
+    mygba.snd.gbc_sound.ch[3].noise_type = (value >> 3) & 1;
+    mygba.snd.gbc_sound.ch[3].length_status = (value >> 14) & 1;
     if (value & 0x8000) {
-        mysnd.gbc_sound.ch[3].sample_index = 0;
-        mysnd.gbc_sound.ch[3].active = 1;
-        mysnd.gbc_sound.ch[3].envelope_ticks = mysnd.gbc_sound.ch[3].envelope_initial_ticks;
-        mysnd.gbc_sound.ch[3].envelope_volume = mysnd.gbc_sound.ch[3].envelope_initial_volume;
+        mygba.snd.gbc_sound.ch[3].sample_index = 0;
+        mygba.snd.gbc_sound.ch[3].active = 1;
+        mygba.snd.gbc_sound.ch[3].envelope_ticks = mygba.snd.gbc_sound.ch[3].envelope_initial_ticks;
+        mygba.snd.gbc_sound.ch[3].envelope_volume = mygba.snd.gbc_sound.ch[3].envelope_initial_volume;
     }
     gbc_sound_update = 1;
     address16(io_registers, 0x7c) = value;
@@ -768,9 +754,9 @@ int gbc_sound_noise_control(uint32_t value)
 
 static int gbc_trigger_sound_channel(uint32_t channel, uint32_t value)
 {
-    mysnd.gbc_sound.vol_right = value & 0x07;
-    mysnd.gbc_sound.vol_left = (value >> 4) & 0x07;
-    mysnd.gbc_sound.ch[channel].status = ((value >> (channel + 8)) & 0x01) | ((value >> (channel + 11)) & 0x03);
+    mygba.snd.gbc_sound.vol_right = value & 0x07;
+    mygba.snd.gbc_sound.vol_left = (value >> 4) & 0x07;
+    mygba.snd.gbc_sound.ch[channel].status = ((value >> (channel + 8)) & 0x01) | ((value >> (channel + 11)) & 0x03);
 
     return 0;
 }
@@ -788,13 +774,13 @@ int trigger_gbc_sound(uint32_t value)
 
 int trigger_direct_sound(uint32_t value)
 {
-    mytimer[0].ds_sel = (((value >> 10) & 1) == 0) | ((((value >> 14) & 1) == 0) << 1);
-    mytimer[1].ds_sel = (((value >> 10) & 1) == 1) | ((((value >> 14) & 1) == 1) << 1);
-    mysnd.direct_sound.ch[0].volume = (value >> 2) & 1;
-    mysnd.direct_sound.ch[0].status = (value >> 8) & 3;
-    mysnd.direct_sound.ch[1].volume = (value >> 3) & 1;
-    mysnd.direct_sound.ch[1].status = (value >> 12) & 3;
-    mysnd.gbc_sound.vol_master = value & 3;
+    mygba.timer[0].ds_sel = (((value >> 10) & 1) == 0) | ((((value >> 14) & 1) == 0) << 1);
+    mygba.timer[1].ds_sel = (((value >> 10) & 1) == 1) | ((((value >> 14) & 1) == 1) << 1);
+    mygba.snd.direct_sound.ch[0].volume = (value >> 2) & 1;
+    mygba.snd.direct_sound.ch[0].status = (value >> 8) & 3;
+    mygba.snd.direct_sound.ch[1].volume = (value >> 3) & 1;
+    mygba.snd.direct_sound.ch[1].status = (value >> 12) & 3;
+    mygba.snd.gbc_sound.vol_master = value & 3;
 
     if ((value >> 11) & 0x01) {
         sound_reset_fifo(0);
@@ -810,15 +796,15 @@ int trigger_direct_sound(uint32_t value)
 int enable_sound(uint32_t value)
 {
     if (value & 0x80) {
-        if (mysnd.enable == 0) {
-            mysnd.enable = 1;
+        if (mygba.snd.enable == 0) {
+            mygba.snd.enable = 1;
         }
     }
     else {
         for (int i = 0; i < 4; i++) {
-            mysnd.gbc_sound.ch[i].active = 0;
+            mygba.snd.gbc_sound.ch[i].active = 0;
         }
-        mysnd.enable = 0;
+        mygba.snd.enable = 0;
     }
     address16(io_registers, 0x84) = (address16(io_registers, 0x84) & 0x000f) | (value & 0xfff0);
 

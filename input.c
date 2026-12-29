@@ -24,11 +24,8 @@
 #include "zip.h"
 #include "cheat.h"
 
-
-extern int show_qsave_info;
-extern int show_qload_info;
-
-static uint32_t cur_keys = 0;
+extern mygba_t mygba;
+extern myvideo_t myvideo;
 
 static int trigger_key(uint32_t key)
 {
@@ -113,7 +110,7 @@ uint32_t update_input(void)
                 char f[255] = { 0 };
                 uint16_t *s = copy_screen();
 
-                show_qsave_info = 100;
+                myvideo.show_save_info = 100;
                 make_save_path(f, sizeof(f), ".svs");
                 save_state(f, s);
                 free(s);
@@ -125,7 +122,7 @@ uint32_t update_input(void)
             else if (e.key.keysym.sym == MYKEY_QLOAD) {
                 char f[255] = { 0 };
 
-                show_qload_info = 100;
+                myvideo.show_load_info = 100;
                 make_save_path(f, sizeof(f), ".svs");
                 load_state(f);
                 return 1;
@@ -138,27 +135,27 @@ uint32_t update_input(void)
                 return 1;
             }
             else {
-                cur_keys |= map_key(e.key.keysym.sym);
-                trigger_key(cur_keys);
+                mygba.key.cur_keys |= map_key(e.key.keysym.sym);
+                trigger_key(mygba.key.cur_keys);
             }
             break;
         case SDL_KEYUP:
-            cur_keys &= ~map_key(e.key.keysym.sym);
+            mygba.key.cur_keys &= ~map_key(e.key.keysym.sym);
             break;
         }
     }
-    io_registers[REG_P1] = (~cur_keys) & 0x3ff;
+    io_registers[REG_P1] = (~mygba.key.cur_keys) & 0x3ff;
 
     return 0;
 }
 
 void input_read_savestate(FILE *f)
 {
-    fread(&cur_keys, 1, sizeof(cur_keys), f);
+    fread(&mygba.key.cur_keys, 1, sizeof(mygba.key.cur_keys), f);
 }
 
 void input_write_mem_savestate(FILE *f)
 {
-    memcpy(write_mem_ptr, &cur_keys, sizeof(cur_keys));
-    write_mem_ptr += sizeof(cur_keys);
+    memcpy(write_mem_ptr, &mygba.key.cur_keys, sizeof(mygba.key.cur_keys));
+    write_mem_ptr += sizeof(mygba.key.cur_keys);
 }

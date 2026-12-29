@@ -19,7 +19,6 @@
 #include "zip.h"
 #include "cheat.h"
 
-
 #define ZIP_BUFFER_SIZE (128 * 1024)
 
 struct SZIPFileDataDescriptor {
@@ -151,3 +150,4 @@ outcode:
 
     return retval;
 }
+

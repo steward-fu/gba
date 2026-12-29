@@ -361,7 +361,7 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
     generate_branch_filler(ARMCOND_AL, writeback_location)
 
 #define generate_branch_no_cycle_update(writeback_location, new_pc, mode)                                                                                                                              \
-    if (pc == idle_loop_target_pc) {                                                                                                                                                                   \
+    if (pc == mygba.jit.cfg.idle_loop_target_pc) {                                                                                                                                                     \
         generate_branch_idle_eliminate(writeback_location, new_pc, mode);                                                                                                                              \
     }                                                                                                                                                                                                  \
     else {                                                                                                                                                                                             \
@@ -539,15 +539,12 @@ uint32_t arm_disect_imm_32bit(uint32_t imm, uint32_t *stores, uint32_t *rotation
         }                                                                                                                                                                                              \
     }
 
-uint8_t *last_rom_translation_ptr = rom_translation_cache;
-uint8_t *last_ram_translation_ptr = ram_translation_cache;
-uint8_t *last_bios_translation_ptr = bios_translation_cache;
 
 #define translate_invalidate_dcache_one(which)                                                                                                                                                         \
-    if (which##_translation_ptr > last_##which##_translation_ptr) {                                                                                                                                    \
-        __builtin___clear_cache((char *)last_##which##_translation_ptr, (char *)which##_translation_ptr);                                                                                              \
-        __builtin___clear_cache((char *)last_##which##_translation_ptr, (char *)last_##which##_translation_ptr + 32);                                                                                  \
-        last_##which##_translation_ptr = which##_translation_ptr;                                                                                                                                      \
+    if (mygba.jit.ptr.which > mygba.jit.last_ptr.which) {                                                                                                                                              \
+        __builtin___clear_cache((char *)mygba.jit.last_ptr.which, (char *)mygba.jit.ptr.which);                                                                                                        \
+        __builtin___clear_cache((char *)mygba.jit.last_ptr.which, (char *)mygba.jit.last_ptr.which + 32);                                                                                              \
+        mygba.jit.last_ptr.which = mygba.jit.ptr.which;                                                                                                                                                \
     }
 
 #define translate_invalidate_dcache()                                                                                                                                                                  \
@@ -630,7 +627,7 @@ uint32_t  execute_spsr_restore_body(uint32_t pc)
 
 #define generate_branch(mode)                                                                                                                                                                          \
     {                                                                                                                                                                                                  \
-        generate_branch_cycle_update(block_exits[block_exit_position].branch_source, block_exits[block_exit_position].branch_target, mode);                                                            \
+        generate_branch_cycle_update(mygba.jit.block_exits[block_exit_position].branch_source, mygba.jit.block_exits[block_exit_position].branch_target, mode);                                        \
         block_exit_position++;                                                                                                                                                                         \
     }
 
@@ -1482,7 +1479,7 @@ uint32_t execute_store_cpsr_body(uint32_t _cpsr, uint32_t store_mask, uint32_t a
         generate_cycle_update();                                                                                                                                                                       \
         generate_load_flags();                                                                                                                                                                         \
         generate_branch_filler(condition_opposite_##condition, backpatch_address);                                                                                                                     \
-        generate_branch_no_cycle_update(block_exits[block_exit_position].branch_source, block_exits[block_exit_position].branch_target, thumb);                                                        \
+        generate_branch_no_cycle_update(mygba.jit.block_exits[block_exit_position].branch_source, mygba.jit.block_exits[block_exit_position].branch_target, thumb);                                    \
         generate_branch_patch_conditional(backpatch_address, translation_ptr);                                                                                                                         \
         block_exit_position++;                                                                                                                                                                         \
     }

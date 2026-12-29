@@ -23,31 +23,18 @@
 #include "menu.h"
 #include "zip.h"
 #include "cheat.h"
+#include "jit.h"
 
+extern mygba_t mygba;
 
 extern uint32_t instruction_count;
 extern uint32_t last_instruction;
-extern uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
 extern uint32_t reg_mode[7][7];
 extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
-extern uint32_t idle_loop_target_pc;
-extern uint32_t force_pc_update_target;
-extern uint32_t iwram_stack_optimize;
-extern uint32_t allow_smc_ram_u8;
-extern uint32_t allow_smc_ram_u16;
-extern uint32_t allow_smc_ram_u32;
 extern uint32_t direct_map_vram;
-extern uint32_t translation_gate_targets;
-extern uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
 extern uint32_t in_interrupt;
-extern uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
-extern uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
-extern uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
-extern uint8_t *rom_translation_ptr;
-extern uint8_t *ram_translation_ptr;
-extern uint8_t *bios_translation_ptr;
 extern uint32_t cycle_memory_access;
 extern uint32_t cycle_pc_relative_access;
 extern uint32_t cycle_sp_relative_access;
@@ -57,42 +44,6 @@ extern uint32_t cycle_block_memory_words;
 extern uint32_t cycle_dma16_words;
 extern uint32_t cycle_dma32_words;
 extern uint32_t flush_ram_count;
-uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
-uint8_t *rom_translation_ptr = rom_translation_cache;
-
-uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
-uint8_t *ram_translation_ptr = ram_translation_cache;
-uint32_t iwram_code_min = 0xFFFFFFFF;
-uint32_t iwram_code_max = 0xFFFFFFFF;
-uint32_t ewram_code_min = 0xFFFFFFFF;
-uint32_t ewram_code_max = 0xFFFFFFFF;
-
-uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
-uint8_t *bios_translation_ptr = bios_translation_cache;
-
-uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
-
-// Default
-uint32_t idle_loop_target_pc = 0xFFFFFFFF;
-uint32_t force_pc_update_target = 0xFFFFFFFF;
-uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
-uint32_t translation_gate_targets = 0;
-uint32_t iwram_stack_optimize = 1;
-uint32_t allow_smc_ram_u8 = 1;
-uint32_t allow_smc_ram_u16 = 1;
-uint32_t allow_smc_ram_u32 = 1;
-
-typedef struct {
-    uint8_t *block_offset;
-    uint16_t flag_data;
-    uint8_t condition;
-    uint8_t update_cycles;
-} block_data_type;
-
-typedef struct {
-    uint32_t branch_target;
-    uint8_t *branch_source;
-} block_exit_type;
 
 extern uint8_t bit_count[256];
 
@@ -223,7 +174,7 @@ extern uint8_t bit_count[256];
 #define translate_arm_instruction()                                                                                                                                                                    \
     check_pc_region(pc);                                                                                                                                                                               \
     opcode = address32(pc_address_block, (pc & 0x7FFF));                                                                                                                                               \
-    condition = block_data[block_data_position].condition;                                                                                                                                             \
+    condition = mygba.jit.block_data[block_data_position].condition;                                                                                                                                   \
                                                                                                                                                                                                        \
     if ((condition != last_condition) || (condition >= 0x20)) {                                                                                                                                        \
         if ((last_condition & 0x0F) != 0x0E) {                                                                                                                                                         \
@@ -1558,7 +1509,7 @@ extern uint8_t bit_count[256];
 #define arm_flag_status()
 
 #define translate_thumb_instruction()                                                                                                                                                                  \
-    flag_status = block_data[block_data_position].flag_data;                                                                                                                                           \
+    flag_status = mygba.jit.block_data[block_data_position].flag_data;                                                                                                                                 \
     check_pc_region(pc);                                                                                                                                                                               \
     last_opcode = opcode;                                                                                                                                                                              \
     opcode = address16(pc_address_block, (pc & 0x7FFF));                                                                                                                                               \
@@ -2485,14 +2436,8 @@ extern uint8_t bit_count[256];
             thumb_flag_requires_all();                                                                                                                                                                 \
             break;                                                                                                                                                                                     \
         }                                                                                                                                                                                              \
-        block_data[block_data_position].flag_data = flag_status;                                                                                                                                       \
+        mygba.jit.block_data[block_data_position].flag_data = flag_status;                                                                                                                             \
     }
-
-uint8_t *ram_block_ptrs[1024 * 64];
-uint32_t ram_block_tag_top = 0x0101;
-
-uint8_t *bios_block_ptrs[1024 * 8];
-uint32_t bios_block_tag_top = 0x0101;
 
 // This function will return a pointer to a translated block of code. If it
 // doesn't exist it will translate it, if it does it will pass it back.
@@ -2540,10 +2485,10 @@ uint32_t bios_block_tag_top = 0x0101;
 // uncommon)
 
 #define fill_tag_arm(mem_type)                                                                                                                                                                         \
-    location[0] = mem_type##_block_tag_top;                                                                                                                                                            \
+    location[0] = mygba.jit.mem_type##_block.tag_top;                                                                                                                                                  \
     location[1] = 0xFFFF
 
-#define fill_tag_thumb(mem_type) *location = mem_type##_block_tag_top
+#define fill_tag_thumb(mem_type) *location = mygba.jit.mem_type##_block.tag_top
 
 #define fill_tag_dual(mem_type)                                                                                                                                                                        \
     if (thumb)                                                                                                                                                                                         \
@@ -2559,33 +2504,30 @@ uint32_t bios_block_tag_top = 0x0101;
                                                                                                                                                                                                        \
     redo:                                                                                                                                                                                              \
                                                                                                                                                                                                        \
-        translation_recursion_level++;                                                                                                                                                                 \
-        block_address = mem_type##_translation_ptr + block_prologue_size;                                                                                                                              \
-        mem_type##_block_ptrs[mem_type##_block_tag_top] = block_address;                                                                                                                               \
+        mygba.jit.recursion_level++;                                                                                                                                                                   \
+        block_address = mygba.jit.ptr.mem_type + block_prologue_size;                                                                                                                                  \
+        mygba.jit.mem_type##_block.ptrs[mygba.jit.mem_type##_block.tag_top] = block_address;                                                                                                           \
         fill_tag_##instruction_type(mem_type);                                                                                                                                                         \
-        mem_type##_block_tag_top++;                                                                                                                                                                    \
+        mygba.jit.mem_type##_block.tag_top++;                                                                                                                                                          \
                                                                                                                                                                                                        \
         block_lookup_translate_##instruction_type(mem_type, smc_enable);                                                                                                                               \
-        translation_recursion_level--;                                                                                                                                                                 \
+        mygba.jit.recursion_level--;                                                                                                                                                                   \
                                                                                                                                                                                                        \
         /* If the translation failed then pass that failure on if we're in                                                                                                                             \
            a recursive level, or try again if we've hit the bottom. */                                                                                                                                 \
         if (translation_result == -1) {                                                                                                                                                                \
-            if (translation_recursion_level)                                                                                                                                                           \
+            if (mygba.jit.recursion_level)                                                                                                                                                             \
                 return NULL;                                                                                                                                                                           \
                                                                                                                                                                                                        \
             goto redo;                                                                                                                                                                                 \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
-        if (translation_recursion_level == 0)                                                                                                                                                          \
+        if (mygba.jit.recursion_level == 0)                                                                                                                                                            \
             translate_invalidate_dcache();                                                                                                                                                             \
     }                                                                                                                                                                                                  \
     else {                                                                                                                                                                                             \
-        block_address = mem_type##_block_ptrs[block_tag];                                                                                                                                              \
+        block_address = mygba.jit.mem_type##_block.ptrs[block_tag];                                                                                                                                    \
     }
-
-uint32_t translation_recursion_level = 0;
-uint32_t translation_flush_count = 0;
 
 #define block_lookup_address_builder(type)                                                                                                                                                             \
     uint8_t  *block_lookup_address_##type(uint32_t pc)                                                                                                                                      \
@@ -2595,8 +2537,8 @@ uint32_t translation_flush_count = 0;
         uint8_t *block_address;                                                                                                                                                                        \
                                                                                                                                                                                                        \
         /* Starting at the beginning, we allow for one translation cache flush. */                                                                                                                     \
-        if (translation_recursion_level == 0)                                                                                                                                                          \
-            translation_flush_count = 0;                                                                                                                                                               \
+        if (mygba.jit.recursion_level == 0)                                                                                                                                                            \
+            mygba.jit.flush_count = 0;                                                                                                                                                                 \
         block_lookup_address_pc_##type();                                                                                                                                                              \
                                                                                                                                                                                                        \
         switch (pc >> 24) {                                                                                                                                                                            \
@@ -2604,28 +2546,28 @@ uint32_t translation_flush_count = 0;
             bios_region_read_allow();                                                                                                                                                                  \
             location = (uint16_t *)(bios_rom + pc + 0x4000);                                                                                                                                           \
             block_lookup_translate(type, bios, 0);                                                                                                                                                     \
-            if (translation_recursion_level == 0)                                                                                                                                                      \
+            if (mygba.jit.recursion_level == 0)                                                                                                                                                        \
                 bios_region_read_allow();                                                                                                                                                              \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case 0x2:                                                                                                                                                                                      \
             location = (uint16_t *)(ewram + (pc & 0x7FFF) + ((pc & 0x38000) * 2));                                                                                                                     \
             block_lookup_translate(type, ram, 1);                                                                                                                                                      \
-            if (translation_recursion_level == 0)                                                                                                                                                      \
+            if (mygba.jit.recursion_level == 0)                                                                                                                                                        \
                 bios_region_read_protect();                                                                                                                                                            \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case 0x3:                                                                                                                                                                                      \
             location = (uint16_t *)(iwram + (pc & 0x7FFF));                                                                                                                                            \
             block_lookup_translate(type, ram, 1);                                                                                                                                                      \
-            if (translation_recursion_level == 0)                                                                                                                                                      \
+            if (mygba.jit.recursion_level == 0)                                                                                                                                                        \
                 bios_region_read_protect();                                                                                                                                                            \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case 0x8 ... 0xD: {                                                                                                                                                                            \
             uint32_t hash_target = ((pc * 2654435761U) >> 16) & (ROM_BRANCH_HASH_SIZE - 1);                                                                                                            \
-            uint32_t *block_ptr = rom_branch_hash[hash_target];                                                                                                                                        \
-            uint32_t **block_ptr_address = rom_branch_hash + hash_target;                                                                                                                              \
+            uint32_t *block_ptr = mygba.jit.rom_branch_hash[hash_target];                                                                                                                              \
+            uint32_t **block_ptr_address = mygba.jit.rom_branch_hash + hash_target;                                                                                                                    \
                                                                                                                                                                                                        \
             while (block_ptr) {                                                                                                                                                                        \
                 if (block_ptr[0] == pc) {                                                                                                                                                              \
@@ -2643,28 +2585,28 @@ uint32_t translation_flush_count = 0;
                                                                                                                                                                                                        \
             redo:                                                                                                                                                                                      \
                                                                                                                                                                                                        \
-                translation_recursion_level++;                                                                                                                                                         \
-                ((uint32_t *)rom_translation_ptr)[0] = pc;                                                                                                                                             \
-                ((uint32_t **)rom_translation_ptr)[1] = NULL;                                                                                                                                          \
-                *block_ptr_address = (uint32_t *)rom_translation_ptr;                                                                                                                                  \
-                rom_translation_ptr += 8;                                                                                                                                                              \
-                block_address = rom_translation_ptr + block_prologue_size;                                                                                                                             \
+                mygba.jit.recursion_level++;                                                                                                                                                           \
+                ((uint32_t *)mygba.jit.ptr.rom)[0] = pc;                                                                                                                                               \
+                ((uint32_t **)mygba.jit.ptr.rom)[1] = NULL;                                                                                                                                            \
+                *block_ptr_address = (uint32_t *)mygba.jit.ptr.rom;                                                                                                                                    \
+                mygba.jit.ptr.rom += 8;                                                                                                                                                                \
+                block_address = mygba.jit.ptr.rom + block_prologue_size;                                                                                                                               \
                 block_lookup_translate_##type(rom, 0);                                                                                                                                                 \
-                translation_recursion_level--;                                                                                                                                                         \
+                mygba.jit.recursion_level--;                                                                                                                                                           \
                                                                                                                                                                                                        \
                 /* If the translation failed then pass that failure on if we're in                                                                                                                     \
                  a recursive level, or try again if we've hit the bottom. */                                                                                                                           \
                 if (translation_result == -1) {                                                                                                                                                        \
-                    if (translation_recursion_level)                                                                                                                                                   \
+                    if (mygba.jit.recursion_level)                                                                                                                                                     \
                         return NULL;                                                                                                                                                                   \
                                                                                                                                                                                                        \
                     goto redo;                                                                                                                                                                         \
                 }                                                                                                                                                                                      \
                                                                                                                                                                                                        \
-                if (translation_recursion_level == 0)                                                                                                                                                  \
+                if (mygba.jit.recursion_level == 0)                                                                                                                                                    \
                     translate_invalidate_dcache();                                                                                                                                                     \
             }                                                                                                                                                                                          \
-            if (translation_recursion_level == 0)                                                                                                                                                      \
+            if (mygba.jit.recursion_level == 0)                                                                                                                                                        \
                 bios_region_read_protect();                                                                                                                                                            \
             break;                                                                                                                                                                                     \
         }                                                                                                                                                                                              \
@@ -2677,7 +2619,7 @@ uint32_t translation_flush_count = 0;
                instance, in RAM). If such a thing happens, return -1 and the                                                                                                                           \
                block translater will naively link it (it'll be okay, since it                                                                                                                          \
                should never be hit) */                                                                                                                                                                 \
-            if (translation_recursion_level == 0) {                                                                                                                                                    \
+            if (mygba.jit.recursion_level == 0) {                                                                                                                                                      \
                 char buffer[256];                                                                                                                                                                      \
                 sprintf(buffer, "bad jump %x (%x) (%x)\n", pc, reg[REG_PC], last_instruction);                                                                                                         \
                 printf("%s", buffer);                                                                                                                                                                  \
@@ -2728,7 +2670,7 @@ block_lookup_address_builder(dual);
 // switch so it'd better be right this time.
 
 #define arm_set_condition(_condition)                                                                                                                                                                  \
-    block_data[block_data_position].condition = _condition;                                                                                                                                            \
+    mygba.jit.block_data[block_data_position].condition = _condition;                                                                                                                                  \
     switch ((opcode >> 20) & 0xFF) {                                                                                                                                                                   \
     case 0x01:                                                                                                                                                                                         \
     case 0x03:                                                                                                                                                                                         \
@@ -2737,7 +2679,7 @@ block_lookup_address_builder(dual);
     case 0x0D:                                                                                                                                                                                         \
     case 0x0F:                                                                                                                                                                                         \
         if ((((opcode >> 5) & 0x03) == 0) || ((opcode & 0x90) != 0x90))                                                                                                                                \
-            block_data[block_data_position].condition |= 0x20;                                                                                                                                         \
+            mygba.jit.block_data[block_data_position].condition |= 0x20;                                                                                                                               \
         break;                                                                                                                                                                                         \
                                                                                                                                                                                                        \
     case 0x05:                                                                                                                                                                                         \
@@ -2750,12 +2692,12 @@ block_lookup_address_builder(dual);
     case 0x1D:                                                                                                                                                                                         \
     case 0x1F:                                                                                                                                                                                         \
         if ((opcode & 0x90) != 0x90)                                                                                                                                                                   \
-            block_data[block_data_position].condition |= 0x20;                                                                                                                                         \
+            mygba.jit.block_data[block_data_position].condition |= 0x20;                                                                                                                               \
         break;                                                                                                                                                                                         \
                                                                                                                                                                                                        \
     case 0x12:                                                                                                                                                                                         \
         if (((opcode & 0x90) != 0x90) && !(opcode & 0x10))                                                                                                                                             \
-            block_data[block_data_position].condition |= 0x20;                                                                                                                                         \
+            mygba.jit.block_data[block_data_position].condition |= 0x20;                                                                                                                               \
         break;                                                                                                                                                                                         \
                                                                                                                                                                                                        \
     case 0x21:                                                                                                                                                                                         \
@@ -2770,7 +2712,7 @@ block_lookup_address_builder(dual);
     case 0x3B:                                                                                                                                                                                         \
     case 0x3D:                                                                                                                                                                                         \
     case 0x3F:                                                                                                                                                                                         \
-        block_data[block_data_position].condition |= 0x20;                                                                                                                                             \
+        mygba.jit.block_data[block_data_position].condition |= 0x20;                                                                                                                                   \
         break;                                                                                                                                                                                         \
     }
 
@@ -2865,23 +2807,17 @@ block_lookup_address_builder(dual);
 #define thumb_dead_flag_eliminate()                                                                                                                                                                    \
     {                                                                                                                                                                                                  \
         uint32_t needed_mask;                                                                                                                                                                          \
-        needed_mask = block_data[block_data_position].flag_data >> 8;                                                                                                                                  \
+        needed_mask = mygba.jit.block_data[block_data_position].flag_data >> 8;                                                                                                                        \
                                                                                                                                                                                                        \
         block_data_position--;                                                                                                                                                                         \
         while (block_data_position >= 0) {                                                                                                                                                             \
-            flag_status = block_data[block_data_position].flag_data;                                                                                                                                   \
-            block_data[block_data_position].flag_data = (flag_status & needed_mask);                                                                                                                   \
+            flag_status = mygba.jit.block_data[block_data_position].flag_data;                                                                                                                         \
+            mygba.jit.block_data[block_data_position].flag_data = (flag_status & needed_mask);                                                                                                         \
             needed_mask &= ~((flag_status >> 4) & 0x0F);                                                                                                                                               \
             needed_mask |= flag_status >> 8;                                                                                                                                                           \
             block_data_position--;                                                                                                                                                                     \
         }                                                                                                                                                                                              \
     }
-
-#define MAX_BLOCK_SIZE 8192
-#define MAX_EXITS 256
-
-block_data_type block_data[MAX_BLOCK_SIZE];
-block_exit_type block_exits[MAX_EXITS];
 
 #define smc_write_arm_yes()                                                                                                                                                                            \
     if (address32(pc_address_block, (block_end_pc & 0x7FFF) - 0x8000) == 0x0000) {                                                                                                                     \
@@ -2912,7 +2848,7 @@ block_exit_type block_exits[MAX_EXITS];
                 if (type##_opcode_branch) {                                                                                                                                                            \
                     __label__ no_direct_branch;                                                                                                                                                        \
                     type##_branch_target();                                                                                                                                                            \
-                    block_exits[block_exit_position].branch_target = branch_target;                                                                                                                    \
+                    mygba.jit.block_exits[block_exit_position].branch_target = branch_target;                                                                                                          \
                     block_exit_position++;                                                                                                                                                             \
                                                                                                                                                                                                        \
                 /* Give the branch target macro somewhere to bail if it turns out to                                                                                                                   \
@@ -2923,7 +2859,7 @@ block_exit_type block_exits[MAX_EXITS];
                 /* SWI branches to the BIOS, this will likely change when                                                                                                                              \
                    some HLE BIOS is implemented. */                                                                                                                                                    \
                 if (type##_opcode_swi) {                                                                                                                                                               \
-                    block_exits[block_exit_position].branch_target = 0x00000008;                                                                                                                       \
+                    mygba.jit.block_exits[block_exit_position].branch_target = 0x00000008;                                                                                                             \
                     block_exit_position++;                                                                                                                                                             \
                 }                                                                                                                                                                                      \
                                                                                                                                                                                                        \
@@ -2936,7 +2872,7 @@ block_exit_type block_exits[MAX_EXITS];
                        down because the most recent branch is most likely to                                                                                                                           \
                        join after the end (if/then form) */                                                                                                                                            \
                     for (i = block_exit_position - 2; i >= 0; i--) {                                                                                                                                   \
-                        if (block_exits[i].branch_target == block_end_pc)                                                                                                                              \
+                        if (mygba.jit.block_exits[i].branch_target == block_end_pc)                                                                                                                    \
                             break;                                                                                                                                                                     \
                     }                                                                                                                                                                                  \
                                                                                                                                                                                                        \
@@ -2950,12 +2886,12 @@ block_exit_type block_exits[MAX_EXITS];
                 type##_set_condition(condition);                                                                                                                                                       \
             }                                                                                                                                                                                          \
                                                                                                                                                                                                        \
-            for (i = 0; i < translation_gate_targets; i++) {                                                                                                                                           \
-                if (block_end_pc == translation_gate_target_pc[i])                                                                                                                                     \
+            for (i = 0; i < mygba.jit.cfg.gate_targets; i++) {                                                                                                                                         \
+                if (block_end_pc == mygba.jit.cfg.gate_target_pc[i])                                                                                                                                   \
                     goto block_end;                                                                                                                                                                    \
             }                                                                                                                                                                                          \
                                                                                                                                                                                                        \
-            block_data[block_data_position].update_cycles = 0;                                                                                                                                         \
+            mygba.jit.block_data[block_data_position].update_cycles = 0;                                                                                                                               \
             block_data_position++;                                                                                                                                                                     \
             if ((block_data_position == MAX_BLOCK_SIZE) || (block_end_pc == 0x3007FF0) || (block_end_pc == 0x203FFFF0)) {                                                                              \
                 break;                                                                                                                                                                                 \
@@ -3002,28 +2938,28 @@ block_exit_type block_exits[MAX_EXITS];
         switch (translation_region) {                                                                                                                                                                  \
         case TRANSLATION_REGION_RAM:                                                                                                                                                                   \
             if (pc >= 0x3000000) {                                                                                                                                                                     \
-                if ((pc < iwram_code_min) || (iwram_code_min == 0xFFFFFFFF))                                                                                                                           \
-                    iwram_code_min = pc;                                                                                                                                                               \
+                if ((pc < mygba.jit.iwram_code.min) || (mygba.jit.iwram_code.min == 0xFFFFFFFF))                                                                                                       \
+                    mygba.jit.iwram_code.min = pc;                                                                                                                                                     \
             }                                                                                                                                                                                          \
             else                                                                                                                                                                                       \
                                                                                                                                                                                                        \
                 if (pc >= 0x2000000) {                                                                                                                                                                 \
-                if ((pc < ewram_code_min) || (ewram_code_min == 0xFFFFFFFF))                                                                                                                           \
-                    ewram_code_min = pc;                                                                                                                                                               \
+                if ((pc < mygba.jit.ewram_code.min) || (mygba.jit.ewram_code.min == 0xFFFFFFFF))                                                                                                       \
+                    mygba.jit.ewram_code.min = pc;                                                                                                                                                     \
             }                                                                                                                                                                                          \
                                                                                                                                                                                                        \
-            translation_ptr = ram_translation_ptr;                                                                                                                                                     \
-            translation_cache_limit = ram_translation_cache + RAM_TRANSLATION_CACHE_SIZE - TRANSLATION_CACHE_LIMIT_THRESHOLD;                                                                          \
+            translation_ptr = mygba.jit.ptr.ram;                                                                                                                                                       \
+            translation_cache_limit = mygba.jit.cache.ram + RAM_TRANSLATION_CACHE_SIZE - TRANSLATION_CACHE_LIMIT_THRESHOLD;                                                                            \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case TRANSLATION_REGION_ROM:                                                                                                                                                                   \
-            translation_ptr = rom_translation_ptr;                                                                                                                                                     \
-            translation_cache_limit = rom_translation_cache + ROM_TRANSLATION_CACHE_SIZE - TRANSLATION_CACHE_LIMIT_THRESHOLD;                                                                          \
+            translation_ptr = mygba.jit.ptr.rom;                                                                                                                                                       \
+            translation_cache_limit = mygba.jit.cache.rom + ROM_TRANSLATION_CACHE_SIZE - TRANSLATION_CACHE_LIMIT_THRESHOLD;                                                                            \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case TRANSLATION_REGION_BIOS:                                                                                                                                                                  \
-            translation_ptr = bios_translation_ptr;                                                                                                                                                    \
-            translation_cache_limit = bios_translation_cache + BIOS_TRANSLATION_CACHE_SIZE;                                                                                                            \
+            translation_ptr = mygba.jit.ptr.bios;                                                                                                                                                      \
+            translation_cache_limit = mygba.jit.cache.bios + BIOS_TRANSLATION_CACHE_SIZE;                                                                                                              \
             break;                                                                                                                                                                                     \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
@@ -3041,10 +2977,10 @@ block_exit_type block_exits[MAX_EXITS];
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
         for (i = 0; i < block_exit_position; i++) {                                                                                                                                                    \
-            branch_target = block_exits[i].branch_target;                                                                                                                                              \
+            branch_target = mygba.jit.block_exits[i].branch_target;                                                                                                                                    \
                                                                                                                                                                                                        \
             if ((branch_target > block_start_pc) && (branch_target < block_end_pc)) {                                                                                                                  \
-                block_data[(branch_target - block_start_pc) / type##_instruction_width].update_cycles = 1;                                                                                             \
+                mygba.jit.block_data[(branch_target - block_start_pc) / type##_instruction_width].update_cycles = 1;                                                                                   \
             }                                                                                                                                                                                          \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
@@ -3056,7 +2992,7 @@ block_exit_type block_exits[MAX_EXITS];
         last_condition = 0x0E;                                                                                                                                                                         \
                                                                                                                                                                                                        \
         while (pc != block_end_pc) {                                                                                                                                                                   \
-            block_data[block_data_position].block_offset = translation_ptr;                                                                                                                            \
+            mygba.jit.block_data[block_data_position].block_offset = translation_ptr;                                                                                                                  \
             type##_base_cycles();                                                                                                                                                                      \
             /*generate_step_debug();*/                                                                                                                                                                 \
                                                                                                                                                                                                        \
@@ -3069,7 +3005,7 @@ block_exit_type block_exits[MAX_EXITS];
                the beginning. */                                                                                                                                                                       \
                                                                                                                                                                                                        \
             if (translation_ptr > translation_cache_limit) {                                                                                                                                           \
-                translation_flush_count++;                                                                                                                                                             \
+                mygba.jit.flush_count++;                                                                                                                                                               \
                                                                                                                                                                                                        \
                 switch (translation_region) {                                                                                                                                                          \
                 case TRANSLATION_REGION_RAM:                                                                                                                                                           \
@@ -3090,30 +3026,30 @@ block_exit_type block_exits[MAX_EXITS];
                                                                                                                                                                                                        \
             /* If the next instruction is a block entry point update the                                                                                                                               \
                cycle counter and update */                                                                                                                                                             \
-            if (block_data[block_data_position].update_cycles == 1) {                                                                                                                                  \
+            if (mygba.jit.block_data[block_data_position].update_cycles == 1) {                                                                                                                        \
                 generate_cycle_update();                                                                                                                                                               \
             }                                                                                                                                                                                          \
         }                                                                                                                                                                                              \
-        for (i = 0; i < translation_gate_targets; i++) {                                                                                                                                               \
-            if (pc == translation_gate_target_pc[i]) {                                                                                                                                                 \
+        for (i = 0; i < mygba.jit.cfg.gate_targets; i++) {                                                                                                                                             \
+            if (pc == mygba.jit.cfg.gate_target_pc[i]) {                                                                                                                                               \
                 generate_translation_gate(type);                                                                                                                                                       \
                 break;                                                                                                                                                                                 \
             }                                                                                                                                                                                          \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
         for (i = 0; i < block_exit_position; i++) {                                                                                                                                                    \
-            branch_target = block_exits[i].branch_target;                                                                                                                                              \
+            branch_target = mygba.jit.block_exits[i].branch_target;                                                                                                                                    \
                                                                                                                                                                                                        \
             if ((branch_target >= block_start_pc) && (branch_target < block_end_pc)) {                                                                                                                 \
                 /* Internal branch, patch to recorded address */                                                                                                                                       \
-                translation_target = block_data[(branch_target - block_start_pc) / type##_instruction_width].block_offset;                                                                             \
+                translation_target = mygba.jit.block_data[(branch_target - block_start_pc) / type##_instruction_width].block_offset;                                                                   \
                                                                                                                                                                                                        \
-                generate_branch_patch_unconditional(block_exits[i].branch_source, translation_target);                                                                                                 \
+                generate_branch_patch_unconditional(mygba.jit.block_exits[i].branch_source, translation_target);                                                                                       \
             }                                                                                                                                                                                          \
             else {                                                                                                                                                                                     \
                 /* External branch, save for later */                                                                                                                                                  \
                 external_block_exits[external_block_exit_position].branch_target = branch_target;                                                                                                      \
-                external_block_exits[external_block_exit_position].branch_source = block_exits[i].branch_source;                                                                                       \
+                external_block_exits[external_block_exit_position].branch_source = mygba.jit.block_exits[i].branch_source;                                                                             \
                 external_block_exit_position++;                                                                                                                                                        \
             }                                                                                                                                                                                          \
         }                                                                                                                                                                                              \
@@ -3121,25 +3057,25 @@ block_exit_type block_exits[MAX_EXITS];
         switch (translation_region) {                                                                                                                                                                  \
         case TRANSLATION_REGION_RAM:                                                                                                                                                                   \
             if (pc >= 0x3000000) {                                                                                                                                                                     \
-                if ((pc > iwram_code_max) || (iwram_code_max == 0xFFFFFFFF))                                                                                                                           \
-                    iwram_code_max = pc;                                                                                                                                                               \
+                if ((pc > mygba.jit.iwram_code.max) || (mygba.jit.iwram_code.max == 0xFFFFFFFF))                                                                                                       \
+                    mygba.jit.iwram_code.max = pc;                                                                                                                                                     \
             }                                                                                                                                                                                          \
             else                                                                                                                                                                                       \
                                                                                                                                                                                                        \
                 if (pc >= 0x2000000) {                                                                                                                                                                 \
-                if ((pc > ewram_code_max) || (ewram_code_max == 0xFFFFFFFF))                                                                                                                           \
-                    ewram_code_max = pc;                                                                                                                                                               \
+                if ((pc > mygba.jit.ewram_code.max) || (mygba.jit.ewram_code.max == 0xFFFFFFFF))                                                                                                       \
+                    mygba.jit.ewram_code.max = pc;                                                                                                                                                     \
             }                                                                                                                                                                                          \
                                                                                                                                                                                                        \
-            ram_translation_ptr = translation_ptr;                                                                                                                                                     \
+            mygba.jit.ptr.ram = translation_ptr;                                                                                                                                                       \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case TRANSLATION_REGION_ROM:                                                                                                                                                                   \
-            rom_translation_ptr = translation_ptr;                                                                                                                                                     \
+            mygba.jit.ptr.rom = translation_ptr;                                                                                                                                                       \
             break;                                                                                                                                                                                     \
                                                                                                                                                                                                        \
         case TRANSLATION_REGION_BIOS:                                                                                                                                                                  \
-            bios_translation_ptr = translation_ptr;                                                                                                                                                    \
+            mygba.jit.ptr.bios = translation_ptr;                                                                                                                                                      \
             break;                                                                                                                                                                                     \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
@@ -3161,33 +3097,33 @@ void flush_translation_cache_ram()
 {
     flush_ram_count++;
     /*  printf("ram flush %d (pc %x), %x to %x, %x to %x\n",
-       flush_ram_count, reg[REG_PC], iwram_code_min, iwram_code_max,
-       ewram_code_min, ewram_code_max); */
+       flush_ram_count, reg[REG_PC], mygba.jit.iwram_code.min, mygba.jit.iwram_code.max,
+       mygba.jit.ewram_code.min, mygba.jit.ewram_code.max); */
 
-    invalidate_icache_region(ram_translation_cache, (ram_translation_ptr - ram_translation_cache) + 0x100);
-    last_ram_translation_ptr = ram_translation_cache;
-    ram_translation_ptr = ram_translation_cache;
-    ram_block_tag_top = 0x0101;
-    if (iwram_code_min != 0xFFFFFFFF) {
-        iwram_code_min &= 0x7FFF;
-        iwram_code_max &= 0x7FFF;
-        memset(iwram + iwram_code_min, 0, iwram_code_max - iwram_code_min);
+    invalidate_icache_region(mygba.jit.cache.ram, (mygba.jit.ptr.ram - mygba.jit.cache.ram) + 0x100);
+    mygba.jit.last_ptr.ram = mygba.jit.cache.ram;
+    mygba.jit.ptr.ram = mygba.jit.cache.ram;
+    mygba.jit.ram_block.tag_top = 0x0101;
+    if (mygba.jit.iwram_code.min != 0xFFFFFFFF) {
+        mygba.jit.iwram_code.min &= 0x7FFF;
+        mygba.jit.iwram_code.max &= 0x7FFF;
+        memset(iwram + mygba.jit.iwram_code.min, 0, mygba.jit.iwram_code.max - mygba.jit.iwram_code.min);
     }
 
-    if (ewram_code_min != 0xFFFFFFFF) {
+    if (mygba.jit.ewram_code.min != 0xFFFFFFFF) {
         uint32_t ewram_code_min_page;
         uint32_t ewram_code_max_page;
         uint32_t ewram_code_min_offset;
         uint32_t ewram_code_max_offset;
         uint32_t i;
 
-        ewram_code_min &= 0x3FFFF;
-        ewram_code_max &= 0x3FFFF;
+        mygba.jit.ewram_code.min &= 0x3FFFF;
+        mygba.jit.ewram_code.max &= 0x3FFFF;
 
-        ewram_code_min_page = ewram_code_min >> 15;
-        ewram_code_max_page = ewram_code_max >> 15;
-        ewram_code_min_offset = ewram_code_min & 0x7FFF;
-        ewram_code_max_offset = ewram_code_max & 0x7FFF;
+        ewram_code_min_page = mygba.jit.ewram_code.min >> 15;
+        ewram_code_max_page = mygba.jit.ewram_code.max >> 15;
+        ewram_code_min_offset = mygba.jit.ewram_code.min & 0x7FFF;
+        ewram_code_max_offset = mygba.jit.ewram_code.max & 0x7FFF;
 
         if (ewram_code_min_page == ewram_code_max_page) {
             memset(ewram + (ewram_code_min_page * 0x10000) + ewram_code_min_offset, 0, ewram_code_max_offset - ewram_code_min_offset);
@@ -3201,28 +3137,28 @@ void flush_translation_cache_ram()
         }
     }
 
-    iwram_code_min = 0xFFFFFFFF;
-    iwram_code_max = 0xFFFFFFFF;
-    ewram_code_min = 0xFFFFFFFF;
-    ewram_code_max = 0xFFFFFFFF;
+    mygba.jit.iwram_code.min = 0xFFFFFFFF;
+    mygba.jit.iwram_code.max = 0xFFFFFFFF;
+    mygba.jit.ewram_code.min = 0xFFFFFFFF;
+    mygba.jit.ewram_code.max = 0xFFFFFFFF;
 }
 
 void flush_translation_cache_rom()
 {
-    invalidate_icache_region(rom_translation_cache, rom_translation_ptr - rom_translation_cache + 0x100);
-    last_rom_translation_ptr = rom_translation_cache;
+    invalidate_icache_region(mygba.jit.cache.rom, mygba.jit.ptr.rom - mygba.jit.cache.rom + 0x100);
+    mygba.jit.last_ptr.rom = mygba.jit.cache.rom;
 
-    rom_translation_ptr = rom_translation_cache;
-    memset(rom_branch_hash, 0, sizeof(rom_branch_hash));
+    mygba.jit.ptr.rom = mygba.jit.cache.rom;
+    memset(mygba.jit.rom_branch_hash, 0, sizeof(mygba.jit.rom_branch_hash));
 }
 
 void flush_translation_cache_bios()
 {
-    invalidate_icache_region(bios_translation_cache, bios_translation_ptr - bios_translation_cache + 0x100);
-    last_bios_translation_ptr = bios_translation_cache;
+    invalidate_icache_region(mygba.jit.cache.bios, mygba.jit.ptr.bios - mygba.jit.cache.bios + 0x100);
+    mygba.jit.last_ptr.bios = mygba.jit.cache.bios;
 
-    bios_block_tag_top = 0x0101;
-    bios_translation_ptr = bios_translation_cache;
+    mygba.jit.bios_block.tag_top = 0x0101;
+    mygba.jit.ptr.bios = mygba.jit.cache.bios;
     memset(bios_rom + 0x4000, 0, 0x4000);
 }
 
@@ -3231,14 +3167,45 @@ void flush_translation_cache_bios()
 void dump_translation_cache()
 {
     FILE *ram_cache = fopen(cache_dump_prefix "ram_cache.bin", "wb");
-    fwrite(ram_translation_cache, 1, ram_translation_ptr - ram_translation_cache, ram_cache);
+    fwrite(mygba.jit.cache.ram, 1, mygba.jit.ptr.ram - mygba.jit.cache.ram, ram_cache);
     fclose(ram_cache);
 
     FILE *rom_cache = fopen(cache_dump_prefix "rom_cache.bin", "wb");
-    fwrite(rom_translation_cache, 1, rom_translation_ptr - rom_translation_cache, rom_cache);
+    fwrite(mygba.jit.cache.rom, 1, mygba.jit.ptr.rom - mygba.jit.cache.rom, rom_cache);
     fclose(rom_cache);
 
     FILE *bios_cache = fopen(cache_dump_prefix "bios_cache.bin", "wb");
-    fwrite(bios_translation_cache, 1, bios_translation_ptr - bios_translation_cache, bios_cache);
+    fwrite(mygba.jit.cache.bios, 1, mygba.jit.ptr.bios - mygba.jit.cache.bios, bios_cache);
     fclose(bios_cache);
+}
+
+int init_jit(void)
+{
+    mygba.jit.ptr.rom = mygba.jit.cache.rom;
+    mygba.jit.ptr.ram = mygba.jit.cache.ram;
+    mygba.jit.ptr.bios = mygba.jit.cache.bios;
+    mygba.jit.last_ptr.rom = mygba.jit.cache.rom;
+    mygba.jit.last_ptr.ram = mygba.jit.cache.ram;
+    mygba.jit.last_ptr.bios = mygba.jit.cache.bios;
+
+    mygba.jit.ram_block.tag_top = 0x0101;
+    mygba.jit.bios_block.tag_top = 0x0101;
+
+    mygba.jit.iwram_code.min = 0xFFFFFFFF;
+    mygba.jit.iwram_code.max = 0xFFFFFFFF;
+    mygba.jit.ewram_code.min = 0xFFFFFFFF;
+    mygba.jit.ewram_code.max = 0xFFFFFFFF;
+
+    mygba.jit.cfg.idle_loop_target_pc = 0xFFFFFFFF;
+    mygba.jit.cfg.force_pc_update_target = 0xFFFFFFFF;
+    mygba.jit.cfg.gate_targets = 0;
+    mygba.jit.cfg.iwram_stack_optimize = 1;
+    mygba.jit.cfg.allow_smc_ram.u8 = 1;
+    mygba.jit.cfg.allow_smc_ram.u16 = 1;
+    mygba.jit.cfg.allow_smc_ram.u32 = 1;
+
+    mygba.jit.recursion_level = 0;
+    mygba.jit.flush_count = 0;
+
+    return 0;
 }

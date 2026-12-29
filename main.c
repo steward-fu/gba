@@ -59,6 +59,7 @@ int main(int argc, char *argv[])
     char bios[255] = { 0 };
     char fname[255] = { 0 };
 
+    init_jit();
     init_main();
     init_video();
     init_dma();

@@ -5,15 +5,38 @@
 
 #include <stdint.h>
 
-// System mode and user mode are represented as the same here
 #define ror(dest, value, shift) dest = ((value) >> shift) | ((value) << (32 - shift))
 
+#define ROM_TRANSLATION_CACHE_SIZE (1024 * 512 * 4 * 5)
+#define RAM_TRANSLATION_CACHE_SIZE (1024 * 384 * 2)
+#define BIOS_TRANSLATION_CACHE_SIZE (1024 * 128 * 2)
+#define TRANSLATION_CACHE_LIMIT_THRESHOLD (1024 * 32)
 
-typedef enum { MODE_USER, MODE_IRQ, MODE_FIQ, MODE_SUPERVISOR, MODE_ABORT, MODE_UNDEFINED, MODE_INVALID } cpu_mode_type;
+#define MAX_TRANSLATION_GATES 8
+#define ROM_BRANCH_HASH_SIZE (1024 * 64)
 
-typedef enum { CPU_ALERT_NONE, CPU_ALERT_HALT, CPU_ALERT_SMC, CPU_ALERT_IRQ } cpu_alert_type;
+typedef enum {
+    MODE_USER,
+    MODE_IRQ,
+    MODE_FIQ,
+    MODE_SUPERVISOR,
+    MODE_ABORT,
+    MODE_UNDEFINED,
+    MODE_INVALID
+} cpu_mode_type;
 
-typedef enum { CPU_ACTIVE, CPU_HALT, CPU_STOP } cpu_halt_type;
+typedef enum {
+    CPU_ALERT_NONE,
+    CPU_ALERT_HALT,
+    CPU_ALERT_SMC,
+    CPU_ALERT_IRQ
+} cpu_alert_type;
+
+typedef enum {
+    CPU_ACTIVE,
+    CPU_HALT,
+    CPU_STOP
+} cpu_halt_type;
 
 typedef enum {
     IRQ_NONE = 0x0000,
@@ -50,31 +73,73 @@ typedef enum {
     CHANGED_PC_STATUS = 31
 } ext_reg_numbers;
 
-typedef enum { STEP, PC_BREAKPOINT, VCOUNT_BREAKPOINT, Z_BREAKPOINT, COUNTDOWN_BREAKPOINT, COUNTDOWN_BREAKPOINT_B, COUNTDOWN_BREAKPOINT_C, STEP_RUN, RUN } debug_state;
+typedef enum {
+    STEP,
+    PC_BREAKPOINT,
+    VCOUNT_BREAKPOINT,
+    Z_BREAKPOINT,
+    COUNTDOWN_BREAKPOINT,
+    COUNTDOWN_BREAKPOINT_B,
+    COUNTDOWN_BREAKPOINT_C,
+    STEP_RUN,
+    RUN
+} debug_state;
 
-typedef enum { TRANSLATION_REGION_RAM, TRANSLATION_REGION_ROM, TRANSLATION_REGION_BIOS } translation_region_type;
+typedef enum {
+    TRANSLATION_REGION_RAM,
+    TRANSLATION_REGION_ROM,
+    TRANSLATION_REGION_BIOS
+} translation_region_type;
 
-// extern debug_state current_debug_state;
-extern uint32_t instruction_count;
-extern uint32_t last_instruction;
+typedef struct {
+    struct {
+        struct {
+            uint32_t u8[16];
+            uint32_t s8[16];
+            uint32_t u16[16];
+            uint32_t s16[16];
+            uint32_t u32[16];
+        } read;
+
+        struct {
+            uint32_t u8[16];
+            uint32_t u16[16];
+            uint32_t u32[16];
+        } write;
+    } region;
+
+    struct {
+        uint32_t u8;
+        uint32_t s8;
+        uint32_t u16;
+        uint32_t s16;
+        uint32_t u32;
+    } read;
+
+    struct {
+        uint32_t u8;
+        uint32_t u16;
+        uint32_t u32;
+    } write;
+} mycpu_t;
 
 void execute_arm(uint32_t cycles);
 void raise_interrupt(irq_type irq_raised);
 void set_cpu_mode(cpu_mode_type new_mode);
-
-void debug_on();
-void debug_off(debug_state new_debug_state);
 
 uint32_t execute_load_u8(uint32_t address);
 uint32_t execute_load_u16(uint32_t address);
 uint32_t execute_load_u32(uint32_t address);
 uint32_t execute_load_s8(uint32_t address);
 uint32_t execute_load_s16(uint32_t address);
+
 void execute_store_u8(uint32_t address, uint32_t source);
 void execute_store_u16(uint32_t address, uint32_t source);
 void execute_store_u32(uint32_t address, uint32_t source);
+
 uint32_t execute_arm_translate(uint32_t cycles);
-void init_translater();
+
+void init_translater(void);
 void cpu_write_mem_savestate(FILE *savestate_file);
 void cpu_read_savestate(FILE *savestate_file);
 
@@ -83,68 +148,13 @@ uint8_t *block_lookup_address_thumb(uint32_t pc);
 int32_t translate_block_arm(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 int32_t translate_block_thumb(uint32_t pc, translation_region_type translation_region, uint32_t smc_enable);
 
-#define ROM_TRANSLATION_CACHE_SIZE (1024 * 512 * 4 * 5)
-#define RAM_TRANSLATION_CACHE_SIZE (1024 * 384 * 2)
-#define BIOS_TRANSLATION_CACHE_SIZE (1024 * 128 * 2)
-#define TRANSLATION_CACHE_LIMIT_THRESHOLD (1024 * 32)
+void flush_translation_cache_rom(void);
+void flush_translation_cache_ram(void);
+void flush_translation_cache_bios(void);
+void dump_translation_cache(void);
 
-extern uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
-extern uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
-extern uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
-extern uint8_t *rom_translation_ptr;
-extern uint8_t *ram_translation_ptr;
-extern uint8_t *bios_translation_ptr;
-
-#define MAX_TRANSLATION_GATES 8
-
-extern uint32_t idle_loop_target_pc;
-extern uint32_t force_pc_update_target;
-extern uint32_t iwram_stack_optimize;
-extern uint32_t allow_smc_ram_u8;
-extern uint32_t allow_smc_ram_u16;
-extern uint32_t allow_smc_ram_u32;
-extern uint32_t direct_map_vram;
-extern uint32_t translation_gate_targets;
-extern uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
-
-extern uint32_t in_interrupt;
-
-#define ROM_BRANCH_HASH_SIZE (1024 * 64)
-
-/* EDIT: Shouldn't this be extern ?! */
-extern uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
-
-void flush_translation_cache_rom();
-void flush_translation_cache_ram();
-void flush_translation_cache_bios();
-void dump_translation_cache();
-
-extern uint32_t reg_mode[7][7];
-extern uint32_t spsr[6];
-
-extern uint32_t cpu_modes[32];
-extern const uint32_t psr_masks[16];
-
-// extern uint32_t breakpoint_value;
-
-extern uint32_t memory_region_access_read_u8[16];
-extern uint32_t memory_region_access_read_s8[16];
-extern uint32_t memory_region_access_read_u16[16];
-extern uint32_t memory_region_access_read_s16[16];
-extern uint32_t memory_region_access_read_u32[16];
-extern uint32_t memory_region_access_write_u8[16];
-extern uint32_t memory_region_access_write_u16[16];
-extern uint32_t memory_region_access_write_u32[16];
-extern uint32_t memory_reads_u8;
-extern uint32_t memory_reads_s8;
-extern uint32_t memory_reads_u16;
-extern uint32_t memory_reads_s16;
-extern uint32_t memory_reads_u32;
-extern uint32_t memory_writes_u8;
-extern uint32_t memory_writes_u16;
-extern uint32_t memory_writes_u32;
-
-void init_cpu();
-void move_reg();
+void init_cpu(void);
+void move_reg(uint32_t *new_reg);
 
 #endif
+

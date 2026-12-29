@@ -1,3 +1,5 @@
+@ SPDX-License-Identifier: GPL-2.0-or-later
+
     .align 2
     .fpu neon
     .global expand_blend
@@ -183,3 +185,4 @@ expand_blend:
 
 9:
   ldmia sp!, { r4, r5, r6, r7, r8, r9, r10, r11, pc }
+

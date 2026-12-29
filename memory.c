@@ -24,7 +24,7 @@
 #include "cheat.h"
 
 extern mysnd_t mysnd;
-
+extern uint32_t instruction_count;
 extern uint32_t cpu_ticks;
 extern uint32_t execute_cycles;
 //extern frameskip_type current_frameskip_type;

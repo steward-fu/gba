@@ -1,61 +1,47 @@
-/*
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
 
+#include <time.h>
 #include <stdio.h>
-#include <stdlib.h>
 #include <stdint.h>
-#include <wchar.h>
-#include <libgen.h>
+#include <stdlib.h>
 #include <string.h>
-#include <dlfcn.h>
-#include <fcntl.h>
 #include <unistd.h>
-#include <dirent.h>
-#include <pthread.h>
+#include <stdarg.h>
 #include <sys/time.h>
-#include <linux/input.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <sys/syscall.h>
 
 #include "cpu.h"
-#include "memory.h"
+#include "main.h"
+#include "menu.h"
+#include "timer.h"
 #include "video.h"
 #include "input.h"
 #include "sound.h"
-#include "main.h"
-#include "menu.h"
-#include "zip.h"
 #include "cheat.h"
+#include "memory.h"
 
 cheat_type cheats[MAX_CHEATS];
 uint32_t num_cheats;
 
 void decrypt_gsa_code(uint32_t *address_ptr, uint32_t *value_ptr, cheat_variant_enum cheat_variant)
 {
-    uint32_t i;
+    uint32_t i = 0;
     uint32_t address = *address_ptr;
     uint32_t value = *value_ptr;
     uint32_t r = 0xc6ef3720;
 
     uint32_t seeds_v1[4] = { 0x09f4fbbd, 0x9681884a, 0x352027e9, 0xf3dee5a7 };
     uint32_t seeds_v3[4] = { 0x7aa9648f, 0x7fae6994, 0xc0efaad5, 0x42712c57 };
-    uint32_t *seeds;
+    uint32_t *seeds = NULL;
 
-    if (cheat_variant == CHEAT_TYPE_GAMESHARK_V1)
+    if (cheat_variant == CHEAT_TYPE_GAMESHARK_V1) {
         seeds = seeds_v1;
-    else
+    }
+    else {
         seeds = seeds_v3;
+    }
 
     for (i = 0; i < 32; i++) {
         value -= ((address << 4) + seeds[2]) ^ (address + r) ^ ((address >> 5) + seeds[3]);
@@ -67,24 +53,23 @@ void decrypt_gsa_code(uint32_t *address_ptr, uint32_t *value_ptr, cheat_variant_
     *value_ptr = value;
 }
 
-void add_cheats(char *cheats_filename)
+void add_cheats(char *fname)
 {
-    FILE *cheats_file;
-    char current_line[256];
-    char *name_ptr;
-    uint32_t *cheat_code_ptr;
-    uint32_t address, value;
-    uint32_t num_cheat_lines;
-    uint32_t cheat_name_length;
-    cheat_variant_enum current_cheat_variant;
+    FILE *cheats_file = NULL;
+    char current_line[255] = { 0 };
+    char *name_ptr = NULL;
+    uint32_t *cheat_code_ptr = NULL;
+    uint32_t address = 0;
+    uint32_t value = 0;
+    uint32_t num_cheat_lines = 0;
+    uint32_t cheat_name_length = 0;
+    cheat_variant_enum current_cheat_variant = { 0 };
 
     num_cheats = 0;
-
-    cheats_file = fopen(cheats_filename, "rb");
+    cheats_file = fopen(fname, "rb");
 
     if (cheats_file) {
-        while (fgets(current_line, 256, cheats_file)) {
-            // Get the header line first
+        while (fgets(current_line, 255, cheats_file)) {
             name_ptr = strchr(current_line, ' ');
             if (name_ptr) {
                 *name_ptr = 0;
@@ -94,9 +79,7 @@ void add_cheats(char *cheats_filename)
             if (!strcasecmp(current_line, "gameshark_v1") || !strcasecmp(current_line, "gameshark_v2") || !strcasecmp(current_line, "PAR_v1") || !strcasecmp(current_line, "PAR_v2")) {
                 current_cheat_variant = CHEAT_TYPE_GAMESHARK_V1;
             }
-            else
-
-                if (!strcasecmp(current_line, "gameshark_v3") || !strcasecmp(current_line, "PAR_v3")) {
+            else if (!strcasecmp(current_line, "gameshark_v3") || !strcasecmp(current_line, "PAR_v3")) {
                 current_cheat_variant = CHEAT_TYPE_GAMESHARK_V3;
             }
             else {
@@ -120,9 +103,10 @@ void add_cheats(char *cheats_filename)
                 cheat_code_ptr = cheats[num_cheats].cheat_codes;
                 num_cheat_lines = 0;
 
-                while (fgets(current_line, 256, cheats_file)) {
-                    if (strlen(current_line) < 3)
+                while (fgets(current_line, 255, cheats_file)) {
+                    if (strlen(current_line) < 3) {
                         break;
+                    }
 
                     sscanf(current_line, "%08x %08x", &address, &value);
 
@@ -149,15 +133,15 @@ void process_cheat_gs1(cheat_type *cheat)
 {
     uint32_t cheat_opcode;
     uint32_t *code_ptr = cheat->cheat_codes;
-    uint32_t address, value;
-    uint32_t i;
+    uint32_t address = 0;
+    uint32_t value = 0;
+    uint32_t i = 0;
 
     for (i = 0; i < cheat->num_cheat_lines; i++) {
         address = code_ptr[0];
         value = code_ptr[1];
 
         code_ptr += 2;
-
         cheat_opcode = address >> 28;
         address &= 0xFFFFFFF;
 
@@ -223,21 +207,19 @@ void process_cheat_gs1(cheat_type *cheat)
     }
 }
 
-// These are especially incomplete.
-
 void process_cheat_gs3(cheat_type *cheat)
 {
-    uint32_t cheat_opcode;
+    uint32_t cheat_opcode = 0;
     uint32_t *code_ptr = cheat->cheat_codes;
-    uint32_t address, value;
-    uint32_t i;
+    uint32_t address = 0;
+    uint32_t value = 0;
+    uint32_t i = 0;
 
     for (i = 0; i < cheat->num_cheat_lines; i++) {
         address = code_ptr[0];
         value = code_ptr[1];
 
         code_ptr += 2;
-
         cheat_opcode = address >> 28;
         address &= 0xFFFFFFF;
 
@@ -249,10 +231,9 @@ void process_cheat_gs3(cheat_type *cheat)
             switch (cheat_opcode) {
             case 0x0: {
                 uint32_t iterations = value >> 24;
-                uint32_t i2;
+                uint32_t i2 = 0;
 
-                value &= 0xFF;
-
+                value &= 0xff;
                 for (i2 = 0; i2 <= iterations; i2++, address++) {
                     write_memory8(address, value);
                 }
@@ -261,7 +242,7 @@ void process_cheat_gs3(cheat_type *cheat)
 
             case 0x2: {
                 uint32_t iterations = value >> 16;
-                uint32_t i2;
+                uint32_t i2 = 0;
 
                 value &= 0xFFFF;
 
@@ -339,24 +320,25 @@ void process_cheat_gs3(cheat_type *cheat)
     }
 }
 
-void process_cheats()
+int process_cheats(void)
 {
-    uint32_t i;
+    for (int i = 0; i < num_cheats; i++) {
+        if (cheats[i].cheat_active == 0) {
+            continue;
+        }
 
-    for (i = 0; i < num_cheats; i++) {
-        if (cheats[i].cheat_active) {
-            switch (cheats[i].cheat_variant) {
-            case CHEAT_TYPE_GAMESHARK_V1:
-                process_cheat_gs1(cheats + i);
-                break;
-
-            case CHEAT_TYPE_GAMESHARK_V3:
-                process_cheat_gs3(cheats + i);
-                break;
-
-            default:
-                break;
-            }
+        switch (cheats[i].cheat_variant) {
+        case CHEAT_TYPE_GAMESHARK_V1:
+            process_cheat_gs1(cheats + i);
+            break;
+        case CHEAT_TYPE_GAMESHARK_V3:
+            process_cheat_gs3(cheats + i);
+            break;
+        default:
+            break;
         }
     }
+
+    return 0;
 }
+

@@ -3,6 +3,7 @@
 #ifndef __MAIN_H__
 #define __MAIN_H__
 
+#include "cpu.h"
 #include "sound.h"
 #include "memory.h"
 
@@ -31,6 +32,7 @@ typedef struct {
     uint32_t exe_cycles;
     uint32_t cpu_ticks;
 
+    mycpu_t cpu;
     mymem_t mem;
 } mygba_t;
 

@@ -1,51 +1,53 @@
-.align 2
+@ SPDX-License-Identifier: GPL-2.0-or-later
+   
+    .align 2
 
-.global arm_update_gba_arm
-.global arm_update_gba_thumb
-.global arm_update_gba_idle_arm
-.global arm_update_gba_idle_thumb
+    .global arm_update_gba_arm
+    .global arm_update_gba_thumb
+    .global arm_update_gba_idle_arm
+    .global arm_update_gba_idle_thumb
 
-.global arm_indirect_branch_arm
-.global arm_indirect_branch_thumb
-.global arm_indirect_branch_dual_arm
-.global arm_indirect_branch_dual_thumb
+    .global arm_indirect_branch_arm
+    .global arm_indirect_branch_thumb
+    .global arm_indirect_branch_dual_arm
+    .global arm_indirect_branch_dual_thumb
 
-.global execute_arm_translate
+    .global execute_arm_translate
 
-.global execute_store_u8
-.global execute_store_u16
-.global execute_store_u32
-.global execute_store_u32_safe
+    .global execute_store_u8
+    .global execute_store_u16
+    .global execute_store_u32
+    .global execute_store_u32_safe
 
-.global execute_load_u8
-.global execute_load_s8
-.global execute_load_u16
-.global execute_load_s16
-.global execute_load_u32
+    .global execute_load_u8
+    .global execute_load_s8
+    .global execute_load_u16
+    .global execute_load_s16
+    .global execute_load_u32
 
-.global execute_store_cpsr
-.global execute_read_spsr
-.global execute_store_spsr
-.global execute_spsr_restore
+    .global execute_store_cpsr
+    .global execute_read_spsr
+    .global execute_store_spsr
+    .global execute_spsr_restore
 
-.global execute_swi_arm
-.global execute_swi_thumb
+    .global execute_swi_arm
+    .global execute_swi_thumb
 
-.global execute_patch_bios_read
-.global execute_patch_bios_protect
+    .global execute_patch_bios_read
+    .global execute_patch_bios_protect
 
-.global execute_bios_ptr_protected
-.global execute_bios_rom_ptr
+    .global execute_bios_ptr_protected
+    .global execute_bios_rom_ptr
 
 
-.global step_debug_arm
+    .global step_debug_arm
 
-.global invalidate_icache_region
-.global invalidate_cache_region
+    .global invalidate_icache_region
+    .global invalidate_cache_region
 
-.global memory_map_read
-.global memory_map_write
-.global reg
+    .global memory_map_read
+    .global memory_map_write
+    .global reg
 
 #define REG_BASE_OFFSET   1024
 

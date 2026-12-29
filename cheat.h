@@ -1,38 +1,28 @@
-/* gameplaySP
- *
- * Copyright (C) 2006 Exophase <exophase@gmail.com>
- *
- * This program is free software; you can redistribute it and/or
- * modify it under the terms of the GNU General Public License as
- * published by the Free Software Foundation; either version 2 of
- * the License, or (at your option) any later version.
- *
- * This program is distributed in the hope that it will be useful,
- * but WITHOUT ANY WARRANTY; without even the implied warranty of
- * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
- * General Public License for more details.
- *
- * You should have received a copy of the GNU General Public License
- * along with this program; if not, write to the Free Software
- * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
- */
+// SPDX-License-Identifier: GPL-2.0-or-later
+
+#ifndef __CHEAT_H__
+#define __CHEAT_H__
 
 #define CHEAT_NAME_LENGTH 17
 
-typedef enum { CHEAT_TYPE_GAMESHARK_V1, CHEAT_TYPE_GAMESHARK_V3, CHEAT_TYPE_INVALID } cheat_variant_enum;
+typedef enum {
+    CHEAT_TYPE_GAMESHARK_V1,
+    CHEAT_TYPE_GAMESHARK_V3,
+    CHEAT_TYPE_INVALID
+} cheat_variant_enum;
 
 typedef struct {
     char cheat_name[CHEAT_NAME_LENGTH];
     uint32_t cheat_active;
-    uint32_t cheat_codes[256];
+    uint32_t cheat_codes[255];
     uint32_t num_cheat_lines;
     cheat_variant_enum cheat_variant;
 } cheat_type;
 
-void process_cheats();
-void add_cheats(char *cheats_filename);
+void add_cheats(char *fname);
+int process_cheats(void);
 
 #define MAX_CHEATS 16
 
-extern cheat_type cheats[MAX_CHEATS];
-extern uint32_t num_cheats;
+#endif
+

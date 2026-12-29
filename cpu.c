@@ -18,33 +18,40 @@
 #include "zip.h"
 #include "cheat.h"
 
+extern mygba_t mygba;
 
+extern uint32_t instruction_count;
+extern uint32_t last_instruction;
+extern uint32_t *rom_branch_hash[ROM_BRANCH_HASH_SIZE];
+extern uint32_t reg_mode[7][7];
+extern uint32_t spsr[6];
+extern uint32_t cpu_modes[32];
+extern const uint32_t psr_masks[16];
+extern uint32_t idle_loop_target_pc;
+extern uint32_t force_pc_update_target;
+extern uint32_t iwram_stack_optimize;
+extern uint32_t allow_smc_ram_u8;
+extern uint32_t allow_smc_ram_u16;
+extern uint32_t allow_smc_ram_u32;
+extern uint32_t direct_map_vram;
+extern uint32_t translation_gate_targets;
+extern uint32_t translation_gate_target_pc[MAX_TRANSLATION_GATES];
+extern uint32_t in_interrupt;
+extern uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
+extern uint8_t ram_translation_cache[RAM_TRANSLATION_CACHE_SIZE];
+extern uint8_t bios_translation_cache[BIOS_TRANSLATION_CACHE_SIZE];
+extern uint8_t *rom_translation_ptr;
+extern uint8_t *ram_translation_ptr;
+extern uint8_t *bios_translation_ptr;
 extern uint32_t cpu_ticks;
 extern uint32_t execute_cycles;
-//extern frameskip_type current_frameskip_type;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
 extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
 extern char main_path[255];
 extern uint32_t clock_speed;
-
-uint32_t memory_region_access_read_u8[16];
-uint32_t memory_region_access_read_s8[16];
-uint32_t memory_region_access_read_u16[16];
-uint32_t memory_region_access_read_s16[16];
-uint32_t memory_region_access_read_u32[16];
-uint32_t memory_region_access_write_u8[16];
-uint32_t memory_region_access_write_u16[16];
-uint32_t memory_region_access_write_u32[16];
-uint32_t memory_reads_u8;
-uint32_t memory_reads_s8;
-uint32_t memory_reads_u16;
-uint32_t memory_reads_s16;
-uint32_t memory_reads_u32;
-uint32_t memory_writes_u8;
-uint32_t memory_writes_u16;
-uint32_t memory_writes_u32;
+extern mygba_t mygba;
 
 const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4,
                                  3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 2, 3, 3, 4, 3, 4, 4, 5,
@@ -52,95 +59,9 @@ const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
                                  4, 5, 5, 6, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
                                  3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8 };
 
-#ifdef REGISTER_USAGE_ANALYZE
-
-u64 instructions_total = 0;
-
-u64 arm_reg_freq[16];
-u64 arm_reg_access_total = 0;
-u64 arm_instructions_total = 0;
-
-u64 thumb_reg_freq[16];
-u64 thumb_reg_access_total = 0;
-u64 thumb_instructions_total = 0;
-
-// mla/long mla's addition operand are not counted yet.
-
-#define using_register(instruction_set, register, type)                                                                                                                                                \
-    instruction_set##_reg_freq[register]++;                                                                                                                                                            \
-    instruction_set##_reg_access_total++
-
-#define using_register_list(instruction_set, rlist, count)                                                                                                                                             \
-    {                                                                                                                                                                                                  \
-        uint32_t i;                                                                                                                                                                                    \
-        for (i = 0; i < count; i++) {                                                                                                                                                                  \
-            if ((reg_list >> i) & 0x01) {                                                                                                                                                              \
-                using_register(instruction_set, i, memory_target);                                                                                                                                     \
-            }                                                                                                                                                                                          \
-        }                                                                                                                                                                                              \
-    }
-
-#define using_instruction(instruction_set)                                                                                                                                                             \
-    instruction_set##_instructions_total++;                                                                                                                                                            \
-    instructions_total++
-
-int sort_tagged_element(const void *_a, const void *_b)
-{
-    const u64 *a = _a;
-    const u64 *b = _b;
-
-    return (int)(b[1] - a[1]);
-}
-
-void print_register_usage()
-{
-    uint32_t i;
-    u64 arm_reg_freq_tagged[32];
-    u64 thumb_reg_freq_tagged[32];
-    double percent;
-    double percent_total = 0.0;
-
-    for (i = 0; i < 16; i++) {
-        arm_reg_freq_tagged[i * 2] = i;
-        arm_reg_freq_tagged[(i * 2) + 1] = arm_reg_freq[i];
-        thumb_reg_freq_tagged[i * 2] = i;
-        thumb_reg_freq_tagged[(i * 2) + 1] = thumb_reg_freq[i];
-    }
-
-    qsort(arm_reg_freq_tagged, 16, sizeof(u64) * 2, sort_tagged_element);
-    qsort(thumb_reg_freq_tagged, 16, sizeof(u64) * 2, sort_tagged_element);
-
-    printf("ARM register usage (%lf%% ARM instructions):\n", (arm_instructions_total * 100.0) / instructions_total);
-    for (i = 0; i < 16; i++) {
-        percent = (arm_reg_freq_tagged[(i * 2) + 1] * 100.0) / arm_reg_access_total;
-        percent_total += percent;
-        printf("r%02d: %lf%% (-- %lf%%)\n", (uint32_t)arm_reg_freq_tagged[(i * 2)], percent, percent_total);
-    }
-
-    percent_total = 0.0;
-
-    printf("\nThumb register usage (%lf%% Thumb instructions):\n", (thumb_instructions_total * 100.0) / instructions_total);
-    for (i = 0; i < 16; i++) {
-        percent = (thumb_reg_freq_tagged[(i * 2) + 1] * 100.0) / thumb_reg_access_total;
-        percent_total += percent;
-        printf("r%02d: %lf%% (-- %lf%%)\n", (uint32_t)thumb_reg_freq_tagged[(i * 2)], percent, percent_total);
-    }
-
-    memset(arm_reg_freq, 0, sizeof(u64) * 16);
-    memset(thumb_reg_freq, 0, sizeof(u64) * 16);
-    arm_reg_access_total = 0;
-    thumb_reg_access_total = 0;
-}
-
-#else
-
 #define using_register(instruction_set, register, type)
-
 #define using_register_list(instruction_set, rlist, count)
-
 #define using_instruction(instruction_set)
-
-#endif
 
 #define arm_decode_data_proc_reg()                                                                                                                                                                     \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
@@ -850,8 +771,8 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint32_t _address = address;                                                                                                                                                                   \
                                                                                                                                                                                                        \
         if (_address < 0x10000000) {                                                                                                                                                                   \
-            memory_region_access_read_##name[_address >> 24]++;                                                                                                                                        \
-            memory_reads_##name++;                                                                                                                                                                     \
+            mygba.cpu.region.read.name[_address >> 24]++;                                                                                                                                              \
+            mygba.cpu.read.name++;                                                                                                                                                                     \
         }                                                                                                                                                                                              \
         if (((_address >> 24) == 0) && (pc >= 0x4000)) {                                                                                                                                               \
             dest = *((type *)((uint8_t *)&bios_read_protect + (_address & 0x03)));                                                                                                                     \
@@ -871,8 +792,8 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint8_t *map;                                                                                                                                                                                  \
         uint32_t _address = address;                                                                                                                                                                   \
         if (_address < 0x10000000) {                                                                                                                                                                   \
-            memory_region_access_read_s16[_address >> 24]++;                                                                                                                                           \
-            memory_reads_s16++;                                                                                                                                                                        \
+            mygba.cpu.region.read.s16[_address >> 24]++;                                                                                                                                               \
+            mygba.cpu.read.s16++;                                                                                                                                                                      \
         }                                                                                                                                                                                              \
         if (((_address & aligned_address_mask16) == 0) && (map = memory_map_read[_address >> 15])) {                                                                                                   \
             dest = *((int16_t *)((uint8_t *)map + (_address & 0x7FFF)));                                                                                                                               \
@@ -887,8 +808,8 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint8_t *map;                                                                                                                                                                                  \
         uint32_t _address = (address) & ~(aligned_address_mask##size & 0x03);                                                                                                                          \
         if (_address < 0x10000000) {                                                                                                                                                                   \
-            memory_region_access_write_##name[_address >> 24]++;                                                                                                                                       \
-            memory_writes_##name++;                                                                                                                                                                    \
+            mygba.cpu.region.write.name[_address >> 24]++;                                                                                                                                             \
+            mygba.cpu.write.name++;                                                                                                                                                                    \
         }                                                                                                                                                                                              \
                                                                                                                                                                                                        \
         if (((_address & aligned_address_mask##size) == 0) && (map = memory_map_write[_address >> 15])) {                                                                                              \
@@ -906,8 +827,8 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint32_t _address = address;                                                                                                                                                                   \
         uint8_t *map = memory_map_read[_address >> 15];                                                                                                                                                \
         if (_address < 0x10000000) {                                                                                                                                                                   \
-            memory_region_access_read_u32[_address >> 24]++;                                                                                                                                           \
-            memory_reads_u32++;                                                                                                                                                                        \
+            mygba.cpu.region.read.u32[_address >> 24]++;                                                                                                                                               \
+            mygba.cpu.read.u32++;                                                                                                                                                                      \
         }                                                                                                                                                                                              \
         if (map) {                                                                                                                                                                                     \
             dest = address32(map, _address & 0x7FFF);                                                                                                                                                  \
@@ -922,8 +843,8 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint32_t _address = address;                                                                                                                                                                   \
         uint8_t *map = memory_map_write[_address >> 15];                                                                                                                                               \
         if (_address < 0x10000000) {                                                                                                                                                                   \
-            memory_region_access_write_u32[_address >> 24]++;                                                                                                                                          \
-            memory_writes_u32++;                                                                                                                                                                       \
+            mygba.cpu.region.write.u32[_address >> 24]++;                                                                                                                                              \
+            mygba.cpu.write.u32++;                                                                                                                                                                     \
         }                                                                                                                                                                                              \
         if (map) {                                                                                                                                                                                     \
             address32(map, _address & 0x7FFF) = value;                                                                                                                                                 \
@@ -3852,3 +3773,4 @@ void cpu_write_mem_savestate(FILE *savestate_file)
     memcpy(write_mem_ptr, reg_mode, sizeof(reg_mode));
     write_mem_ptr += sizeof(reg_mode);
 }
+

@@ -23,6 +23,7 @@ LIBS   += -lSDL_image
 
 VPATH   = .
 OBJS    = main.o \
+		 jit.o \
 		 zip.o \
 		 cpu.o \
 		 menu.o \
@@ -33,8 +34,7 @@ OBJS    = main.o \
 		 sound.o \
          cheat.o \
 		 memory.o \
-		 arm_stub.o \
-		 jit.o
+		 arm_stub.o
 
 all: $(BIN)
 

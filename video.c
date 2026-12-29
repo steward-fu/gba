@@ -26,8 +26,7 @@
 #include "cheat.h"
 #include "memory.h"
 
-extern mymem_t mymem;
-
+extern mygba_t mygba;
 myvideo_t myvideo = { 0 };
 
 void expand_blend(uint32_t *screen_src_ptr, uint16_t *screen_dest_ptr, uint32_t start, uint32_t end);
@@ -956,8 +955,8 @@ render_scanline_text_builder(transparent, alpha);
                                                                                                                                                                                                        \
         dx = (int16_t)io_registers[REG_BG2PA + layer_offset];                                                                                                                                          \
         dy = (int16_t)io_registers[REG_BG2PC + layer_offset];                                                                                                                                          \
-        source_x = mymem.affine.x[layer - 2] + (start * dx);                                                                                                                                       \
-        source_y = mymem.affine.y[layer - 2] + (start * dy);                                                                                                                                       \
+        source_x = mygba.mem.affine.x[layer - 2] + (start * dx);                                                                                                                                       \
+        source_y = mygba.mem.affine.y[layer - 2] + (start * dy);                                                                                                                                       \
                                                                                                                                                                                                        \
         end -= start;                                                                                                                                                                                  \
                                                                                                                                                                                                        \
@@ -1116,8 +1115,8 @@ render_scanline_affine_builder(transparent, alpha);
                                                                                                                                                                                                        \
         end -= start;                                                                                                                                                                                  \
                                                                                                                                                                                                        \
-        source_x = mymem.affine.x[0] + (start * dx);                                                                                                                                               \
-        source_y = mymem.affine.y[0] + (start * dy);                                                                                                                                               \
+        source_x = mygba.mem.affine.x[0] + (start * dx);                                                                                                                                               \
+        source_y = mygba.mem.affine.y[0] + (start * dy);                                                                                                                                               \
                                                                                                                                                                                                        \
         if (dy == 0) {                                                                                                                                                                                 \
             bitmap_render_scale(type, alpha_op, width, height);                                                                                                                                        \
@@ -2499,10 +2498,10 @@ int update_scanline(void)
         }
     }
 
-    mymem.affine.x[0] += (int16_t)io_registers[REG_BG2PB];
-    mymem.affine.y[0] += (int16_t)io_registers[REG_BG2PD];
-    mymem.affine.x[1] += (int16_t)io_registers[REG_BG3PB];
-    mymem.affine.y[1] += (int16_t)io_registers[REG_BG3PD];
+    mygba.mem.affine.x[0] += (int16_t)io_registers[REG_BG2PB];
+    mygba.mem.affine.y[0] += (int16_t)io_registers[REG_BG2PD];
+    mygba.mem.affine.x[1] += (int16_t)io_registers[REG_BG3PB];
+    mygba.mem.affine.y[1] += (int16_t)io_registers[REG_BG3PD];
 
     return 0;
 }

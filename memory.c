@@ -23,6 +23,9 @@
 #include "timer.h"
 #include "cheat.h"
 
+extern uint32_t spsr[6];
+extern uint32_t reg_mode[7][7];
+
 extern mygba_t mygba;
 extern uint32_t instruction_count;
 extern uint32_t cpu_ticks;
@@ -45,12 +48,14 @@ uint32_t cycle_dma16_words;
 uint32_t cycle_dma32_words;
 uint32_t flush_ram_count;
 
-mymem_t mymem = { 0 };
-
 extern int8_t square_pattern_duty[4][8];
 extern uint32_t gbc_sound_master_volume_table[4];
 extern uint32_t gbc_sound_channel_volume_table[8];
 extern uint32_t gbc_sound_envelope_volume_table[16];
+
+uint8_t savestate_write_buffer[506947];
+uint8_t *write_mem_ptr;
+
 
 // This table is configured for sequential access on system defaults
 
@@ -546,28 +551,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x28:
         access_register8_low(0x28);
         access_register16_low(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x29:
         access_register8_high(0x28);
         access_register16_low(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register8_low(0x2A);
         access_register16_high(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2B:
         access_register8_high(0x2A);
         access_register16_high(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
@@ -575,28 +580,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x2C:
         access_register8_low(0x2C);
         access_register16_low(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2D:
         access_register8_high(0x2C);
         access_register16_low(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register8_low(0x2E);
         access_register16_high(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2F:
         access_register8_high(0x2E);
         access_register16_high(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -604,28 +609,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x38:
         access_register8_low(0x38);
         access_register16_low(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x39:
         access_register8_high(0x38);
         access_register16_low(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register8_low(0x3A);
         access_register16_high(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3B:
         access_register8_high(0x3A);
         access_register16_high(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
@@ -633,28 +638,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x3C:
         access_register8_low(0x3C);
         access_register16_low(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3D:
         access_register8_high(0x3C);
         access_register16_low(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register8_low(0x3E);
         access_register16_high(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3F:
         access_register8_high(0x3E);
         access_register16_high(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -945,26 +950,26 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
     // BG2 reference X
     case 0x28:
         access_register16_low(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register16_high(0x28);
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
         access_register16_low(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register16_high(0x2C);
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -972,26 +977,26 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 
     case 0x38:
         access_register16_low(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register16_high(0x38);
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
         access_register16_low(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register16_high(0x3C);
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -1162,25 +1167,25 @@ cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
     switch (address) {
     // BG2 reference X
     case 0x28:
-        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
-        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     // BG3 reference X
     case 0x38:
-        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
-        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
+        mygba.mem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -2808,21 +2813,121 @@ void bios_region_read_allow() { memory_map_read[0] = bios_rom; }
 
 void bios_region_read_protect() { memory_map_read[0] = NULL; }
 
-void load_state(char *savestate_filename)
+void save_state(char *fname, uint16_t *screen_capture)
 {
-    FILE *savestate_file = fopen(savestate_filename, "rb");
-    if (savestate_file) {
-        char current_gamepak_filename[512];
-        uint32_t i;
-        uint32_t current_color;
+    FILE *f = fopen(fname, "wb");
 
-        fseek(savestate_file, (240 * 160 * 2) + sizeof(time_t), SEEK_SET);
+    if (f) {
+        uint32_t i = 0;
 
-        strcpy(current_gamepak_filename, gamepak_filename);
+        // mygba without home and jit
+        fwrite(&mygba.video_cnt, 1, sizeof(mygba.video_cnt), f);
+        fwrite(&mygba.exe_cycles, 1, sizeof(mygba.exe_cycles), f);
+        fwrite(&mygba.cpu_ticks, 1, sizeof(mygba.cpu_ticks), f);
+        fwrite(&mygba.cpu, 1, sizeof(mygba.cpu), f);
+        fwrite(&mygba.mem, 1, sizeof(mygba.mem), f);
+        fwrite(&mygba.key, 1, sizeof(mygba.key), f);
+        fwrite(&mygba.snd, 1, sizeof(mygba.snd), f);
+        fwrite(mygba.timer, 1, sizeof(mygba.timer), f);
+        fwrite(reg, 1, 0x100, f);
+        fwrite(spsr, 1, sizeof(spsr), f);
+        fwrite(reg_mode, 1, sizeof(reg_mode), f);
 
-        //savestate_block(read);
+        fwrite(&backup_type, 1, sizeof(backup_type), f);
+        fwrite(&sram_size, 1, sizeof(sram_size), f);
+        fwrite(&flash_mode, 1, sizeof(flash_mode), f);
+        fwrite(&flash_command_position, 1, sizeof(flash_command_position), f);
+        fwrite(&flash_bank_ptr, 1, sizeof(flash_bank_ptr), f);
+        fwrite(&flash_device_id, 1, sizeof(flash_device_id), f);
+        fwrite(&flash_manufacturer_id, 1, sizeof(flash_manufacturer_id), f);
+        fwrite(&flash_size, 1, sizeof(flash_size), f);
+        fwrite(&eeprom_size, 1, sizeof(eeprom_size), f);
+        fwrite(&eeprom_mode, 1, sizeof(eeprom_mode), f);
+        fwrite(&eeprom_address_length, 1, sizeof(eeprom_address_length), f);
+        fwrite(&eeprom_address, 1, sizeof(eeprom_address), f);
+        fwrite(&eeprom_counter, 1, sizeof(eeprom_counter), f);
+        fwrite(&rtc_state, 1, sizeof(rtc_state), f);
+        fwrite(&rtc_write_mode, 1, sizeof(rtc_write_mode), f);
+        fwrite(rtc_registers, 1, sizeof(rtc_registers), f);
+        fwrite(&rtc_command, 1, sizeof(rtc_command), f);
+        fwrite(rtc_data, 1, sizeof(rtc_data), f);
+        fwrite(&rtc_status, 1, sizeof(rtc_status), f);
+        fwrite(&rtc_data_bytes, 1, sizeof(rtc_data_bytes), f);
+        fwrite(&rtc_bit_count, 1, sizeof(rtc_bit_count), f);
+        fwrite(eeprom_buffer, 1, sizeof(eeprom_buffer), f);
+        fwrite(dma, 1, sizeof(dma), f);
 
-        fclose(savestate_file);
+        fwrite(iwram + 0x8000, 1, 0x8000, f);
+        for (i = 0; i < 8; i++) {
+            fwrite(ewram + (i * 0x10000) + 0x8000, 1, 0x8000, f);
+        }
+        fwrite(vram, 1, 0x18000, f);
+        fwrite(oam_ram, 1, 0x400, f);
+        fwrite(palette_ram, 1, 0x400, f);
+        fwrite(io_registers, 1, 0x8000, f);
+        fclose(f);
+    }
+}
+
+void load_state(char *fname)
+{
+    FILE *f = fopen(fname, "rb");
+
+    if (f) {
+        uint32_t i = 0;
+        uint32_t current_color = 0;
+
+        // mygba without home and jit
+        fread(&mygba.video_cnt, 1, sizeof(mygba.video_cnt), f);
+        fread(&mygba.exe_cycles, 1, sizeof(mygba.exe_cycles), f);
+        fread(&mygba.cpu_ticks, 1, sizeof(mygba.cpu_ticks), f);
+        fread(&mygba.cpu, 1, sizeof(mygba.cpu), f);
+        fread(&mygba.mem, 1, sizeof(mygba.mem), f);
+        fread(&mygba.key, 1, sizeof(mygba.key), f);
+        fread(&mygba.snd, 1, sizeof(mygba.snd), f);
+        fread(mygba.timer, 1, sizeof(mygba.timer), f);
+        fread(reg, 1, 0x100, f);
+        fread(spsr, 1, sizeof(spsr), f);
+        fread(reg_mode, 1, sizeof(reg_mode), f);
+
+        fread(&backup_type, 1, sizeof(backup_type), f);
+        fread(&sram_size, 1, sizeof(sram_size), f);
+        fread(&flash_mode, 1, sizeof(flash_mode), f);
+        fread(&flash_command_position, 1, sizeof(flash_command_position), f);
+        fread(&flash_bank_ptr, 1, sizeof(flash_bank_ptr), f);
+        fread(&flash_device_id, 1, sizeof(flash_device_id), f);
+        fread(&flash_manufacturer_id, 1, sizeof(flash_manufacturer_id), f);
+        fread(&flash_size, 1, sizeof(flash_size), f);
+        fread(&eeprom_size, 1, sizeof(eeprom_size), f);
+        fread(&eeprom_mode, 1, sizeof(eeprom_mode), f);
+        fread(&eeprom_address_length, 1, sizeof(eeprom_address_length), f);
+        fread(&eeprom_address, 1, sizeof(eeprom_address), f);
+        fread(&eeprom_counter, 1, sizeof(eeprom_counter), f);
+        fread(&rtc_state, 1, sizeof(rtc_state), f);
+        fread(&rtc_write_mode, 1, sizeof(rtc_write_mode), f);
+        fread(rtc_registers, 1, sizeof(rtc_registers), f);
+        fread(&rtc_command, 1, sizeof(rtc_command), f);
+        fread(rtc_data, 1, sizeof(rtc_data), f);
+        fread(&rtc_status, 1, sizeof(rtc_status), f);
+        fread(&rtc_data_bytes, 1, sizeof(rtc_data_bytes), f);
+        fread(&rtc_bit_count, 1, sizeof(rtc_bit_count), f);
+        fread(eeprom_buffer, 1, sizeof(eeprom_buffer), f);
+        fread(dma, 1, sizeof(dma), f);
+
+        fread(iwram + 0x8000, 1, 0x8000, f);
+        for (i = 0; i < 8; i++) {
+            fread(ewram + (i * 0x10000) + 0x8000, 1, 0x8000, f);
+        }
+        fread(vram, 1, 0x18000, f);
+        fread(oam_ram, 1, 0x400, f);
+        fread(palette_ram, 1, 0x400, f);
+        fread(io_registers, 1, 0x8000, f);
+
+        // flash_bank_ptr is a raw pointer into gamepak_backup
+        if ((flash_bank_ptr < gamepak_backup) || (flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
+            flash_bank_ptr = gamepak_backup;
+        }
+        fclose(f);
 
         flush_translation_cache_ram();
         flush_translation_cache_rom();
@@ -2830,62 +2935,17 @@ void load_state(char *savestate_filename)
 
         oam_update = 1;
         gbc_sound_update = 1;
-        if (strcmp(current_gamepak_filename, gamepak_filename)) {
-            uint32_t dot_position = strcspn(current_gamepak_filename, ".");
-
-            // We'll let it slide if the filenames of the savestate and
-            // the gamepak are similar enough.
-            strcpy(gamepak_filename, current_gamepak_filename);
-            if (strncmp(savestate_filename, current_gamepak_filename, dot_position)) {
-                if (load_gamepak(gamepak_filename) != -1) {
-                    reset_gba();
-                    // Okay, so this takes a while, but for now it works.
-                    load_state(savestate_filename);
-                }
-                else {
-                    quit_main();
-                }
-
-                return;
-            }
-        }
 
         for (i = 0; i < 512; i++) {
             current_color = palette_ram[i];
             palette_ram_converted[i] = convert_palette(current_color);
         }
 
-        // Oops, these contain raw pointers
         for (i = 0; i < 4; i++) {
             mygba.snd.gbc_sound.ch[i].sample_data = square_pattern_duty[2];
         }
-        // current_debug_state = STEP;
         instruction_count = 0;
-
         reg[CHANGED_PC_STATUS] = 1;
-    }
-}
-
-uint8_t savestate_write_buffer[506947];
-uint8_t *write_mem_ptr;
-
-void save_state(char *savestate_filename, uint16_t *screen_capture)
-{
-    write_mem_ptr = savestate_write_buffer;
-    FILE *savestate_file = fopen(savestate_filename, "wb");
-    if (savestate_file) {
-        time_t current_time;
-        memcpy(write_mem_ptr, screen_capture, 240 * 160 * 2);
-        write_mem_ptr += 240 * 160 * 2;
-
-        time(&current_time);
-        memcpy(write_mem_ptr, &current_time, sizeof(current_time));
-        write_mem_ptr += sizeof(current_time);
-
-        //savestate_block(write_mem);
-        fwrite(savestate_write_buffer, 1, sizeof(savestate_write_buffer), savestate_file);
-
-        fclose(savestate_file);
     }
 }
 

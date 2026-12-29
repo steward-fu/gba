@@ -1,4 +1,5 @@
 **.o
+**.d
 *.cfg
 *.svs
 .clang-format
@@ -6,6 +7,8 @@
 run.sh
 gpsp
 gpsp.cfg
+mygba
+mygba.cfg
 cscope.out
 gba_bios.bin
 romdir.txt

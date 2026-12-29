@@ -34,7 +34,7 @@ OBJS    = main.o \
 		 sound.o \
          cheat.o \
 		 memory.o \
-		 arm_stub.o
+		 dynarec.o
 
 all: $(BIN)
 

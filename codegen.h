@@ -907,7 +907,7 @@ typedef struct {
 
 #define ARM_MRS_SPSR(p, rd) ARM_MRS_SPSR_COND(p, rd, ARMCOND_AL)
 
-#include "arm_dpimacros.h"
+#include "macro.h"
 
 #define ARM_NOP(p) ARM_MOV_REG_REG(p, ARMREG_R0, ARMREG_R0)
 

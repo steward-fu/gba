@@ -147,7 +147,7 @@ extern uint8_t bit_count[256];
 
 #define thumb_decode_branch() uint32_t offset = opcode & 0x07FF
 
-#include "arm_emit.h"
+#include "emit.h"
 
 #define check_pc_region(pc)                                                                                                                                                                            \
     new_pc_region = (pc >> 15);                                                                                                                                                                        \

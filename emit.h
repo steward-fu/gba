@@ -3,7 +3,7 @@
 #ifndef __ARM_EMIT_H__
 #define __ARM_EMIT_H__
 
-#include "arm_codegen.h"
+#include "codegen.h"
 
 uint32_t arm_update_gba_arm(uint32_t pc);
 uint32_t arm_update_gba_thumb(uint32_t pc);

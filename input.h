@@ -42,7 +42,5 @@ typedef struct {
 } mykey_t;
 
 uint32_t update_input(void);
-void input_read_savestate(FILE *savestate_file);
-void input_write_mem_savestate(FILE *savestate_file);
 
 #endif

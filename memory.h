@@ -185,14 +185,11 @@ uint32_t load_gamepak(char *name);
 uint32_t load_backup(char *name);
 int32_t load_bios(char *name);
 void update_backup();
-void update_backup_force();
 void init_memory();
 void init_gamepak_buffer();
 void bios_region_read_allow();
 void bios_region_read_protect();
 uint8_t *load_gamepak_page(uint32_t physical_index);
-void memory_write_mem_savestate(FILE *savestate_file);
-void memory_read_savestate(FILE *savestate_file);
 void load_state(char *savestate_filename);
 void save_state(char *savestate_filename, uint16_t *screen_capture);
 
@@ -201,8 +198,6 @@ extern uint32_t gamepak_ram_buffer_size;
 extern uint32_t oam_update;
 extern uint32_t gbc_sound_update;
 extern uint32_t gbc_sound_wave_update;
-
-extern uint8_t *write_mem_ptr;
 
 extern uint16_t palette_ram[512];
 extern uint16_t oam_ram[512];
@@ -220,7 +215,6 @@ extern uint32_t *reg;
 extern uint8_t *memory_map_write[8 * 1024];
 
 
-int quit_dma(void);
 int init_dma(void);
 
 #endif

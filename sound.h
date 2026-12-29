@@ -118,8 +118,6 @@ int sound_timer_queue32(uint32_t channel, uint32_t value);
 
 void sound_reset_fifo(uint32_t channel);
 void update_gbc_sound(uint32_t cpu_ticks);
-void sound_write_mem_savestate(FILE *savestate_file);
-void sound_read_savestate(FILE *savestate_file);
 
 int gbc_sound_tone_control_sweep(uint32_t value);
 int gbc_sound_tone_control_low(uint32_t channel, uint32_t address, uint32_t value);

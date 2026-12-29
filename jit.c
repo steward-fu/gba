@@ -32,7 +32,6 @@ extern uint32_t reg_mode[7][7];
 extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
-extern uint32_t flush_ram_count;
 
 extern uint8_t bit_count[256];
 
@@ -2623,7 +2622,6 @@ extern uint8_t bit_count[256];
 
 block_lookup_address_builder(arm);
 block_lookup_address_builder(thumb);
-block_lookup_address_builder(dual);
 
 // Potential exit point: If the rd field is pc for instructions is 0x0F,
 // the instruction is b/bl/bx, or the instruction is ldm with PC in the
@@ -3084,11 +3082,6 @@ translate_block_builder(thumb);
 
 void flush_translation_cache_ram()
 {
-    flush_ram_count++;
-    /*  printf("ram flush %d (pc %x), %x to %x, %x to %x\n",
-       flush_ram_count, reg[REG_PC], mygba.jit.iwram_code.min, mygba.jit.iwram_code.max,
-       mygba.jit.ewram_code.min, mygba.jit.ewram_code.max); */
-
     invalidate_icache_region(mygba.jit.cache.ram, (mygba.jit.ptr.ram - mygba.jit.cache.ram) + 0x100);
     mygba.jit.last_ptr.ram = mygba.jit.cache.ram;
     mygba.jit.ptr.ram = mygba.jit.cache.ram;
@@ -3149,23 +3142,6 @@ void flush_translation_cache_bios()
     mygba.jit.bios_block.tag_top = 0x0101;
     mygba.jit.ptr.bios = mygba.jit.cache.bios;
     memset(bios_rom + 0x4000, 0, 0x4000);
-}
-
-#define cache_dump_prefix ""
-
-void dump_translation_cache()
-{
-    FILE *ram_cache = fopen(cache_dump_prefix "ram_cache.bin", "wb");
-    fwrite(mygba.jit.cache.ram, 1, mygba.jit.ptr.ram - mygba.jit.cache.ram, ram_cache);
-    fclose(ram_cache);
-
-    FILE *rom_cache = fopen(cache_dump_prefix "rom_cache.bin", "wb");
-    fwrite(mygba.jit.cache.rom, 1, mygba.jit.ptr.rom - mygba.jit.cache.rom, rom_cache);
-    fclose(rom_cache);
-
-    FILE *bios_cache = fopen(cache_dump_prefix "bios_cache.bin", "wb");
-    fwrite(mygba.jit.cache.bios, 1, mygba.jit.ptr.bios - mygba.jit.cache.bios, bios_cache);
-    fclose(bios_cache);
 }
 
 int init_jit(void)

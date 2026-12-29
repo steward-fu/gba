@@ -2552,8 +2552,6 @@ static int flip_screen(void)
     SDL_Flip(myvideo.screen);
 }
 
-uint32_t frame_to_render;
-
 int update_screen(void)
 {
     flip_screen();
@@ -2611,17 +2609,6 @@ int quit_video(void)
     }
     TTF_Quit();
     SDL_Quit();
-}
-
-void clear_screen(uint16_t color)
-{
-    int c = (240 * 160) / 2;
-    uint32_t col = ((uint32_t)color << 16) | color;
-    uint32_t *p = (uint32_t *)myvideo.screen->pixels;
-
-    while (c-- > 0) {
-        *p++ = col;
-    }
 }
 
 uint16_t *copy_screen(void)

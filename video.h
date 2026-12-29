@@ -43,7 +43,6 @@ int init_video(void);
 int quit_video(void);
 int update_screen(void);
 int update_scanline(void);
-void clear_screen(uint16_t color);
 void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
 uint16_t *copy_screen(void);
 

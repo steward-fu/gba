@@ -74,18 +74,6 @@ typedef enum {
 } ext_reg_numbers;
 
 typedef enum {
-    STEP,
-    PC_BREAKPOINT,
-    VCOUNT_BREAKPOINT,
-    Z_BREAKPOINT,
-    COUNTDOWN_BREAKPOINT,
-    COUNTDOWN_BREAKPOINT_B,
-    COUNTDOWN_BREAKPOINT_C,
-    STEP_RUN,
-    RUN
-} debug_state;
-
-typedef enum {
     TRANSLATION_REGION_RAM,
     TRANSLATION_REGION_ROM,
     TRANSLATION_REGION_BIOS
@@ -140,8 +128,6 @@ void execute_store_u32(uint32_t address, uint32_t source);
 uint32_t execute_arm_translate(uint32_t cycles);
 
 void init_translater(void);
-void cpu_write_mem_savestate(FILE *savestate_file);
-void cpu_read_savestate(FILE *savestate_file);
 
 uint8_t *block_lookup_address_arm(uint32_t pc);
 uint8_t *block_lookup_address_thumb(uint32_t pc);
@@ -151,7 +137,6 @@ int32_t translate_block_thumb(uint32_t pc, translation_region_type translation_r
 void flush_translation_cache_rom(void);
 void flush_translation_cache_ram(void);
 void flush_translation_cache_bios(void);
-void dump_translation_cache(void);
 
 void init_cpu(void);
 void move_reg(uint32_t *new_reg);

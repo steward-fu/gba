@@ -151,10 +151,6 @@ int count_timer(int n, uint32_t v)
     return 0;
 }
 
-int quit_timer(void)
-{
-}
-
 int init_timer(void)
 {
     for (int i = 0; i < 4; i++) {

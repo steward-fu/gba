@@ -30,20 +30,7 @@ extern mygba_t mygba;
 extern uint32_t instruction_count;
 //extern frameskip_type current_frameskip_type;
 
-uint32_t cycle_memory_access;
-uint32_t cycle_pc_relative_access;
-uint32_t cycle_sp_relative_access;
-uint32_t cycle_block_memory_access;
-uint32_t cycle_block_memory_sp_access;
-uint32_t cycle_block_memory_words;
-uint32_t cycle_dma16_words;
-uint32_t cycle_dma32_words;
-uint32_t flush_ram_count;
-
 extern int8_t square_pattern_duty[4][8];
-
-uint8_t savestate_write_buffer[506947];
-uint8_t *write_mem_ptr;
 
 
 // This table is configured for sequential access on system defaults
@@ -64,10 +51,6 @@ uint32_t waitstate_cycles_sequential[16][3] = {
     { 9, 9, 17 }, // Gamepak (wait 2)
     { 9, 9, 17 }, // Gamepak (wait 2)
 };
-
-// Different settings for gamepak ws0-2 sequential (2nd) access
-
-uint32_t gamepak_waitstate_sequential[2][3][3] = { { { 3, 3, 6 }, { 5, 5, 9 }, { 9, 9, 17 } }, { { 2, 2, 3 }, { 2, 2, 3 }, { 2, 2, 3 } } };
 
 uint16_t palette_ram[512];
 uint16_t oam_ram[512];
@@ -136,11 +119,6 @@ const uint32_t write_backup_delay = 10;
 
 
 
-
-int quit_dma(void)
-{
-    return 0;
-}
 
 int init_dma(void)
 {
@@ -1767,8 +1745,6 @@ void update_backup()
     }
 }
 
-void update_backup_force() { save_backup(backup_filename); }
-
 #define CONFIG_FILENAME "game_config.txt"
 
 char *skip_spaces(char *line_ptr)
@@ -2485,13 +2461,11 @@ cpu_alert_type dma_transfer(dma_transfer_type *dma)
     if (dma->length_type == DMA_16BIT) {
         src_ptr &= ~0x01;
         dest_ptr &= ~0x01;
-        cycle_dma16_words += length;
         dma_transfer_expand(16);
     }
     else {
         src_ptr &= ~0x03;
         dest_ptr &= ~0x03;
-        cycle_dma32_words += length;
         dma_transfer_expand(32);
     }
 
@@ -2772,7 +2746,6 @@ void save_state(char *fname, uint16_t *screen_capture)
     if (f) {
         uint32_t i = 0;
 
-        // mygba without home and jit
         fwrite(&mygba.video_cnt, 1, sizeof(mygba.video_cnt), f);
         fwrite(&mygba.exe_cycles, 1, sizeof(mygba.exe_cycles), f);
         fwrite(&mygba.cpu_ticks, 1, sizeof(mygba.cpu_ticks), f);
@@ -2805,7 +2778,6 @@ void load_state(char *fname)
         uint32_t i = 0;
         uint32_t current_color = 0;
 
-        // mygba without home and jit
         fread(&mygba.video_cnt, 1, sizeof(mygba.video_cnt), f);
         fread(&mygba.exe_cycles, 1, sizeof(mygba.exe_cycles), f);
         fread(&mygba.cpu_ticks, 1, sizeof(mygba.cpu_ticks), f);
@@ -2827,7 +2799,6 @@ void load_state(char *fname)
         fread(palette_ram, 1, 0x400, f);
         fread(io_registers, 1, 0x8000, f);
 
-        // flash_bank_ptr is a raw pointer into gamepak_backup
         if ((mygba.mem.flash_bank_ptr < gamepak_backup) || (mygba.mem.flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
             mygba.mem.flash_bank_ptr = gamepak_backup;
         }
@@ -2853,120 +2824,3 @@ void load_state(char *fname)
     }
 }
 
-void memory_read_savestate(FILE *savestate_file)
-{
-    uint32_t i;
-
-    fread(&mygba.mem.backup_type, 1, sizeof(mygba.mem.backup_type), savestate_file);
-    fread(&mygba.mem.sram_size, 1, sizeof(mygba.mem.sram_size), savestate_file);
-    fread(&mygba.mem.flash_mode, 1, sizeof(mygba.mem.flash_mode), savestate_file);
-    fread(&mygba.mem.flash_command_position, 1, sizeof(mygba.mem.flash_command_position), savestate_file);
-    fread(&mygba.mem.flash_bank_ptr, 1, sizeof(mygba.mem.flash_bank_ptr), savestate_file);
-    fread(&mygba.mem.flash_device_id, 1, sizeof(mygba.mem.flash_device_id), savestate_file);
-    fread(&mygba.mem.flash_manufacturer_id, 1, sizeof(mygba.mem.flash_manufacturer_id), savestate_file);
-    fread(&mygba.mem.flash_size, 1, sizeof(mygba.mem.flash_size), savestate_file);
-    fread(&mygba.mem.eeprom_size, 1, sizeof(mygba.mem.eeprom_size), savestate_file);
-    fread(&mygba.mem.eeprom_mode, 1, sizeof(mygba.mem.eeprom_mode), savestate_file);
-    fread(&mygba.mem.eeprom_address_length, 1, sizeof(mygba.mem.eeprom_address_length), savestate_file);
-    fread(&mygba.mem.eeprom_address, 1, sizeof(mygba.mem.eeprom_address), savestate_file);
-    fread(&mygba.mem.eeprom_counter, 1, sizeof(mygba.mem.eeprom_counter), savestate_file);
-    fread(&mygba.mem.rtc_state, 1, sizeof(mygba.mem.rtc_state), savestate_file);
-    fread(&mygba.mem.rtc_write_mode, 1, sizeof(mygba.mem.rtc_write_mode), savestate_file);
-    fread(mygba.mem.rtc_registers, 1, sizeof(mygba.mem.rtc_registers), savestate_file);
-    fread(&mygba.mem.rtc_command, 1, sizeof(mygba.mem.rtc_command), savestate_file);
-    fread(mygba.mem.rtc_data, 1, sizeof(mygba.mem.rtc_data), savestate_file);
-    fread(&mygba.mem.rtc_status, 1, sizeof(mygba.mem.rtc_status), savestate_file);
-    fread(&mygba.mem.rtc_data_bytes, 1, sizeof(mygba.mem.rtc_data_bytes), savestate_file);
-    fread(&mygba.mem.rtc_bit_count, 1, sizeof(mygba.mem.rtc_bit_count), savestate_file);
-    fread(mygba.mem.eeprom_buffer, 1, sizeof(mygba.mem.eeprom_buffer), savestate_file);
-    fread(gamepak_filename, 1, sizeof(gamepak_filename), savestate_file);
-    fread(mygba.mem.dma, 1, sizeof(mygba.mem.dma), savestate_file);
-
-    fread(iwram + 0x8000, 1, 0x8000, savestate_file);
-    for (i = 0; i < 8; i++) {
-        fread(ewram + (i * 0x10000) + 0x8000, 1, 0x8000, savestate_file);
-    }
-    fread(vram, 1, 0x18000, savestate_file);
-    fread(oam_ram, 1, 0x400, savestate_file);
-    fread(palette_ram, 1, 0x400, savestate_file);
-    fread(io_registers, 1, 0x8000, savestate_file);
-
-    /* This is a hack, for now. */
-    if ((mygba.mem.flash_bank_ptr < gamepak_backup) || (mygba.mem.flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
-        mygba.mem.flash_bank_ptr = gamepak_backup;
-    }
-}
-
-void memory_write_mem_savestate(FILE *savestate_file)
-{
-    uint32_t i;
-
-    memcpy(write_mem_ptr, &mygba.mem.backup_type, sizeof(mygba.mem.backup_type));
-    write_mem_ptr += sizeof(mygba.mem.backup_type);
-    memcpy(write_mem_ptr, &mygba.mem.sram_size, sizeof(mygba.mem.sram_size));
-    write_mem_ptr += sizeof(mygba.mem.sram_size);
-    memcpy(write_mem_ptr, &mygba.mem.flash_mode, sizeof(mygba.mem.flash_mode));
-    write_mem_ptr += sizeof(mygba.mem.flash_mode);
-    memcpy(write_mem_ptr, &mygba.mem.flash_command_position, sizeof(mygba.mem.flash_command_position));
-    write_mem_ptr += sizeof(mygba.mem.flash_command_position);
-    memcpy(write_mem_ptr, &mygba.mem.flash_bank_ptr, sizeof(mygba.mem.flash_bank_ptr));
-    write_mem_ptr += sizeof(mygba.mem.flash_bank_ptr);
-    memcpy(write_mem_ptr, &mygba.mem.flash_device_id, sizeof(mygba.mem.flash_device_id));
-    write_mem_ptr += sizeof(mygba.mem.flash_device_id);
-    memcpy(write_mem_ptr, &mygba.mem.flash_manufacturer_id, sizeof(mygba.mem.flash_manufacturer_id));
-    write_mem_ptr += sizeof(mygba.mem.flash_manufacturer_id);
-    memcpy(write_mem_ptr, &mygba.mem.flash_size, sizeof(mygba.mem.flash_size));
-    write_mem_ptr += sizeof(mygba.mem.flash_size);
-    memcpy(write_mem_ptr, &mygba.mem.eeprom_size, sizeof(mygba.mem.eeprom_size));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_size);
-    memcpy(write_mem_ptr, &mygba.mem.eeprom_mode, sizeof(mygba.mem.eeprom_mode));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_mode);
-    memcpy(write_mem_ptr, &mygba.mem.eeprom_address_length, sizeof(mygba.mem.eeprom_address_length));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_address_length);
-    memcpy(write_mem_ptr, &mygba.mem.eeprom_address, sizeof(mygba.mem.eeprom_address));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_address);
-    memcpy(write_mem_ptr, &mygba.mem.eeprom_counter, sizeof(mygba.mem.eeprom_counter));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_counter);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_state, sizeof(mygba.mem.rtc_state));
-    write_mem_ptr += sizeof(mygba.mem.rtc_state);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_write_mode, sizeof(mygba.mem.rtc_write_mode));
-    write_mem_ptr += sizeof(mygba.mem.rtc_write_mode);
-    memcpy(write_mem_ptr, mygba.mem.rtc_registers, sizeof(mygba.mem.rtc_registers));
-    write_mem_ptr += sizeof(mygba.mem.rtc_registers);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_command, sizeof(mygba.mem.rtc_command));
-    write_mem_ptr += sizeof(mygba.mem.rtc_command);
-    memcpy(write_mem_ptr, mygba.mem.rtc_data, sizeof(mygba.mem.rtc_data));
-    write_mem_ptr += sizeof(mygba.mem.rtc_data);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_status, sizeof(mygba.mem.rtc_status));
-    write_mem_ptr += sizeof(mygba.mem.rtc_status);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_data_bytes, sizeof(mygba.mem.rtc_data_bytes));
-    write_mem_ptr += sizeof(mygba.mem.rtc_data_bytes);
-    memcpy(write_mem_ptr, &mygba.mem.rtc_bit_count, sizeof(mygba.mem.rtc_bit_count));
-    write_mem_ptr += sizeof(mygba.mem.rtc_bit_count);
-    memcpy(write_mem_ptr, mygba.mem.eeprom_buffer, sizeof(mygba.mem.eeprom_buffer));
-    write_mem_ptr += sizeof(mygba.mem.eeprom_buffer);
-    memcpy(write_mem_ptr, gamepak_filename, sizeof(gamepak_filename));
-    write_mem_ptr += sizeof(gamepak_filename);
-    memcpy(write_mem_ptr, mygba.mem.dma, sizeof(mygba.mem.dma));
-    write_mem_ptr += sizeof(mygba.mem.dma);
-
-    memcpy(write_mem_ptr, iwram + 0x8000, 0x8000);
-    write_mem_ptr += 0x8000;
-    for (i = 0; i < 8; i++) {
-        memcpy(write_mem_ptr, ewram + (i * 0x10000) + 0x8000, 0x8000);
-        write_mem_ptr += 0x8000;
-    }
-    memcpy(write_mem_ptr, vram, 0x18000);
-    write_mem_ptr += 0x18000;
-    memcpy(write_mem_ptr, oam_ram, 0x400);
-    write_mem_ptr += 0x400;
-    memcpy(write_mem_ptr, palette_ram, 0x400);
-    write_mem_ptr += 0x400;
-    memcpy(write_mem_ptr, io_registers, 0x8000);
-    write_mem_ptr += 0x8000;
-
-    /* This is a hack, for now. */
-    if ((mygba.mem.flash_bank_ptr < gamepak_backup) || (mygba.mem.flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
-        mygba.mem.flash_bank_ptr = gamepak_backup;
-    }
-}

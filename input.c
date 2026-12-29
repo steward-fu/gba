@@ -149,13 +149,3 @@ uint32_t update_input(void)
     return 0;
 }
 
-void input_read_savestate(FILE *f)
-{
-    fread(&mygba.key.cur_keys, 1, sizeof(mygba.key.cur_keys), f);
-}
-
-void input_write_mem_savestate(FILE *f)
-{
-    memcpy(write_mem_ptr, &mygba.key.cur_keys, sizeof(mygba.key.cur_keys));
-    write_mem_ptr += sizeof(mygba.key.cur_keys);
-}

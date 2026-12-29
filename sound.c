@@ -584,44 +584,6 @@ int init_sound(void)
     return 0;
 }
 
-void sound_read_savestate(FILE *savestate_file)
-{
-    fread(&mygba.snd.enable, 1, sizeof(mygba.snd.enable), savestate_file);
-    fread(&mygba.snd.direct_sound.off, 1, sizeof(mygba.snd.direct_sound.off), savestate_file);
-    fread(&mygba.snd.gbc_sound.buf_index, 1, sizeof(mygba.snd.gbc_sound.buf_index), savestate_file);
-    fread(&mygba.snd.gbc_sound.ticks, 1, sizeof(mygba.snd.gbc_sound.ticks), savestate_file);
-    fread(&mygba.snd.gbc_sound.vol_left, 1, sizeof(mygba.snd.gbc_sound.vol_left), savestate_file);
-    fread(&mygba.snd.gbc_sound.vol_right, 1, sizeof(mygba.snd.gbc_sound.vol_right), savestate_file);
-    fread(&mygba.snd.gbc_sound.vol_master, 1, sizeof(mygba.snd.gbc_sound.vol_master), savestate_file);
-    fread(mygba.snd.wave, 1, sizeof(mygba.snd.wave), savestate_file);
-    fread(mygba.snd.direct_sound.ch, 1, sizeof(mygba.snd.direct_sound.ch), savestate_file);
-    fread(mygba.snd.gbc_sound.ch, 1, sizeof(mygba.snd.gbc_sound.ch), savestate_file);
-}
-
-void sound_write_mem_savestate(FILE *savestate_file)
-{
-    memcpy(write_mem_ptr, &mygba.snd.enable, sizeof(mygba.snd.enable));
-    write_mem_ptr += sizeof(mygba.snd.enable);
-    memcpy(write_mem_ptr, &mygba.snd.direct_sound.off, sizeof(mygba.snd.direct_sound.off));
-    write_mem_ptr += sizeof(mygba.snd.direct_sound.off);
-    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.buf_index, sizeof(mygba.snd.gbc_sound.buf_index));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.buf_index);
-    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.ticks, sizeof(mygba.snd.gbc_sound.ticks));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.ticks);
-    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_left, sizeof(mygba.snd.gbc_sound.vol_left));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_left);
-    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_right, sizeof(mygba.snd.gbc_sound.vol_right));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_right);
-    memcpy(write_mem_ptr, &mygba.snd.gbc_sound.vol_master, sizeof(mygba.snd.gbc_sound.vol_master));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.vol_master);
-    memcpy(write_mem_ptr, mygba.snd.wave, sizeof(mygba.snd.wave));
-    write_mem_ptr += sizeof(mygba.snd.wave);
-    memcpy(write_mem_ptr, mygba.snd.direct_sound.ch, sizeof(mygba.snd.direct_sound.ch));
-    write_mem_ptr += sizeof(mygba.snd.direct_sound.ch);
-    memcpy(write_mem_ptr, mygba.snd.gbc_sound.ch, sizeof(mygba.snd.gbc_sound.ch));
-    write_mem_ptr += sizeof(mygba.snd.gbc_sound.ch);
-}
-
 int gbc_sound_tone_control_low(uint32_t channel, uint32_t address, uint32_t value)
 {
     uint32_t initial_volume = (value >> 12) & 0x0f;

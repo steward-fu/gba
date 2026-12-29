@@ -34,7 +34,6 @@ typedef struct {
 
 uint32_t update_timer(int n);
 
-int quit_timer(void);
 int init_timer(void);
 int check_timer(int n);
 int count_timer(int n, uint32_t v);

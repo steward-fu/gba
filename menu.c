@@ -178,15 +178,6 @@ void draw_file(const char *text, int hl, int x, int y)
     }
 }
 
-static uint64_t get_time_us(void)
-{
-    struct timeval tv = { 0 };
-
-    gettimeofday(&tv, NULL);
-
-    return (uint64_t)tv.tv_sec * 1000000ULL + tv.tv_usec;
-}
-
 int get_shot_file(char *buf)
 {
     int i = 0;

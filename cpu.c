@@ -452,9 +452,6 @@ const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
             pc_address_block = load_gamepak_page(pc_region & 0x3FF);                                                                                                                                   \
     }
 
-uint32_t branch_targets = 0;
-uint32_t high_frequency_branch_targets = 0;
-
 #define BRANCH_ACTIVITY_THRESHOLD 50
 
 #define arm_update_pc() pc = reg[REG_PC]
@@ -1197,8 +1194,6 @@ uint32_t cpu_modes[32] = { MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALI
                            MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_USER,    MODE_FIQ,       MODE_IRQ,     MODE_SUPERVISOR, MODE_INVALID, MODE_INVALID,
                            MODE_INVALID, MODE_ABORT,   MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_INVALID, MODE_UNDEFINED, MODE_INVALID, MODE_INVALID,    MODE_USER };
 
-uint32_t cpu_modes_cpsr[7] = { 0x10, 0x11, 0x12, 0x13, 0x17, 0x1B, 0x1F };
-
 // When switching modes set spsr[new_mode] to cpsr. Modifying PC as the
 // target of a data proc instruction will set cpsr to spsr[cpu_mode].
 
@@ -1208,10 +1203,6 @@ uint32_t spsr[6];
 
 // ARM/Thumb mode is stored in the flags directly, this is simpler than
 // shadowing it since it has a constant 1bit represenation.
-
-char *reg_names[16] = { " r0", " r1", " r2", " r3", " r4", " r5", " r6", " r7", " r8", " r9", "r10", " fp", " ip", " sp", " lr", " pc" };
-
-char *cpu_mode_names[] = { "user", "irq", "fiq", "svsr", "abrt", "undf", "invd" };
 
 #define execute_arm_instruction()                                                                                                                                                                      \
     check_pc_region();                                                                                                                                                                                 \
@@ -3510,12 +3501,7 @@ char *cpu_mode_names[] = { "user", "irq", "fiq", "svsr", "abrt", "undf", "invd" 
 
 uint32_t instruction_count = 0;
 
-uint32_t output_field = 0;
-const uint32_t num_output_fields = 2;
-
 uint32_t last_instruction = 0;
-
-uint32_t in_interrupt = 0;
 
 void set_cpu_mode(cpu_mode_type new_mode)
 {
@@ -3669,22 +3655,5 @@ void move_reg(uint32_t *new_reg)
     }
 
     reg = new_reg;
-}
-
-void cpu_read_savestate(FILE *savestate_file)
-{
-    fread(reg, 1, 0x100, savestate_file);
-    fread(spsr, 1, sizeof(spsr), savestate_file);
-    fread(reg_mode, 1, sizeof(reg_mode), savestate_file);
-}
-
-void cpu_write_mem_savestate(FILE *savestate_file)
-{
-    memcpy(write_mem_ptr, reg, 0x100);
-    write_mem_ptr += 0x100;
-    memcpy(write_mem_ptr, spsr, sizeof(spsr));
-    write_mem_ptr += sizeof(spsr);
-    memcpy(write_mem_ptr, reg_mode, sizeof(reg_mode));
-    write_mem_ptr += sizeof(reg_mode);
 }
 

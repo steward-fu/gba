@@ -59,169 +59,115 @@ const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
                                  4, 5, 5, 6, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6,
                                  3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 3, 4, 4, 5, 4, 5, 5, 6, 4, 5, 5, 6, 5, 6, 6, 7, 4, 5, 5, 6, 5, 6, 6, 7, 5, 6, 6, 7, 6, 7, 7, 8 };
 
-#define using_register(instruction_set, register, type)
-#define using_register_list(instruction_set, rlist, count)
-#define using_instruction(instruction_set)
-
 #define arm_decode_data_proc_reg()                                                                                                                                                                     \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, op_dest);                                                                                                                                                                  \
-    using_register(arm, rn, op_src);                                                                                                                                                                   \
-    using_register(arm, rm, op_src)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_data_proc_imm()                                                                                                                                                                     \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
     uint32_t imm;                                                                                                                                                                                      \
-    ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2);                                                                                                                                               \
-    using_register(arm, rd, op_dest);                                                                                                                                                                  \
-    using_register(arm, rn, op_src)
+    ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2)
 
 #define arm_decode_psr_reg()                                                                                                                                                                           \
     uint32_t psr_field = (opcode >> 16) & 0x0F;                                                                                                                                                        \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, op_dest);                                                                                                                                                                  \
-    using_register(arm, rm, op_src)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_psr_imm()                                                                                                                                                                           \
     uint32_t psr_field = (opcode >> 16) & 0x0F;                                                                                                                                                        \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
     uint32_t imm;                                                                                                                                                                                      \
-    ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2);                                                                                                                                               \
-    using_register(arm, rd, op_dest)
+    ror(imm, opcode & 0xFF, ((opcode >> 8) & 0x0F) * 2)
 
 #define arm_decode_branchx()                                                                                                                                                                           \
-    uint32_t rn = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rn, branch_target)
+    uint32_t rn = opcode & 0x0F
 
 #define arm_decode_multiply()                                                                                                                                                                          \
     uint32_t rd = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rn = (opcode >> 12) & 0x0F;                                                                                                                                                               \
     uint32_t rs = (opcode >> 8) & 0x0F;                                                                                                                                                                \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, op_dest);                                                                                                                                                                  \
-    using_register(arm, rn, op_src);                                                                                                                                                                   \
-    using_register(arm, rm, op_src)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_multiply_long()                                                                                                                                                                     \
     uint32_t rdhi = (opcode >> 16) & 0x0F;                                                                                                                                                             \
     uint32_t rdlo = (opcode >> 12) & 0x0F;                                                                                                                                                             \
     uint32_t rn = (opcode >> 8) & 0x0F;                                                                                                                                                                \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rdhi, op_dest);                                                                                                                                                                \
-    using_register(arm, rdlo, op_dest);                                                                                                                                                                \
-    using_register(arm, rn, op_src);                                                                                                                                                                   \
-    using_register(arm, rm, op_src)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_swap()                                                                                                                                                                              \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, memory_target);                                                                                                                                                            \
-    using_register(arm, rn, memory_base);                                                                                                                                                              \
-    using_register(arm, rm, memory_target)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_half_trans_r()                                                                                                                                                                      \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, memory_target);                                                                                                                                                            \
-    using_register(arm, rn, memory_base);                                                                                                                                                              \
-    using_register(arm, rm, memory_offset)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_half_trans_of()                                                                                                                                                                     \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F);                                                                                                                                        \
-    using_register(arm, rd, memory_target);                                                                                                                                                            \
-    using_register(arm, rn, memory_base)
+    uint32_t offset = ((opcode >> 4) & 0xF0) | (opcode & 0x0F)
 
 #define arm_decode_data_trans_imm()                                                                                                                                                                    \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t offset = opcode & 0x0FFF;                                                                                                                                                                 \
-    using_register(arm, rd, memory_target);                                                                                                                                                            \
-    using_register(arm, rn, memory_base)
+    uint32_t offset = opcode & 0x0FFF
 
 #define arm_decode_data_trans_reg()                                                                                                                                                                    \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
     uint32_t rd = (opcode >> 12) & 0x0F;                                                                                                                                                               \
-    uint32_t rm = opcode & 0x0F;                                                                                                                                                                       \
-    using_register(arm, rd, memory_target);                                                                                                                                                            \
-    using_register(arm, rn, memory_base);                                                                                                                                                              \
-    using_register(arm, rm, memory_offset)
+    uint32_t rm = opcode & 0x0F
 
 #define arm_decode_block_trans()                                                                                                                                                                       \
     uint32_t rn = (opcode >> 16) & 0x0F;                                                                                                                                                               \
-    uint32_t reg_list = opcode & 0xFFFF;                                                                                                                                                               \
-    using_register(arm, rn, memory_base);                                                                                                                                                              \
-    using_register_list(arm, reg_list, 16)
+    uint32_t reg_list = opcode & 0xFFFF
 
 #define arm_decode_branch() int32_t offset = ((int32_t)(opcode & 0xFFFFFF) << 8) >> 6
 
 #define thumb_decode_shift()                                                                                                                                                                           \
     uint32_t imm = (opcode >> 6) & 0x1F;                                                                                                                                                               \
     uint32_t rs = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, op_dest);                                                                                                                                                                \
-    using_register(thumb, rs, op_shift)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_add_sub()                                                                                                                                                                         \
     uint32_t rn = (opcode >> 6) & 0x07;                                                                                                                                                                \
     uint32_t rs = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, op_dest);                                                                                                                                                                \
-    using_register(thumb, rn, op_src);                                                                                                                                                                 \
-    using_register(thumb, rn, op_src)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_add_sub_imm()                                                                                                                                                                     \
     uint32_t imm = (opcode >> 6) & 0x07;                                                                                                                                                               \
     uint32_t rs = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, op_src_dest);                                                                                                                                                            \
-    using_register(thumb, rs, op_src)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_imm()                                                                                                                                                                             \
-    uint32_t imm = opcode & 0xFF;                                                                                                                                                                      \
-    using_register(thumb, ((opcode >> 8) & 0x07), op_dest)
+    uint32_t imm = opcode & 0xFF
 
 #define thumb_decode_alu_op()                                                                                                                                                                          \
     uint32_t rs = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, op_src_dest);                                                                                                                                                            \
-    using_register(thumb, rs, op_src)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_hireg_op()                                                                                                                                                                        \
     uint32_t rs = (opcode >> 3) & 0x0F;                                                                                                                                                                \
-    uint32_t rd = ((opcode >> 4) & 0x08) | (opcode & 0x07);                                                                                                                                            \
-    using_register(thumb, rd, op_src_dest);                                                                                                                                                            \
-    using_register(thumb, rs, op_src)
+    uint32_t rd = ((opcode >> 4) & 0x08) | (opcode & 0x07)
 
 #define thumb_decode_mem_reg()                                                                                                                                                                         \
     uint32_t ro = (opcode >> 6) & 0x07;                                                                                                                                                                \
     uint32_t rb = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, memory_target);                                                                                                                                                          \
-    using_register(thumb, rb, memory_base);                                                                                                                                                            \
-    using_register(thumb, ro, memory_offset)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_mem_imm()                                                                                                                                                                         \
     uint32_t imm = (opcode >> 6) & 0x1F;                                                                                                                                                               \
     uint32_t rb = (opcode >> 3) & 0x07;                                                                                                                                                                \
-    uint32_t rd = opcode & 0x07;                                                                                                                                                                       \
-    using_register(thumb, rd, memory_target);                                                                                                                                                          \
-    using_register(thumb, rb, memory_base)
+    uint32_t rd = opcode & 0x07
 
 #define thumb_decode_add_sp()                                                                                                                                                                          \
-    uint32_t imm = opcode & 0x7F;                                                                                                                                                                      \
-    using_register(thumb, REG_SP, op_dest)
+    uint32_t imm = opcode & 0x7F
 
 #define thumb_decode_rlist()                                                                                                                                                                           \
-    uint32_t reg_list = opcode & 0xFF;                                                                                                                                                                 \
-    using_register_list(thumb, rlist, 8)
+    uint32_t reg_list = opcode & 0xFF
 
 #define thumb_decode_branch_cond() int32_t offset = (int8_t)(opcode & 0xFF)
 
@@ -231,7 +177,6 @@ const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4,
 
 #define get_shift_register(dest)                                                                                                                                                                       \
     uint32_t shift = reg[(opcode >> 8) & 0x0F];                                                                                                                                                        \
-    using_register(arm, ((opcode >> 8) & 0x0F), op_shift);                                                                                                                                             \
     dest = reg[rm];                                                                                                                                                                                    \
     if (rm == 15)                                                                                                                                                                                      \
     dest += 4
@@ -1241,7 +1186,6 @@ const uint32_t psr_masks[16] = { 0x00000000, 0x000000FF, 0x0000FF00, 0x0000FFFF,
         uint32_t i;                                                                                                                                                                                    \
         uint32_t offset = 0;                                                                                                                                                                           \
         thumb_decode_rlist();                                                                                                                                                                          \
-        using_register(thumb, base_reg, memory_base);                                                                                                                                                  \
         uint32_t address = reg[base_reg] & ~0x03;                                                                                                                                                      \
         thumb_block_address_preadjust_##pre_op();                                                                                                                                                      \
                                                                                                                                                                                                        \
@@ -1298,7 +1242,6 @@ char *reg_names[16] = { " r0", " r1", " r2", " r3", " r4", " r5", " r6", " r7", 
 char *cpu_mode_names[] = { "user", "irq", "fiq", "svsr", "abrt", "undf", "invd" };
 
 #define execute_arm_instruction()                                                                                                                                                                      \
-    using_instruction(arm);                                                                                                                                                                            \
     check_pc_region();                                                                                                                                                                                 \
     pc &= ~0x03;                                                                                                                                                                                       \
     opcode = address32(pc_address_block, (pc & 0x7FFF));                                                                                                                                               \
@@ -2758,7 +2701,6 @@ char *cpu_mode_names[] = { "user", "irq", "fiq", "svsr", "abrt", "undf", "invd" 
     skip_instruction:
 
 #define execute_thumb_instruction()                                                                                                                                                                    \
-    using_instruction(thumb);                                                                                                                                                                          \
     check_pc_region();                                                                                                                                                                                 \
     pc &= ~0x01;                                                                                                                                                                                       \
     opcode = address16(pc_address_block, (pc & 0x7FFF));                                                                                                                                               \

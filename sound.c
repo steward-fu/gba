@@ -166,12 +166,12 @@ int sound_timer(uint32_t freq_step, uint32_t channel)
     ds->fifo_fractional = fp8_24_fractional_part(fifo_fractional);
 
     if (((ds->fifo_top - ds->fifo_base) % 32) <= 16) {
-        if (dma[1].direct_sound_channel == channel) {
-            dma_transfer(dma + 1);
+        if (mygba.mem.dma[1].direct_sound_channel == channel) {
+            dma_transfer(mygba.mem.dma + 1);
         }
 
-        if (dma[2].direct_sound_channel == channel) {
-            dma_transfer(dma + 2);
+        if (mygba.mem.dma[2].direct_sound_channel == channel) {
+            dma_transfer(mygba.mem.dma + 2);
         }
     }
 

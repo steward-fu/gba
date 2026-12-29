@@ -99,11 +99,64 @@ typedef enum {
 
 typedef enum { FLASH_MANUFACTURER_MACRONIX = 0xC2, FLASH_MANUFACTURER_AMTEL = 0x1F, FLASH_MANUFACTURER_PANASONIC = 0x32, FLASH_MANUFACTURER_SST = 0xBF } flash_manufacturer_id_type;
 
+typedef enum { BACKUP_SRAM, BACKUP_FLASH, BACKUP_EEPROM, BACKUP_NONE } backup_type_type;
+
+typedef enum { SRAM_SIZE_32KB, SRAM_SIZE_64KB } sram_size_type;
+
+typedef enum { FLASH_BASE_MODE, FLASH_ERASE_MODE, FLASH_ID_MODE, FLASH_WRITE_MODE, FLASH_BANKSWITCH_MODE } flash_mode_type;
+
+typedef enum { FLASH_SIZE_64KB, FLASH_SIZE_128KB } flash_size_type;
+
+typedef enum { EEPROM_512_BYTE, EEPROM_8_KBYTE } eeprom_size_type;
+
+typedef enum {
+    EEPROM_BASE_MODE,
+    EEPROM_READ_MODE,
+    EEPROM_READ_HEADER_MODE,
+    EEPROM_ADDRESS_MODE,
+    EEPROM_WRITE_MODE,
+    EEPROM_WRITE_ADDRESS_MODE,
+    EEPROM_ADDRESS_FOOTER_MODE,
+    EEPROM_WRITE_FOOTER_MODE
+} eeprom_mode_type;
+
+typedef enum { RTC_DISABLED, RTC_IDLE, RTC_COMMAND, RTC_OUTPUT_DATA, RTC_INPUT_DATA } rtc_state_type;
+
+typedef enum { RTC_WRITE_TIME, RTC_WRITE_TIME_FULL, RTC_WRITE_STATUS } rtc_write_mode_type;
+
 typedef struct {
     struct {
         int x[2];
         int y[2];
     } affine;
+
+    dma_transfer_type dma[4];
+
+    backup_type_type backup_type;
+    sram_size_type sram_size;
+
+    flash_mode_type flash_mode;
+    uint32_t flash_command_position;
+    uint8_t *flash_bank_ptr;
+    flash_device_id_type flash_device_id;
+    flash_manufacturer_id_type flash_manufacturer_id;
+    flash_size_type flash_size;
+
+    eeprom_size_type eeprom_size;
+    eeprom_mode_type eeprom_mode;
+    uint32_t eeprom_address_length;
+    uint32_t eeprom_address;
+    int32_t eeprom_counter;
+    uint8_t eeprom_buffer[8];
+
+    rtc_state_type rtc_state;
+    rtc_write_mode_type rtc_write_mode;
+    uint8_t rtc_registers[3];
+    uint32_t rtc_command;
+    uint32_t rtc_data[12];
+    uint32_t rtc_status;
+    uint32_t rtc_data_bytes;
+    int32_t rtc_bit_count;
 } mymem_t;
 
 uint8_t read_memory8(uint32_t address);
@@ -148,7 +201,6 @@ extern uint32_t gamepak_ram_buffer_size;
 extern uint32_t oam_update;
 extern uint32_t gbc_sound_update;
 extern uint32_t gbc_sound_wave_update;
-extern dma_transfer_type dma[4];
 
 extern uint8_t *write_mem_ptr;
 
@@ -167,7 +219,6 @@ extern uint8_t *memory_map_read[8 * 1024];
 extern uint32_t *reg;
 extern uint8_t *memory_map_write[8 * 1024];
 
-extern flash_device_id_type flash_device_id;
 
 int quit_dma(void);
 int init_dma(void);

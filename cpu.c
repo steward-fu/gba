@@ -20,23 +20,10 @@
 
 extern mygba_t mygba;
 
-extern uint32_t instruction_count;
-extern uint32_t last_instruction;
 extern uint32_t reg_mode[7][7];
 extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
-extern uint32_t direct_map_vram;
-extern uint32_t in_interrupt;
-extern uint32_t cpu_ticks;
-extern uint32_t execute_cycles;
-extern uint32_t frameskip_value;
-extern uint32_t random_skip;
-extern uint32_t skip_next_frame;
-extern uint64_t base_timestamp;
-extern char main_path[255];
-extern uint32_t clock_speed;
-extern mygba_t mygba;
 
 const uint8_t bit_count[256] = { 0, 1, 1, 2, 1, 2, 2, 3, 1, 2, 2, 3, 2, 3, 3, 4, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4,
                                  3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 1, 2, 2, 3, 2, 3, 3, 4, 2, 3, 3, 4, 3, 4, 4, 5, 2, 3, 3, 4, 3, 4, 4, 5, 3, 4, 4, 5, 4, 5, 5, 6, 2, 3, 3, 4, 3, 4, 4, 5,

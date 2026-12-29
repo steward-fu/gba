@@ -30,7 +30,6 @@
 #define fixed_div(numerator, denominator, bits) (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
 
 typedef struct {
-    char home[255];
     int video_cnt;
     uint32_t exe_cycles;
     uint32_t cpu_ticks;
@@ -42,6 +41,8 @@ typedef struct {
     mysnd_t snd;
     mytimer_t timer[4];
 } mygba_t;
+
+extern char home[255];
 
 int init_main(void);
 int quit_main(void);

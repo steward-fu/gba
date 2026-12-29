@@ -27,22 +27,11 @@
 
 extern mygba_t mygba;
 
-extern uint32_t instruction_count;
 extern uint32_t last_instruction;
 extern uint32_t reg_mode[7][7];
 extern uint32_t spsr[6];
 extern uint32_t cpu_modes[32];
 extern const uint32_t psr_masks[16];
-extern uint32_t direct_map_vram;
-extern uint32_t in_interrupt;
-extern uint32_t cycle_memory_access;
-extern uint32_t cycle_pc_relative_access;
-extern uint32_t cycle_sp_relative_access;
-extern uint32_t cycle_block_memory_access;
-extern uint32_t cycle_block_memory_sp_access;
-extern uint32_t cycle_block_memory_words;
-extern uint32_t cycle_dma16_words;
-extern uint32_t cycle_dma32_words;
 extern uint32_t flush_ram_count;
 
 extern uint8_t bit_count[256];

@@ -27,6 +27,7 @@
 #include "memory.h"
 
 mygba_t mygba = { 0 };
+char home[255] = { 0 };
 
 int init_main(void)
 {
@@ -67,10 +68,10 @@ int main(int argc, char *argv[])
     init_sound();
 
     init_gamepak_buffer();
-    getcwd(mygba.home, sizeof(mygba.home));
+    getcwd(home, sizeof(home));
     gamepak_filename[0] = 0;
 
-    sprintf(bios, "%s/%s", mygba.home, "gba_bios.bin");
+    sprintf(bios, "%s/%s", home, "gba_bios.bin");
     r = load_bios(bios);
     if (r != 0) {
         error("Failed to load bios (%s)\n", bios);
@@ -141,8 +142,8 @@ uint32_t update_gba(void)
                 if ((dispstat & 1) == 0) {
                     update_scanline();
                     for (int i = 0; i < 4; i++) {
-                        if (dma[i].start_type == DMA_START_HBLANK) {
-                            dma_transfer(dma + i);
+                        if (mygba.mem.dma[i].start_type == DMA_START_HBLANK) {
+                            dma_transfer(mygba.mem.dma + i);
                         }
                     }
                 }
@@ -167,8 +168,8 @@ uint32_t update_gba(void)
                     mygba.mem.affine.y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
 
                     for (int i = 0; i < 4; i++) {
-                        if (dma[i].start_type == DMA_START_VBLANK) {
-                            dma_transfer(dma + i);
+                        if (mygba.mem.dma[i].start_type == DMA_START_VBLANK) {
+                            dma_transfer(mygba.mem.dma + i);
                         }
                     }
                 }
@@ -259,7 +260,7 @@ int make_save_path(char *buf, size_t size, const char *ext)
         p = gamepak_filename;
     }
 
-    snprintf(buf, size, "%s/%s/%s", mygba.home, SAVE_PATH, p);
+    snprintf(buf, size, "%s/%s/%s", home, SAVE_PATH, p);
     p = strrchr(buf, '.');
     if (p != NULL) {
         strcpy(p, ext);

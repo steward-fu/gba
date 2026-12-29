@@ -413,8 +413,8 @@ int load_file(char *result)
         return -1;
     }
 
-    if (access(GBA_CFG_FILE, F_OK) == 0) {
-        fd = open(GBA_CFG_FILE, O_RDONLY);
+    if (access(CFG_FILE, F_OK) == 0) {
+        fd = open(CFG_FILE, O_RDONLY);
 
         if (fd > 0) {
             read(fd, &mycfg, sizeof(mycfg));
@@ -622,7 +622,7 @@ int load_file(char *result)
         strcpy(result, mycfg.rom_file);
     }
 
-    fd = open(GBA_CFG_FILE, O_WRONLY | O_CREAT, 0644);
+    fd = open(CFG_FILE, O_WRONLY | O_CREAT, 0644);
     if (fd > 0) {
         write(fd, &mycfg, sizeof(mycfg));
         close(fd);

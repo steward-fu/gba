@@ -28,7 +28,6 @@ extern uint32_t execute_cycles;
 //extern frameskip_type current_frameskip_type;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
-extern uint32_t global_cycles_per_instruction;
 extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
 extern char main_path[255];

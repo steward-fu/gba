@@ -4,11 +4,12 @@
 #define __MAIN_H__
 
 #include "sound.h"
+#include "memory.h"
 
 #define RES_PATH "res"
 #define SHOT_PATH "shot"
 #define SAVE_PATH "save"
-#define GBA_CFG_FILE "mygba.cfg"
+#define CFG_FILE "mygba.cfg"
 #define error(...) printf(__VA_ARGS__);
 
 #define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
@@ -17,16 +18,20 @@
 
 #define u32_to_fp16_16(value) ((value) << 16)
 #define fp8_24_fractional_part(value) ((value) & 0xffffff)
-#define fp16_16_to_float(value) (float)((value) / 65536.0)
 #define fp16_16_to_u32(value) ((value) >> 16)
+#define fp16_16_to_float(value) (float)((value) / 65536.0)
 #define fp16_16_fractional_part(value) ((value) & 0xffff)
 #define float_to_fp16_16(value) (uint32_t)((value) * 65536.0)
 #define float_to_fp8_24(value) (uint32_t)((value) * 16777216.0)
 #define fixed_div(numerator, denominator, bits) (((numerator * (1 << bits)) + (denominator / 2)) / denominator)
 
 typedef struct {
+    char home[255];
     int video_cnt;
-    int exe_cycles;
+    uint32_t exe_cycles;
+    uint32_t cpu_ticks;
+
+    mymem_t mem;
 } mygba_t;
 
 int init_main(void);

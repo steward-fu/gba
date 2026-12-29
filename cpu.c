@@ -20,12 +20,10 @@
 
 
 extern uint32_t cpu_ticks;
-extern uint32_t frame_ticks;
 extern uint32_t execute_cycles;
 //extern frameskip_type current_frameskip_type;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
-extern uint32_t global_cycles_per_instruction;
 extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
 extern char main_path[255];
@@ -3747,7 +3745,7 @@ void execute_arm(uint32_t cycles)
     uint8_t *pc_address_block = memory_map_read[pc_region];
     uint32_t new_pc_region;
     int32_t cycles_remaining;
-    uint32_t cycles_per_instruction = global_cycles_per_instruction;
+    uint32_t cycles_per_instruction = 1;
     cpu_alert_type cpu_alert;
 
     uint32_t old_pc;
@@ -3767,7 +3765,6 @@ void execute_arm(uint32_t cycles)
         arm_loop:
 
             collapse_flags();
-            cycles_per_instruction = global_cycles_per_instruction;
 
             old_pc = pc;
             execute_arm_instruction();

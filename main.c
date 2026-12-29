@@ -26,25 +26,13 @@
 #include "cheat.h"
 #include "memory.h"
 
-extern mymem_t mymem;
 mygba_t mygba = { 0 };
-
-uint32_t breakpoint_value = 0x7c5000;
-uint32_t global_cycles_per_instruction = 1;
-
-uint32_t frameskip_value = 2;
-uint32_t frameskip_counter = 0;
-
-uint32_t skip_next_frame = 0;
-
-uint32_t cpu_ticks = 0;
-uint32_t frame_ticks = 0;
-
-char home[255] = { 0 };
 
 int init_main(void)
 {
     struct stat st = { 0 };
+
+    memset(&mygba, 0, sizeof(mygba));
 
     if (stat(SAVE_PATH, &st) == -1) {
         mkdir(SAVE_PATH, 0700);
@@ -54,9 +42,7 @@ int init_main(void)
         mkdir(SHOT_PATH, 0700);
     }
 
-    cpu_ticks = 0;
-    frame_ticks = 0;
-
+    mygba.cpu_ticks = 0;
     mygba.video_cnt = 960;
     mygba.exe_cycles = 960;
 
@@ -71,12 +57,19 @@ int main(int argc, char *argv[])
 {
     int r = 0;
     char bios[255] = { 0 };
+    char fname[255] = { 0 };
+
+    init_main();
+    init_video();
+    init_dma();
+    init_timer();
+    init_sound();
 
     init_gamepak_buffer();
-    getcwd(home, sizeof(home));
+    getcwd(mygba.home, sizeof(mygba.home));
     gamepak_filename[0] = 0;
 
-    sprintf(bios, "%s/%s", home, "gba_bios.bin");
+    sprintf(bios, "%s/%s", mygba.home, "gba_bios.bin");
     r = load_bios(bios);
     if (r != 0) {
         error("Failed to load bios (%s)\n", bios);
@@ -85,12 +78,6 @@ int main(int argc, char *argv[])
     }
 
     r = 0;
-    init_main();
-    init_video();
-    init_dma();
-    init_timer();
-    init_sound();
-
     if (argc > 1) {
         if (load_gamepak(argv[1]) == -1) {
             r = -1;
@@ -98,8 +85,6 @@ int main(int argc, char *argv[])
         }
     }
     else {
-        char fname[255] = { 0 };
-
         if (load_file(fname) == -1) {
             r = -1;
             error("Failed to load rom (%s)\n", fname);
@@ -128,12 +113,12 @@ uint32_t update_gba(void)
     irq_type irq_raised = IRQ_NONE;
 
     do {
-        cpu_ticks += mygba.exe_cycles;
+        mygba.cpu_ticks += mygba.exe_cycles;
 
         reg[CHANGED_PC_STATUS] = 0;
 
         if (gbc_sound_update) {
-            update_gbc_sound(cpu_ticks);
+            update_gbc_sound(mygba.cpu_ticks);
             gbc_sound_update = 0;
         }
 
@@ -149,15 +134,12 @@ uint32_t update_gba(void)
             uint32_t dispstat = io_registers[REG_DISPSTAT];
 
             if ((dispstat & 2) == 0) {
-                // Transition from hrefresh to hblank
                 mygba.video_cnt += (272);
                 dispstat |= 2;
 
                 if ((dispstat & 1) == 0) {
-                    int i;
-
                     update_scanline();
-                    for (i = 0; i < 4; i++) {
+                    for (int i = 0; i < 4; i++) {
                         if (dma[i].start_type == DMA_START_HBLANK) {
                             dma_transfer(dma + i);
                         }
@@ -168,62 +150,49 @@ uint32_t update_gba(void)
                     irq_raised |= IRQ_HBLANK;
             }
             else {
-                // Transition from hblank to next line
                 mygba.video_cnt += 960;
-                dispstat &= ~0x02;
-
-                vcount++;
+                dispstat &= ~2;
+                vcount += 1;
 
                 if (vcount == 160) {
-                    // Transition from vrefresh to vblank
-                    uint32_t i;
-
-                    dispstat |= 0x01;
-                    if (dispstat & 0x8) {
+                    dispstat |= 1;
+                    if (dispstat & 8) {
                         irq_raised |= IRQ_VBLANK;
                     }
 
-                    mymem.affine.x[0] = (int32_t)(address32(io_registers, 0x28) << 4) >> 4;
-                    mymem.affine.y[0] = (int32_t)(address32(io_registers, 0x2C) << 4) >> 4;
-                    mymem.affine.x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
-                    mymem.affine.y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
+                    mygba.mem.affine.x[0] = (int32_t)(address32(io_registers, 0x28) << 4) >> 4;
+                    mygba.mem.affine.y[0] = (int32_t)(address32(io_registers, 0x2C) << 4) >> 4;
+                    mygba.mem.affine.x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
+                    mygba.mem.affine.y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
 
-                    for (i = 0; i < 4; i++) {
-                        if (dma[i].start_type == DMA_START_VBLANK)
+                    for (int i = 0; i < 4; i++) {
+                        if (dma[i].start_type == DMA_START_VBLANK) {
                             dma_transfer(dma + i);
+                        }
                     }
                 }
-                else
+                else if (vcount == 228) {
+                    dispstat &= ~1;
 
-                    if (vcount == 228) {
-                    // Transition from vblank to next screen
-                    dispstat &= ~0x01;
-                    frame_ticks++;
-
-                    if (update_input())
+                    if (update_input()) {
                         continue;
+                    }
 
-                    update_gbc_sound(cpu_ticks);
-
+                    update_gbc_sound(mygba.cpu_ticks);
                     update_screen();
-                    // synchronize();
-
                     update_backup();
-
                     process_cheats();
-
                     vcount = 0;
                 }
 
                 if (vcount == (dispstat >> 8)) {
-                    // vcount trigger
-                    dispstat |= 0x04;
+                    dispstat |= 4;
                     if (dispstat & 0x20) {
                         irq_raised |= IRQ_VCOUNT;
                     }
                 }
                 else {
-                    dispstat &= ~0x04;
+                    dispstat &= ~4;
                 }
 
                 io_registers[REG_VCOUNT] = vcount;
@@ -231,9 +200,9 @@ uint32_t update_gba(void)
             io_registers[REG_DISPSTAT] = dispstat;
         }
 
-        if (irq_raised)
+        if (irq_raised) {
             raise_interrupt(irq_raised);
-
+        }
         mygba.exe_cycles = mygba.video_cnt;
 
         check_timer(0);
@@ -289,7 +258,7 @@ int make_save_path(char *buf, size_t size, const char *ext)
         p = gamepak_filename;
     }
 
-    snprintf(buf, size, "%s/%s/%s", home, SAVE_PATH, p);
+    snprintf(buf, size, "%s/%s/%s", mygba.home, SAVE_PATH, p);
     p = strrchr(buf, '.');
     if (p != NULL) {
         strcpy(p, ext);

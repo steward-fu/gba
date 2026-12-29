@@ -28,13 +28,10 @@
 
 extern mymem_t mymem;
 extern uint32_t cpu_ticks;
-extern uint32_t frame_ticks;
 extern uint32_t execute_cycles;
 //extern frameskip_type current_frameskip_type;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
-extern uint32_t global_cycles_per_instruction;
-extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
 extern char main_path[255];
 extern uint32_t clock_speed;
@@ -2495,10 +2492,6 @@ int update_scanline(void)
 
     order_layers((dispcnt >> 8) & active_layers[video_mode]);
 
-    if (skip_next_frame) {
-        return 0;
-    }
-
     if (dispcnt & 0x80) {
         fill_line_color16(0xFFFF, screen_offset, 0, 240);
     }
@@ -2579,10 +2572,7 @@ uint32_t frame_to_render;
 
 int update_screen(void)
 {
-    if (!skip_next_frame) {
-        flip_screen();
-    }
-
+    flip_screen();
     return 0;
 }
 

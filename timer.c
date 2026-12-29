@@ -23,11 +23,8 @@
 #include "memory.h"
 
 extern mysnd_t mysnd;
-extern uint32_t cpu_ticks;
-extern uint32_t frame_ticks;
 extern uint32_t frameskip_value;
 extern uint32_t random_skip;
-extern uint32_t global_cycles_per_instruction;
 extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
 extern char main_path[255];
@@ -131,7 +128,7 @@ int trigger_timer(int n, uint32_t v)
             }
 
             if (n < 2) {
-                uint32_t buffer_adjust = (uint32_t)(((float)(cpu_ticks - mysnd.cpu_ticks) * SND_FREQ) / GBA_XTAL) * 2; \
+                uint32_t buffer_adjust = (uint32_t)(((float)(mygba.cpu_ticks - mysnd.cpu_ticks) * SND_FREQ) / GBA_XTAL) * 2; \
 
                 mytimer[n].frequency_step = float_to_fp8_24(GBA_XTAL / (timer_reload * SND_FREQ));
                 adjust_sound_buffer(n, 0, buffer_adjust);
@@ -142,7 +139,7 @@ int trigger_timer(int n, uint32_t v)
     else {
         if (mytimer[n].status != TIMER_INACTIVE) {
             mytimer[n].status = TIMER_INACTIVE;
-            mytimer[n].stop_cpu_ticks = cpu_ticks;
+            mytimer[n].stop_cpu_ticks = mygba.cpu_ticks;
         }
     }
     address16(io_registers, 0x102 + (n * 4)) = v;

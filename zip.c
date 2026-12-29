@@ -53,14 +53,14 @@ uint32_t load_file_zip(char *filename)
     char *ext;
     int ret;
 
-    file_open(fd, filename, read);
+    FILE *fd = fopen(filename, "rb");
 
-    if (!file_check_valid(fd)) {
+    if (!fd) {
         return -1;
     }
 
     while (1) {
-        ret = file_read(fd, &data, sizeof(data));
+        ret = fread(&data, 1, sizeof(data), fd);
         if (ret != sizeof(data)) {
             break;
         }
@@ -70,7 +70,7 @@ uint32_t load_file_zip(char *filename)
             break;
         }
 
-        ret = file_read(fd, tmp, data.FilenameLength);
+        ret = fread(tmp, 1, data.FilenameLength, fd);
         if (ret != data.FilenameLength) {
             break;
         }
@@ -78,11 +78,11 @@ uint32_t load_file_zip(char *filename)
         tmp[data.FilenameLength] = 0;
 
         if (data.ExtraFieldLength) {
-            file_seek(fd, data.ExtraFieldLength, SEEK_CUR);
+            fseek(fd, data.ExtraFieldLength, SEEK_CUR);
         }
 
         if (data.GeneralBitFlag & 0x0008) {
-            file_read(fd, &data.DataDescriptor, sizeof(struct SZIPFileDataDescriptor));
+            fread(&data.DataDescriptor, 1, sizeof(struct SZIPFileDataDescriptor), fd);
         }
 
         ext = strrchr(tmp, '.') + 1;
@@ -99,7 +99,7 @@ uint32_t load_file_zip(char *filename)
             switch (data.CompressionMethod) {
             case 0:
                 retval = data.DataDescriptor.UncompressedSize;
-                file_read(fd, buffer, retval);
+                fread(buffer, 1, retval, fd);
                 goto outcode;
 
             case 8: {
@@ -122,7 +122,7 @@ uint32_t load_file_zip(char *filename)
 
                 err = inflateInit2(&stream, -MAX_WBITS);
 
-                file_read(fd, cbuffer, ZIP_BUFFER_SIZE);
+                fread(cbuffer, 1, ZIP_BUFFER_SIZE, fd);
 
                 if (err == Z_OK) {
                     while (err != Z_STREAM_END) {
@@ -130,7 +130,7 @@ uint32_t load_file_zip(char *filename)
                         if (err == Z_BUF_ERROR) {
                             stream.avail_in = ZIP_BUFFER_SIZE;
                             stream.next_in = (Bytef *)cbuffer;
-                            file_read(fd, cbuffer, ZIP_BUFFER_SIZE);
+                            fread(cbuffer, 1, ZIP_BUFFER_SIZE, fd);
                         }
                     }
                     err = Z_OK;
@@ -143,11 +143,11 @@ uint32_t load_file_zip(char *filename)
         }
 
     skip:
-        file_seek(fd, data.DataDescriptor.CompressedSize, SEEK_CUR);
+        fseek(fd, data.DataDescriptor.CompressedSize, SEEK_CUR);
     }
 
 outcode:
-    file_close(fd);
+    fclose(fd);
 
     return retval;
 }

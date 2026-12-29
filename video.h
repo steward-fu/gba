@@ -12,8 +12,6 @@ int update_screen(void);
 int update_scanline(void);
 void clear_screen(uint16_t color);
 void blit_to_screen(uint16_t *src, uint32_t w, uint32_t h, uint32_t x, uint32_t y);
-void video_write_mem_savestate(FILE *savestate_file);
-void video_read_savestate(FILE *savestate_file);
 uint16_t *copy_screen(void);
 
 typedef void (*tile_render_function)(uint32_t layer_number, uint32_t start, uint32_t end, void *dest_ptr);

@@ -34,20 +34,21 @@ extern uint32_t random_skip;
 extern uint32_t global_cycles_per_instruction;
 extern uint32_t skip_next_frame;
 extern uint64_t base_timestamp;
-extern char main_path[255];
+extern char home[255];
 extern uint32_t clock_speed;
 
-extern uint32_t cycle_memory_access;
-extern uint32_t cycle_pc_relative_access;
-extern uint32_t cycle_sp_relative_access;
-extern uint32_t cycle_block_memory_access;
-extern uint32_t cycle_block_memory_sp_access;
-extern uint32_t cycle_block_memory_words;
-extern uint32_t cycle_dma16_words;
-extern uint32_t cycle_dma32_words;
-extern uint32_t flush_ram_count;
-extern int32_t affine_reference_x[2];
-extern int32_t affine_reference_y[2];
+uint32_t cycle_memory_access;
+uint32_t cycle_pc_relative_access;
+uint32_t cycle_sp_relative_access;
+uint32_t cycle_block_memory_access;
+uint32_t cycle_block_memory_sp_access;
+uint32_t cycle_block_memory_words;
+uint32_t cycle_dma16_words;
+uint32_t cycle_dma32_words;
+uint32_t flush_ram_count;
+
+mymem_t mymem = { 0 };
+
 extern int8_t square_pattern_duty[4][8];
 extern uint32_t gbc_sound_master_volume_table[4];
 extern uint32_t gbc_sound_channel_volume_table[8];
@@ -156,6 +157,23 @@ uint8_t *flash_bank_ptr = gamepak_backup;
 flash_device_id_type flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
 flash_manufacturer_id_type flash_manufacturer_id = FLASH_MANUFACTURER_MACRONIX;
 flash_size_type flash_size = FLASH_SIZE_64KB;
+
+int quit_dma(void)
+{
+    return 0;
+}
+
+int init_dma(void)
+{
+    int i = 0;
+
+    for (i = 0; i < 4; i++) {
+        dma[i].start_type = DMA_INACTIVE;
+        dma[i].direct_sound_channel = DMA_NO_DIRECT_SOUND;
+    }
+
+    return 0;
+}
 
 uint8_t read_backup(uint32_t address)
 {
@@ -530,28 +548,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x28:
         access_register8_low(0x28);
         access_register16_low(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x29:
         access_register8_high(0x28);
         access_register16_low(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register8_low(0x2A);
         access_register16_high(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2B:
         access_register8_high(0x2A);
         access_register16_high(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
@@ -559,28 +577,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x2C:
         access_register8_low(0x2C);
         access_register16_low(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2D:
         access_register8_high(0x2C);
         access_register16_low(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register8_low(0x2E);
         access_register16_high(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2F:
         access_register8_high(0x2E);
         access_register16_high(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -588,28 +606,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x38:
         access_register8_low(0x38);
         access_register16_low(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x39:
         access_register8_high(0x38);
         access_register16_low(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register8_low(0x3A);
         access_register16_high(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3B:
         access_register8_high(0x3A);
         access_register16_high(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
@@ -617,28 +635,28 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     case 0x3C:
         access_register8_low(0x3C);
         access_register16_low(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3D:
         access_register8_high(0x3C);
         access_register16_low(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register8_low(0x3E);
         access_register16_high(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3F:
         access_register8_high(0x3E);
         access_register16_high(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -929,26 +947,26 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
     // BG2 reference X
     case 0x28:
         access_register16_low(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     case 0x2A:
         access_register16_high(0x28);
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
         access_register16_low(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     case 0x2E:
         access_register16_high(0x2C);
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
@@ -956,26 +974,26 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 
     case 0x38:
         access_register16_low(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     case 0x3A:
         access_register16_high(0x38);
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
         access_register16_low(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
     case 0x3E:
         access_register16_high(0x3C);
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -1146,25 +1164,25 @@ cpu_alert_type write_io_register32(uint32_t address, uint32_t value)
     switch (address) {
     // BG2 reference X
     case 0x28:
-        affine_reference_x[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x28) = value;
         break;
 
     // BG2 reference Y
     case 0x2C:
-        affine_reference_y[0] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[0] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x2C) = value;
         break;
 
     // BG3 reference X
     case 0x38:
-        affine_reference_x[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.x[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x38) = value;
         break;
 
     // BG3 reference Y
     case 0x3C:
-        affine_reference_y[1] = (int32_t)(value << 4) >> 4;
+        mymem.affine.y[1] = (int32_t)(value << 4) >> 4;
         address32(io_registers, 0x3C) = value;
         break;
 
@@ -1691,14 +1709,18 @@ char backup_filename[512];
 
 uint32_t load_backup(char *name)
 {
-    file_open(backup_file, name, read);
+    FILE *backup_file = fopen(name, "rb");
 
-    if (file_check_valid(backup_file)) {
-        uint32_t backup_size = file_length(name, backup_file);
+    if (backup_file) {
+        uint32_t backup_size;
 
-        file_read(backup_file, gamepak_backup, backup_size);
+        fseek(backup_file, 0, SEEK_END);
+        backup_size = ftell(backup_file);
+        fseek(backup_file, 0, SEEK_SET);
 
-        file_close(backup_file);
+        fread(gamepak_backup, 1, backup_size, backup_file);
+
+        fclose(backup_file);
 
         // The size might give away what kind of backup it is.
         switch (backup_size) {
@@ -1741,9 +1763,9 @@ uint32_t load_backup(char *name)
 uint32_t save_backup(char *name)
 {
     if (backup_type != BACKUP_NONE) {
-        file_open(backup_file, name, write);
+        FILE *backup_file = fopen(name, "wb");
 
-        if (file_check_valid(backup_file)) {
+        if (backup_file) {
             uint32_t backup_size = 0;
 
             switch (backup_type) {
@@ -1772,9 +1794,9 @@ uint32_t save_backup(char *name)
                 break;
             }
 
-            file_write(backup_file, gamepak_backup, backup_size);
+            fwrite(gamepak_backup, 1, backup_size, backup_file);
 
-            file_close(backup_file);
+            fclose(backup_file);
             return 1;
         }
     }
@@ -1838,6 +1860,7 @@ int32_t parse_config_line(char *current_line, char *current_variable, char *curr
     return 0;
 }
 
+/*
 int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_maker)
 {
     char current_line[256];
@@ -1853,7 +1876,7 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
     translation_gate_targets = 0;
     flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
 
-    sprintf(config_path, "%s/%s", main_path, CONFIG_FILENAME);
+    sprintf(config_path, "%s/%s", home, CONFIG_FILENAME);
 
     config_file = fopen(config_path, "rb");
 
@@ -1888,7 +1911,7 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
                             }
                         }
 
-                        if (!strcmp(current_variable, "iwram_stack_optimize") && !strcmp(current_value, "no\0")) /* \0 for broken toolchain workaround */
+                        if (!strcmp(current_variable, "iwram_stack_optimize") && !strcmp(current_value, "no\0"))
                         {
                             iwram_stack_optimize = 0;
                         }
@@ -1918,31 +1941,35 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
     printf("game config missing\n");
     return -1;
 }
-
+*/
 int32_t load_gamepak_raw(char *name)
 {
-    file_open(gamepak_file, name, read);
+    FILE *gamepak_file = fopen(name, "rb");
 
-    if (file_check_valid(gamepak_file)) {
-        uint32_t file_size = file_length(name, gamepak_file);
+    if (gamepak_file) {
+        uint32_t file_size;
+
+        fseek(gamepak_file, 0, SEEK_END);
+        file_size = ftell(gamepak_file);
+        fseek(gamepak_file, 0, SEEK_SET);
 
         // First, close the last one if it was open, we won't
         // be needing it anymore.
-        if (file_check_valid(gamepak_file_large))
-            file_close(gamepak_file_large);
+        if (gamepak_file_large)
+            fclose(gamepak_file_large);
 
         // If it's a big file size keep it, don't close it, we'll
         // probably want to load from it more later.
         if (file_size <= gamepak_ram_buffer_size) {
-            file_read(gamepak_file, gamepak_rom, file_size);
+            fread(gamepak_rom, 1, file_size, gamepak_file);
 
-            file_close(gamepak_file);
+            fclose(gamepak_file);
 
             gamepak_file_large = NULL;
         }
         else {
             // Read in just enough for the header
-            file_read(gamepak_file, gamepak_rom, 0x100);
+            fread(gamepak_rom, 1, 0x100, gamepak_file);
             gamepak_file_large = gamepak_file;
         }
 
@@ -1976,7 +2003,7 @@ uint32_t load_gamepak(char *name)
         strncpy(gamepak_filename, name, sizeof(gamepak_filename));
         gamepak_filename[sizeof(gamepak_filename) - 1] = 0;
 
-        make_rpath(backup_filename, sizeof(backup_filename), ".sav");
+        make_save_path(backup_filename, sizeof(backup_filename), ".sav");
         if (!load_backup(backup_filename)) {
             // try path used by older versions
             strcpy(backup_filename, name);
@@ -2005,14 +2032,14 @@ uint32_t load_gamepak(char *name)
 
 int32_t load_bios(char *name)
 {
-    file_open(bios_file, name, read);
+    FILE *bios_file = fopen(name, "rb");
 
-    if (file_check_valid(bios_file)) {
-        file_read(bios_file, bios_rom, 0x4000);
+    if (bios_file) {
+        fread(bios_rom, 1, 0x4000, bios_file);
 
         // This is a hack to get Zelda working, because emulating
         // the proper memory read behavior here is much too expensive.
-        file_close(bios_file);
+        fclose(bios_file);
         return 0;
     }
 
@@ -2602,8 +2629,8 @@ uint8_t *load_gamepak_page(uint32_t physical_index)
     gamepak_memory_map[page_index].physical_index = physical_index;
     page_time++;
 
-    file_seek(gamepak_file_large, physical_index * (32 * 1024), SEEK_SET);
-    file_read(gamepak_file_large, swap_location, (32 * 1024));
+    fseek(gamepak_file_large, physical_index * (32 * 1024), SEEK_SET);
+    fread(swap_location, 1, (32 * 1024), gamepak_file_large);
     memory_map_read[(0x8000000 / (32 * 1024)) + physical_index] = swap_location;
     memory_map_read[(0xA000000 / (32 * 1024)) + physical_index] = swap_location;
     memory_map_read[(0xC000000 / (32 * 1024)) + physical_index] = swap_location;
@@ -2783,29 +2810,21 @@ void bios_region_read_allow() { memory_map_read[0] = bios_rom; }
 
 void bios_region_read_protect() { memory_map_read[0] = NULL; }
 
-#define savestate_block(type)                                                                                                                                                                          \
-    cpu_##type##_savestate(savestate_file);                                                                                                                                                            \
-    input_##type##_savestate(savestate_file);                                                                                                                                                          \
-    main_##type##_savestate(savestate_file);                                                                                                                                                           \
-    memory_##type##_savestate(savestate_file);                                                                                                                                                         \
-    sound_##type##_savestate(savestate_file);                                                                                                                                                          \
-    video_##type##_savestate(savestate_file)
-
 void load_state(char *savestate_filename)
 {
-    file_open(savestate_file, savestate_filename, read);
-    if (file_check_valid(savestate_file)) {
+    FILE *savestate_file = fopen(savestate_filename, "rb");
+    if (savestate_file) {
         char current_gamepak_filename[512];
         uint32_t i;
         uint32_t current_color;
 
-        file_seek(savestate_file, (240 * 160 * 2) + sizeof(time_t), SEEK_SET);
+        fseek(savestate_file, (240 * 160 * 2) + sizeof(time_t), SEEK_SET);
 
         strcpy(current_gamepak_filename, gamepak_filename);
 
-        savestate_block(read);
+        //savestate_block(read);
 
-        file_close(savestate_file);
+        fclose(savestate_file);
 
         flush_translation_cache_ram();
         flush_translation_cache_rom();
@@ -2855,65 +2874,137 @@ uint8_t *write_mem_ptr;
 void save_state(char *savestate_filename, uint16_t *screen_capture)
 {
     write_mem_ptr = savestate_write_buffer;
-    file_open(savestate_file, savestate_filename, write);
-    if (file_check_valid(savestate_file)) {
+    FILE *savestate_file = fopen(savestate_filename, "wb");
+    if (savestate_file) {
         time_t current_time;
-        file_write_mem(savestate_file, screen_capture, 240 * 160 * 2);
+        memcpy(write_mem_ptr, screen_capture, 240 * 160 * 2);
+        write_mem_ptr += 240 * 160 * 2;
 
         time(&current_time);
-        file_write_mem_variable(savestate_file, current_time);
+        memcpy(write_mem_ptr, &current_time, sizeof(current_time));
+        write_mem_ptr += sizeof(current_time);
 
-        savestate_block(write_mem);
-        file_write(savestate_file, savestate_write_buffer, sizeof(savestate_write_buffer));
+        //savestate_block(write_mem);
+        fwrite(savestate_write_buffer, 1, sizeof(savestate_write_buffer), savestate_file);
 
-        file_close(savestate_file);
+        fclose(savestate_file);
     }
 }
 
-#define memory_savestate_builder(type)                                                                                                                                                                 \
-    void memory_##type##_savestate(FILE *savestate_file)                                                                                                                                               \
-    {                                                                                                                                                                                                  \
-        uint32_t i;                                                                                                                                                                                    \
-                                                                                                                                                                                                       \
-        file_##type##_variable(savestate_file, backup_type);                                                                                                                                           \
-        file_##type##_variable(savestate_file, sram_size);                                                                                                                                             \
-        file_##type##_variable(savestate_file, flash_mode);                                                                                                                                            \
-        file_##type##_variable(savestate_file, flash_command_position);                                                                                                                                \
-        file_##type##_variable(savestate_file, flash_bank_ptr);                                                                                                                                        \
-        file_##type##_variable(savestate_file, flash_device_id);                                                                                                                                       \
-        file_##type##_variable(savestate_file, flash_manufacturer_id);                                                                                                                                 \
-        file_##type##_variable(savestate_file, flash_size);                                                                                                                                            \
-        file_##type##_variable(savestate_file, eeprom_size);                                                                                                                                           \
-        file_##type##_variable(savestate_file, eeprom_mode);                                                                                                                                           \
-        file_##type##_variable(savestate_file, eeprom_address_length);                                                                                                                                 \
-        file_##type##_variable(savestate_file, eeprom_address);                                                                                                                                        \
-        file_##type##_variable(savestate_file, eeprom_counter);                                                                                                                                        \
-        file_##type##_variable(savestate_file, rtc_state);                                                                                                                                             \
-        file_##type##_variable(savestate_file, rtc_write_mode);                                                                                                                                        \
-        file_##type##_array(savestate_file, rtc_registers);                                                                                                                                            \
-        file_##type##_variable(savestate_file, rtc_command);                                                                                                                                           \
-        file_##type##_array(savestate_file, rtc_data);                                                                                                                                                 \
-        file_##type##_variable(savestate_file, rtc_status);                                                                                                                                            \
-        file_##type##_variable(savestate_file, rtc_data_bytes);                                                                                                                                        \
-        file_##type##_variable(savestate_file, rtc_bit_count);                                                                                                                                         \
-        file_##type##_array(savestate_file, eeprom_buffer);                                                                                                                                            \
-        file_##type##_array(savestate_file, gamepak_filename);                                                                                                                                         \
-        file_##type##_array(savestate_file, dma);                                                                                                                                                      \
-                                                                                                                                                                                                       \
-        file_##type(savestate_file, iwram + 0x8000, 0x8000);                                                                                                                                           \
-        for (i = 0; i < 8; i++) {                                                                                                                                                                      \
-            file_##type(savestate_file, ewram + (i * 0x10000) + 0x8000, 0x8000);                                                                                                                       \
-        }                                                                                                                                                                                              \
-        file_##type(savestate_file, vram, 0x18000);                                                                                                                                                    \
-        file_##type(savestate_file, oam_ram, 0x400);                                                                                                                                                   \
-        file_##type(savestate_file, palette_ram, 0x400);                                                                                                                                               \
-        file_##type(savestate_file, io_registers, 0x8000);                                                                                                                                             \
-                                                                                                                                                                                                       \
-        /* This is a hack, for now. */                                                                                                                                                                 \
-        if ((flash_bank_ptr < gamepak_backup) || (flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {                                                                                                  \
-            flash_bank_ptr = gamepak_backup;                                                                                                                                                           \
-        }                                                                                                                                                                                              \
-    }
+void memory_read_savestate(FILE *savestate_file)
+{
+    uint32_t i;
 
-memory_savestate_builder(read);
-memory_savestate_builder(write_mem);
+    fread(&backup_type, 1, sizeof(backup_type), savestate_file);
+    fread(&sram_size, 1, sizeof(sram_size), savestate_file);
+    fread(&flash_mode, 1, sizeof(flash_mode), savestate_file);
+    fread(&flash_command_position, 1, sizeof(flash_command_position), savestate_file);
+    fread(&flash_bank_ptr, 1, sizeof(flash_bank_ptr), savestate_file);
+    fread(&flash_device_id, 1, sizeof(flash_device_id), savestate_file);
+    fread(&flash_manufacturer_id, 1, sizeof(flash_manufacturer_id), savestate_file);
+    fread(&flash_size, 1, sizeof(flash_size), savestate_file);
+    fread(&eeprom_size, 1, sizeof(eeprom_size), savestate_file);
+    fread(&eeprom_mode, 1, sizeof(eeprom_mode), savestate_file);
+    fread(&eeprom_address_length, 1, sizeof(eeprom_address_length), savestate_file);
+    fread(&eeprom_address, 1, sizeof(eeprom_address), savestate_file);
+    fread(&eeprom_counter, 1, sizeof(eeprom_counter), savestate_file);
+    fread(&rtc_state, 1, sizeof(rtc_state), savestate_file);
+    fread(&rtc_write_mode, 1, sizeof(rtc_write_mode), savestate_file);
+    fread(rtc_registers, 1, sizeof(rtc_registers), savestate_file);
+    fread(&rtc_command, 1, sizeof(rtc_command), savestate_file);
+    fread(rtc_data, 1, sizeof(rtc_data), savestate_file);
+    fread(&rtc_status, 1, sizeof(rtc_status), savestate_file);
+    fread(&rtc_data_bytes, 1, sizeof(rtc_data_bytes), savestate_file);
+    fread(&rtc_bit_count, 1, sizeof(rtc_bit_count), savestate_file);
+    fread(eeprom_buffer, 1, sizeof(eeprom_buffer), savestate_file);
+    fread(gamepak_filename, 1, sizeof(gamepak_filename), savestate_file);
+    fread(dma, 1, sizeof(dma), savestate_file);
+
+    fread(iwram + 0x8000, 1, 0x8000, savestate_file);
+    for (i = 0; i < 8; i++) {
+        fread(ewram + (i * 0x10000) + 0x8000, 1, 0x8000, savestate_file);
+    }
+    fread(vram, 1, 0x18000, savestate_file);
+    fread(oam_ram, 1, 0x400, savestate_file);
+    fread(palette_ram, 1, 0x400, savestate_file);
+    fread(io_registers, 1, 0x8000, savestate_file);
+
+    /* This is a hack, for now. */
+    if ((flash_bank_ptr < gamepak_backup) || (flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
+        flash_bank_ptr = gamepak_backup;
+    }
+}
+
+void memory_write_mem_savestate(FILE *savestate_file)
+{
+    uint32_t i;
+
+    memcpy(write_mem_ptr, &backup_type, sizeof(backup_type));
+    write_mem_ptr += sizeof(backup_type);
+    memcpy(write_mem_ptr, &sram_size, sizeof(sram_size));
+    write_mem_ptr += sizeof(sram_size);
+    memcpy(write_mem_ptr, &flash_mode, sizeof(flash_mode));
+    write_mem_ptr += sizeof(flash_mode);
+    memcpy(write_mem_ptr, &flash_command_position, sizeof(flash_command_position));
+    write_mem_ptr += sizeof(flash_command_position);
+    memcpy(write_mem_ptr, &flash_bank_ptr, sizeof(flash_bank_ptr));
+    write_mem_ptr += sizeof(flash_bank_ptr);
+    memcpy(write_mem_ptr, &flash_device_id, sizeof(flash_device_id));
+    write_mem_ptr += sizeof(flash_device_id);
+    memcpy(write_mem_ptr, &flash_manufacturer_id, sizeof(flash_manufacturer_id));
+    write_mem_ptr += sizeof(flash_manufacturer_id);
+    memcpy(write_mem_ptr, &flash_size, sizeof(flash_size));
+    write_mem_ptr += sizeof(flash_size);
+    memcpy(write_mem_ptr, &eeprom_size, sizeof(eeprom_size));
+    write_mem_ptr += sizeof(eeprom_size);
+    memcpy(write_mem_ptr, &eeprom_mode, sizeof(eeprom_mode));
+    write_mem_ptr += sizeof(eeprom_mode);
+    memcpy(write_mem_ptr, &eeprom_address_length, sizeof(eeprom_address_length));
+    write_mem_ptr += sizeof(eeprom_address_length);
+    memcpy(write_mem_ptr, &eeprom_address, sizeof(eeprom_address));
+    write_mem_ptr += sizeof(eeprom_address);
+    memcpy(write_mem_ptr, &eeprom_counter, sizeof(eeprom_counter));
+    write_mem_ptr += sizeof(eeprom_counter);
+    memcpy(write_mem_ptr, &rtc_state, sizeof(rtc_state));
+    write_mem_ptr += sizeof(rtc_state);
+    memcpy(write_mem_ptr, &rtc_write_mode, sizeof(rtc_write_mode));
+    write_mem_ptr += sizeof(rtc_write_mode);
+    memcpy(write_mem_ptr, rtc_registers, sizeof(rtc_registers));
+    write_mem_ptr += sizeof(rtc_registers);
+    memcpy(write_mem_ptr, &rtc_command, sizeof(rtc_command));
+    write_mem_ptr += sizeof(rtc_command);
+    memcpy(write_mem_ptr, rtc_data, sizeof(rtc_data));
+    write_mem_ptr += sizeof(rtc_data);
+    memcpy(write_mem_ptr, &rtc_status, sizeof(rtc_status));
+    write_mem_ptr += sizeof(rtc_status);
+    memcpy(write_mem_ptr, &rtc_data_bytes, sizeof(rtc_data_bytes));
+    write_mem_ptr += sizeof(rtc_data_bytes);
+    memcpy(write_mem_ptr, &rtc_bit_count, sizeof(rtc_bit_count));
+    write_mem_ptr += sizeof(rtc_bit_count);
+    memcpy(write_mem_ptr, eeprom_buffer, sizeof(eeprom_buffer));
+    write_mem_ptr += sizeof(eeprom_buffer);
+    memcpy(write_mem_ptr, gamepak_filename, sizeof(gamepak_filename));
+    write_mem_ptr += sizeof(gamepak_filename);
+    memcpy(write_mem_ptr, dma, sizeof(dma));
+    write_mem_ptr += sizeof(dma);
+
+    memcpy(write_mem_ptr, iwram + 0x8000, 0x8000);
+    write_mem_ptr += 0x8000;
+    for (i = 0; i < 8; i++) {
+        memcpy(write_mem_ptr, ewram + (i * 0x10000) + 0x8000, 0x8000);
+        write_mem_ptr += 0x8000;
+    }
+    memcpy(write_mem_ptr, vram, 0x18000);
+    write_mem_ptr += 0x18000;
+    memcpy(write_mem_ptr, oam_ram, 0x400);
+    write_mem_ptr += 0x400;
+    memcpy(write_mem_ptr, palette_ram, 0x400);
+    write_mem_ptr += 0x400;
+    memcpy(write_mem_ptr, io_registers, 0x8000);
+    write_mem_ptr += 0x8000;
+
+    /* This is a hack, for now. */
+    if ((flash_bank_ptr < gamepak_backup) || (flash_bank_ptr > (gamepak_backup + (1024 * 64)))) {
+        flash_bank_ptr = gamepak_backup;
+    }
+}

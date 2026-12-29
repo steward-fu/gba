@@ -1,21 +1,25 @@
 BIN     = mygba
+CC		= ccache gcc
 
 #CFLAGS += -O2
 CFLAGS += -mcpu=cortex-a9
 CFLAGS += -mtune=cortex-a15
 CFLAGS += -mfpu=neon-vfpv4
 CFLAGS += -marm
-CFLAGS += -ggdb
 CFLAGS += -MMD
 CFLAGS += -MP
-CFLAGS += `sdl-config --cflags`
+CFLAGS += -ggdb
+CFLAGS += -pipe
+CFLAGS += -DXT897
+CFLAGS += -D_GNU_SOURCE
+CFLAGS += -I/usr/include/SDL
 
 LIBS   += -lz
 LIBS   += -lpng
 LIBS   += -lpthread
+LIBS   += -lSDL
 LIBS   += -lSDL_ttf
 LIBS   += -lSDL_image
-LIBS   += `sdl-config --libs`
 
 VPATH   = .
 OBJS    = main.o \

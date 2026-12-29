@@ -3839,13 +3839,19 @@ void move_reg(uint32_t *new_reg)
     reg = new_reg;
 }
 
-#define cpu_savestate_builder(type)                                                                                                                                                                    \
-    void cpu_##type##_savestate(FILE *savestate_file)                                                                                                                                                  \
-    {                                                                                                                                                                                                  \
-        file_##type(savestate_file, reg, 0x100);                                                                                                                                                       \
-        file_##type##_array(savestate_file, spsr);                                                                                                                                                     \
-        file_##type##_array(savestate_file, reg_mode);                                                                                                                                                 \
-    }
+void cpu_read_savestate(FILE *savestate_file)
+{
+    fread(reg, 1, 0x100, savestate_file);
+    fread(spsr, 1, sizeof(spsr), savestate_file);
+    fread(reg_mode, 1, sizeof(reg_mode), savestate_file);
+}
 
-cpu_savestate_builder(read);
-cpu_savestate_builder(write_mem);
+void cpu_write_mem_savestate(FILE *savestate_file)
+{
+    memcpy(write_mem_ptr, reg, 0x100);
+    write_mem_ptr += 0x100;
+    memcpy(write_mem_ptr, spsr, sizeof(spsr));
+    write_mem_ptr += sizeof(spsr);
+    memcpy(write_mem_ptr, reg_mode, sizeof(reg_mode));
+    write_mem_ptr += sizeof(reg_mode);
+}

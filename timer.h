@@ -7,19 +7,19 @@ typedef enum {
     TIMER_INACTIVE,
     TIMER_PRESCALE,
     TIMER_CASCADE
-} timer_status_type;
+} timer_status;
 
 typedef enum {
     TIMER_NO_IRQ,
     TIMER_TRIGGER_IRQ
-} timer_irq_type;
+} timer_irq;
 
 typedef enum {
     TIMER_DS_CHANNEL_NONE,
     TIMER_DS_CHANNEL_A,
     TIMER_DS_CHANNEL_B,
     TIMER_DS_CHANNEL_BOTH
-} timer_ds_channel_type;
+} timer_ds_sel;
 
 typedef struct {
     int32_t count;
@@ -27,12 +27,17 @@ typedef struct {
     uint32_t prescale;
     uint32_t stop_cpu_ticks;
     uint32_t frequency_step;
-    timer_ds_channel_type direct_sound_channels;
-    timer_irq_type irq;
-    timer_status_type status;
-} timer_type;
+    timer_ds_sel ds_sel;
+    timer_irq irq;
+    timer_status status;
+} mytimer_t;
 
-int trigger_timer(int timer_number, uint32_t value);
-int count_timer(int timer_number, uint32_t value);
+uint32_t update_timer(int n);
+
+int quit_timer(void);
+int init_timer(void);
+int check_timer(int n);
+int count_timer(int n, uint32_t v);
+int trigger_timer(int n, uint32_t v);
 
 #endif

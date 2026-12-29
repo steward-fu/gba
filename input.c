@@ -114,7 +114,7 @@ uint32_t update_input(void)
                 uint16_t *s = copy_screen();
 
                 show_qsave_info = 100;
-                make_rpath(f, sizeof(f), ".svs");
+                make_save_path(f, sizeof(f), ".svs");
                 save_state(f, s);
                 free(s);
 
@@ -126,7 +126,7 @@ uint32_t update_input(void)
                 char f[255] = { 0 };
 
                 show_qload_info = 100;
-                make_rpath(f, sizeof(f), ".svs");
+                make_save_path(f, sizeof(f), ".svs");
                 load_state(f);
                 return 1;
             }
@@ -154,10 +154,11 @@ uint32_t update_input(void)
 
 void input_read_savestate(FILE *f)
 {
-    file_read_variable(f, cur_keys);
+    fread(&cur_keys, 1, sizeof(cur_keys), f);
 }
 
 void input_write_mem_savestate(FILE *f)
 {
-    file_write_mem_variable(f, cur_keys);
+    memcpy(write_mem_ptr, &cur_keys, sizeof(cur_keys));
+    write_mem_ptr += sizeof(cur_keys);
 }

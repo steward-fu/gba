@@ -26,6 +26,7 @@
 #include "cheat.h"
 #include "memory.h"
 
+extern mymem_t mymem;
 extern uint32_t cpu_ticks;
 extern uint32_t frame_ticks;
 extern uint32_t execute_cycles;
@@ -806,9 +807,6 @@ render_scanline_text_builder(transparent, color32);
 render_scanline_text_builder(base, alpha);
 render_scanline_text_builder(transparent, alpha);
 
-int32_t affine_reference_x[2] = { 0 };
-int32_t affine_reference_y[2] = { 0 };
-
 #define affine_render_bg_pixel_normal() current_pixel = palette_ram_converted[0]
 
 #define affine_render_bg_pixel_alpha() current_pixel = bg_combine
@@ -976,8 +974,8 @@ int32_t affine_reference_y[2] = { 0 };
                                                                                                                                                                                                        \
         dx = (int16_t)io_registers[REG_BG2PA + layer_offset];                                                                                                                                          \
         dy = (int16_t)io_registers[REG_BG2PC + layer_offset];                                                                                                                                          \
-        source_x = affine_reference_x[layer - 2] + (start * dx);                                                                                                                                       \
-        source_y = affine_reference_y[layer - 2] + (start * dy);                                                                                                                                       \
+        source_x = mymem.affine.x[layer - 2] + (start * dx);                                                                                                                                       \
+        source_y = mymem.affine.y[layer - 2] + (start * dy);                                                                                                                                       \
                                                                                                                                                                                                        \
         end -= start;                                                                                                                                                                                  \
                                                                                                                                                                                                        \
@@ -1136,8 +1134,8 @@ render_scanline_affine_builder(transparent, alpha);
                                                                                                                                                                                                        \
         end -= start;                                                                                                                                                                                  \
                                                                                                                                                                                                        \
-        source_x = affine_reference_x[0] + (start * dx);                                                                                                                                               \
-        source_y = affine_reference_y[0] + (start * dy);                                                                                                                                               \
+        source_x = mymem.affine.x[0] + (start * dx);                                                                                                                                               \
+        source_y = mymem.affine.y[0] + (start * dy);                                                                                                                                               \
                                                                                                                                                                                                        \
         if (dy == 0) {                                                                                                                                                                                 \
             bitmap_render_scale(type, alpha_op, width, height);                                                                                                                                        \
@@ -2523,10 +2521,10 @@ int update_scanline(void)
         }
     }
 
-    affine_reference_x[0] += (int16_t)io_registers[REG_BG2PB];
-    affine_reference_y[0] += (int16_t)io_registers[REG_BG2PD];
-    affine_reference_x[1] += (int16_t)io_registers[REG_BG3PB];
-    affine_reference_y[1] += (int16_t)io_registers[REG_BG3PD];
+    mymem.affine.x[0] += (int16_t)io_registers[REG_BG2PB];
+    mymem.affine.y[0] += (int16_t)io_registers[REG_BG2PD];
+    mymem.affine.x[1] += (int16_t)io_registers[REG_BG3PB];
+    mymem.affine.y[1] += (int16_t)io_registers[REG_BG3PD];
 
     return 0;
 }
@@ -2716,17 +2714,5 @@ int save_png(const char *fpath)
     fclose(fp);
 
     return 0;
-}
-
-void video_read_savestate(FILE *f)
-{
-    file_read_array(f, affine_reference_x);
-    file_read_array(f, affine_reference_y);
-}
-
-void video_write_mem_savestate(FILE *f)
-{
-    file_write_mem_array(f, affine_reference_x);
-    file_write_mem_array(f, affine_reference_y);
 }
 

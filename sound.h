@@ -76,7 +76,7 @@ typedef struct {
     uint32_t wave_bank;
     uint32_t wave_volume;
     gbc_sound_status status;
-    uint32_t active_flag;
+    uint32_t active;
     uint32_t master_enable;
     int8_t *sample_data;
 } gbc_sound_struct;
@@ -111,7 +111,7 @@ int enable_sound(uint32_t value);
 int trigger_gbc_sound(uint32_t value);
 int trigger_direct_sound(uint32_t value);
 
-void sound_timer(uint32_t freq_step, uint32_t channel);
+int sound_timer(uint32_t freq_step, uint32_t channel);
 int sound_timer_queue8(uint32_t channel, uint8_t value);
 int sound_timer_queue16(uint32_t channel, uint16_t value);
 int sound_timer_queue32(uint32_t channel, uint32_t value);

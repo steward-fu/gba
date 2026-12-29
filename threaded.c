@@ -3207,15 +3207,15 @@ void flush_translation_cache_bios()
 
 void dump_translation_cache()
 {
-    file_open(ram_cache, cache_dump_prefix "ram_cache.bin", write);
-    file_write(ram_cache, ram_translation_cache, ram_translation_ptr - ram_translation_cache);
-    file_close(ram_cache);
+    FILE *ram_cache = fopen(cache_dump_prefix "ram_cache.bin", "wb");
+    fwrite(ram_translation_cache, 1, ram_translation_ptr - ram_translation_cache, ram_cache);
+    fclose(ram_cache);
 
-    file_open(rom_cache, cache_dump_prefix "rom_cache.bin", write);
-    file_write(rom_cache, rom_translation_cache, rom_translation_ptr - rom_translation_cache);
-    file_close(rom_cache);
+    FILE *rom_cache = fopen(cache_dump_prefix "rom_cache.bin", "wb");
+    fwrite(rom_translation_cache, 1, rom_translation_ptr - rom_translation_cache, rom_cache);
+    fclose(rom_cache);
 
-    file_open(bios_cache, cache_dump_prefix "bios_cache.bin", write);
-    file_write(bios_cache, bios_translation_cache, bios_translation_ptr - bios_translation_cache);
-    file_close(bios_cache);
+    FILE *bios_cache = fopen(cache_dump_prefix "bios_cache.bin", "wb");
+    fwrite(bios_translation_cache, 1, bios_translation_ptr - bios_translation_cache, bios_cache);
+    fclose(bios_cache);
 }

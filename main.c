@@ -26,27 +26,12 @@
 #include "cheat.h"
 #include "memory.h"
 
-extern uint32_t cpu_ticks;
-extern uint32_t frame_ticks;
-extern uint32_t execute_cycles;
-//extern frameskip_type current_frameskip_type;
-extern uint32_t frameskip_value;
-extern uint32_t random_skip;
-extern uint32_t global_cycles_per_instruction;
-extern uint32_t skip_next_frame;
-extern uint64_t base_timestamp;
-extern char main_path[255];
-extern uint32_t clock_speed;
-
-extern dma_transfer_type dma[4];
-extern int32_t affine_reference_x[2];
-extern int32_t affine_reference_y[2];
-extern timer_type timer[4];
+extern mymem_t mymem;
+mygba_t mygba = { 0 };
 
 uint32_t breakpoint_value = 0x7c5000;
 uint32_t global_cycles_per_instruction = 1;
 
-//frameskip_type current_frameskip_type = auto_frameskip;
 uint32_t frameskip_value = 2;
 uint32_t frameskip_counter = 0;
 
@@ -55,133 +40,25 @@ uint32_t skip_next_frame = 0;
 uint32_t cpu_ticks = 0;
 uint32_t frame_ticks = 0;
 
-uint32_t execute_cycles = 960;
-int32_t video_count = 960;
-uint32_t ticks = 0;
-
-uint32_t arm_frame = 0;
-uint32_t thumb_frame = 0;
-uint32_t last_frame = 0;
-
-uint32_t cycle_memory_access = 0;
-uint32_t cycle_pc_relative_access = 0;
-uint32_t cycle_sp_relative_access = 0;
-uint32_t cycle_block_memory_access = 0;
-uint32_t cycle_block_memory_sp_access = 0;
-uint32_t cycle_block_memory_words = 0;
-uint32_t cycle_dma16_words = 0;
-uint32_t cycle_dma32_words = 0;
-uint32_t flush_ram_count = 0;
-uint32_t gbc_update_count = 0;
-uint32_t oam_update_count = 0;
-
-char main_path[255];
-uint32_t event_cycles = 0;
-const uint32_t event_cycles_trigger = 60 * 5;
-
-static uint32_t fps = 60;
-static uint32_t frames_drawn = 60;
-
-void flush_cache(void *start, uint32_t size)
-{
-#ifdef __ARM_EABI__
-    __asm__("mov  r0, %0 ;"
-            "mov  r1, %1 ;"
-            "mov  r2, #0 ;"
-            "mov  r7, %2 ;"
-            "swi  0"
-            :
-            : "r"(start), "r"(start + size), "r"(__ARM_NR_cacheflush)
-            : "r0", "r1", "r2", "r3", "r7");
-#else
-    __asm__("mov  r0, %0 ;"
-            "mov  r1, %1 ;"
-            "mov  r2, #0 ;"
-            "swi  %2"
-            :
-            : "r"(start), "r"(start + size), "i" __ARM_NR_cacheflush
-            : "r0", "r1", "r2", "r3");
-#endif
-}
-
-#define check_count(count_var)                                                                                                                                                                         \
-    if (count_var < execute_cycles)                                                                                                                                                                    \
-        execute_cycles = count_var;
-
-#define check_timer(timer_number)                                                                                                                                                                      \
-    if (timer[timer_number].status == TIMER_PRESCALE)                                                                                                                                                  \
-        check_count(timer[timer_number].count);
-
-#define update_timer(timer_number)                                                                                                                                                                     \
-    if (timer[timer_number].status != TIMER_INACTIVE) {                                                                                                                                                \
-        if (timer[timer_number].status != TIMER_CASCADE) {                                                                                                                                             \
-            timer[timer_number].count -= execute_cycles;                                                                                                                                               \
-            io_registers[REG_TM##timer_number##D] = -(timer[timer_number].count >> timer[timer_number].prescale);                                                                                      \
-        }                                                                                                                                                                                              \
-                                                                                                                                                                                                       \
-        if (timer[timer_number].count <= 0) {                                                                                                                                                          \
-            if (timer[timer_number].irq == TIMER_TRIGGER_IRQ)                                                                                                                                          \
-                irq_raised |= IRQ_TIMER##timer_number;                                                                                                                                                 \
-                                                                                                                                                                                                       \
-            if ((timer_number != 3) && (timer[timer_number + 1].status == TIMER_CASCADE)) {                                                                                                            \
-                timer[timer_number + 1].count--;                                                                                                                                                       \
-                io_registers[REG_TM0D + (timer_number + 1) * 2] = -(timer[timer_number + 1].count);                                                                                                    \
-            }                                                                                                                                                                                          \
-                                                                                                                                                                                                       \
-            if (timer_number < 2) {                                                                                                                                                                    \
-                if (timer[timer_number].direct_sound_channels & 0x01)                                                                                                                                  \
-                    sound_timer(timer[timer_number].frequency_step, 0);                                                                                                                                \
-                                                                                                                                                                                                       \
-                if (timer[timer_number].direct_sound_channels & 0x02)                                                                                                                                  \
-                    sound_timer(timer[timer_number].frequency_step, 1);                                                                                                                                \
-            }                                                                                                                                                                                          \
-                                                                                                                                                                                                       \
-            timer[timer_number].count += (timer[timer_number].reload << timer[timer_number].prescale);                                                                                                 \
-        }                                                                                                                                                                                              \
-    }
-
-static void ChangeWorkingDirectory(char *exe)
-{
-    char *s = strrchr(exe, '/');
-
-    if (s != NULL) {
-        *s = '\0';
-        chdir(exe);
-        *s = '/';
-    }
-}
+char home[255] = { 0 };
 
 int init_main(void)
 {
-    uint32_t i = 0;
     struct stat st = { 0 };
 
-    if (stat(QSAVE_PATH, &st) == -1) {
-        mkdir(QSAVE_PATH, 0700);
+    if (stat(SAVE_PATH, &st) == -1) {
+        mkdir(SAVE_PATH, 0700);
     }
 
     if (stat(SHOT_PATH, &st) == -1) {
         mkdir(SHOT_PATH, 0700);
     }
 
-    skip_next_frame = 0;
-
-    for (i = 0; i < 4; i++) {
-        dma[i].start_type = DMA_INACTIVE;
-        dma[i].direct_sound_channel = DMA_NO_DIRECT_SOUND;
-        timer[i].status = TIMER_INACTIVE;
-        timer[i].reload = 0x10000;
-        timer[i].stop_cpu_ticks = 0;
-    }
-
-    timer[0].direct_sound_channels = TIMER_DS_CHANNEL_BOTH;
-    timer[1].direct_sound_channels = TIMER_DS_CHANNEL_NONE;
-
     cpu_ticks = 0;
     frame_ticks = 0;
 
-    execute_cycles = 960;
-    video_count = 960;
+    mygba.video_cnt = 960;
+    mygba.exe_cycles = 960;
 
     flush_translation_cache_rom();
     flush_translation_cache_ram();
@@ -192,82 +69,58 @@ int init_main(void)
 
 int main(int argc, char *argv[])
 {
-    int ret = 0;
-    char bios_filename[512] = { 0 };
+    int r = 0;
+    char bios[255] = { 0 };
 
     init_gamepak_buffer();
-    ChangeWorkingDirectory(argv[0]);
-    getcwd(main_path, sizeof(main_path));
-    // load_config_file();
-
+    getcwd(home, sizeof(home));
     gamepak_filename[0] = 0;
 
-    init_video();
-
-    sprintf(bios_filename, "%s/%s", main_path, "gba_bios.bin");
-    ret = load_bios(bios_filename);
-    if (ret != 0) {
-        printf("failed to load bios\n");
+    sprintf(bios, "%s/%s", home, "gba_bios.bin");
+    r = load_bios(bios);
+    if (r != 0) {
+        error("Failed to load bios (%s)\n", bios);
         quit_main();
+        return r;
     }
 
+    r = 0;
     init_main();
+    init_video();
+    init_dma();
+    init_timer();
     init_sound();
 
     if (argc > 1) {
         if (load_gamepak(argv[1]) == -1) {
-            printf("Failed to load gamepak %s, exiting.\n", argv[1]);
-            exit(-1);
+            r = -1;
+            error("Failed to load gamepak (%s)\n", argv[1]);
         }
-
-        init_cpu();
-        init_memory();
     }
     else {
-        char load_filename[512] = { 0 };
+        char fname[255] = { 0 };
 
-        if (load_file(load_filename) == -1) {
-            error("Failed to load rom\n");
-            exit(-1);
+        if (load_file(fname) == -1) {
+            r = -1;
+            error("Failed to load rom (%s)\n", fname);
         }
-        else {
-            if (load_gamepak(load_filename) == -1) {
-                error("Failed to load gamepak %s, exiting.\n", load_filename);
-                exit(-1);
-            }
-
-            init_cpu();
-            init_memory();
+        else if (load_gamepak(fname) == -1) {
+            r = -1;
+            error("Failed to load gamepak (%s)\n", fname);
         }
     }
-
-    last_frame = 0;
-    if (argc > 2) {
-        // current_debug_state = COUNTDOWN_BREAKPOINT;
-        breakpoint_value = strtol(argv[2], NULL, 16);
+    
+    if (r < 0) {
+        quit_main();
+        return -1;
     }
 
-    execute_arm_translate(execute_cycles);
-    execute_arm(execute_cycles);
+    init_cpu();
+    init_memory();
+    execute_arm_translate(mygba.exe_cycles);
+    execute_arm(mygba.exe_cycles);
 
     return 0;
-}
-
-void print_memory_stats(uint32_t *counter, uint32_t *region_stats, char *stats_str)
-{
-    uint32_t other_region_counter = region_stats[0x1] + region_stats[0xE] + region_stats[0xF];
-    uint32_t rom_region_counter = region_stats[0x8] + region_stats[0x9] + region_stats[0xA] + region_stats[0xB] + region_stats[0xC] + region_stats[0xD];
-    uint32_t _counter = *counter;
-
-    printf("memory access stats: %s (out of %d)\n", stats_str, _counter);
-    printf("bios: %f%%\tiwram: %f%%\tewram: %f%%\tvram: %f\n", region_stats[0x0] * 100.0 / _counter, region_stats[0x3] * 100.0 / _counter, region_stats[0x2] * 100.0 / _counter,
-           region_stats[0x6] * 100.0 / _counter);
-
-    printf("oam: %f%%\tpalette: %f%%\trom: %f%%\tother: %f%%\n", region_stats[0x7] * 100.0 / _counter, region_stats[0x5] * 100.0 / _counter, rom_region_counter * 100.0 / _counter,
-           other_region_counter * 100.0 / _counter);
-
-    *counter = 0;
-    memset(region_stats, 0, sizeof(uint32_t) * 16);
 }
 
 uint32_t update_gba(void)
@@ -275,46 +128,39 @@ uint32_t update_gba(void)
     irq_type irq_raised = IRQ_NONE;
 
     do {
-        cpu_ticks += execute_cycles;
+        cpu_ticks += mygba.exe_cycles;
 
         reg[CHANGED_PC_STATUS] = 0;
 
         if (gbc_sound_update) {
-            gbc_update_count++;
             update_gbc_sound(cpu_ticks);
             gbc_sound_update = 0;
         }
 
-        update_timer(0);
-        update_timer(1);
-        update_timer(2);
-        update_timer(3);
+        irq_raised |= update_timer(0);
+        irq_raised |= update_timer(1);
+        irq_raised |= update_timer(2);
+        irq_raised |= update_timer(3);
 
-        video_count -= execute_cycles;
+        mygba.video_cnt -= mygba.exe_cycles;
 
-        if (video_count <= 0) {
+        if (mygba.video_cnt <= 0) {
             uint32_t vcount = io_registers[REG_VCOUNT];
             uint32_t dispstat = io_registers[REG_DISPSTAT];
 
-            if ((dispstat & 0x02) == 0) {
+            if ((dispstat & 2) == 0) {
                 // Transition from hrefresh to hblank
-                video_count += (272);
-                dispstat |= 0x02;
+                mygba.video_cnt += (272);
+                dispstat |= 2;
 
-                if ((dispstat & 0x01) == 0) {
-                    uint32_t i;
-                    if (oam_update)
-                        oam_update_count++;
+                if ((dispstat & 1) == 0) {
+                    int i;
 
-                    // if (no_alpha) {
-                    // io_registers[REG_BLDCNT] = 0;
-                    //}
                     update_scanline();
-
-                    // If in visible area also fire HDMA
                     for (i = 0; i < 4; i++) {
-                        if (dma[i].start_type == DMA_START_HBLANK)
+                        if (dma[i].start_type == DMA_START_HBLANK) {
                             dma_transfer(dma + i);
+                        }
                     }
                 }
 
@@ -323,7 +169,7 @@ uint32_t update_gba(void)
             }
             else {
                 // Transition from hblank to next line
-                video_count += 960;
+                mygba.video_cnt += 960;
                 dispstat &= ~0x02;
 
                 vcount++;
@@ -337,10 +183,10 @@ uint32_t update_gba(void)
                         irq_raised |= IRQ_VBLANK;
                     }
 
-                    affine_reference_x[0] = (int32_t)(address32(io_registers, 0x28) << 4) >> 4;
-                    affine_reference_y[0] = (int32_t)(address32(io_registers, 0x2C) << 4) >> 4;
-                    affine_reference_x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
-                    affine_reference_y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
+                    mymem.affine.x[0] = (int32_t)(address32(io_registers, 0x28) << 4) >> 4;
+                    mymem.affine.y[0] = (int32_t)(address32(io_registers, 0x2C) << 4) >> 4;
+                    mymem.affine.x[1] = (int32_t)(address32(io_registers, 0x38) << 4) >> 4;
+                    mymem.affine.y[1] = (int32_t)(address32(io_registers, 0x3C) << 4) >> 4;
 
                     for (i = 0; i < 4; i++) {
                         if (dma[i].start_type == DMA_START_VBLANK)
@@ -366,11 +212,6 @@ uint32_t update_gba(void)
 
                     process_cheats();
 
-                    event_cycles++;
-                    if (event_cycles == event_cycles_trigger) {
-                        continue;
-                    }
-
                     vcount = 0;
                 }
 
@@ -393,7 +234,7 @@ uint32_t update_gba(void)
         if (irq_raised)
             raise_interrupt(irq_raised);
 
-        execute_cycles = video_count;
+        mygba.exe_cycles = mygba.video_cnt;
 
         check_timer(0);
         check_timer(1);
@@ -401,7 +242,7 @@ uint32_t update_gba(void)
         check_timer(3);
     } while (reg[CPU_HALT_STATE] != CPU_ACTIVE);
 
-    return execute_cycles;
+    return mygba.exe_cycles;
 }
 
 int quit_main(void)
@@ -410,53 +251,36 @@ int quit_main(void)
     quit_video();
     system("sync");
     exit(0);
+
+    return 0;
 }
 
-void reset_gba(void)
+int reset_gba(void)
 {
     init_main();
+    init_dma();
+    init_timer();
     init_memory();
     init_cpu();
     reset_sound();
+
+    return 0;
 }
 
-uint32_t file_length(char *dummy, FILE *fp)
+int change_ext(const char *src, char *buf, const char *ext)
 {
-    uint32_t length;
+    char *p = NULL;
 
-    fseek(fp, 0, SEEK_END);
-    length = ftell(fp);
-    fseek(fp, 0, SEEK_SET);
-
-    return length;
-}
-
-void delay_us(uint32_t us_count)
-{
-    // usleep(us_count);
-    SDL_Delay(us_count / 1000);
-}
-
-void get_ticks_us(uint64_t *r)
-{
-    struct timeval c = { 0 };
-
-    gettimeofday(&c, NULL);
-    *r = (uint64_t)c.tv_sec * 1000000 + c.tv_usec;
-}
-
-void change_ext(const char *src, char *buffer, const char *extension)
-{
-    char *dot_position;
-    strcpy(buffer, src);
-    dot_position = strrchr(buffer, '.');
-
-    if (dot_position) {
-        strcpy(dot_position, extension);
+    strcpy(buf, src);
+    p = strrchr(buf, '.');
+    if (p) {
+        strcpy(p, ext);
     }
+
+    return 0;
 }
 
-void make_rpath(char *buff, size_t size, const char *ext)
+int make_save_path(char *buf, size_t size, const char *ext)
 {
     char *p = NULL;
 
@@ -465,21 +289,12 @@ void make_rpath(char *buff, size_t size, const char *ext)
         p = gamepak_filename;
     }
 
-    snprintf(buff, size, "%s/%s/%s", main_path, QSAVE_PATH, p);
-    p = strrchr(buff, '.');
+    snprintf(buf, size, "%s/%s/%s", home, SAVE_PATH, p);
+    p = strrchr(buf, '.');
     if (p != NULL) {
         strcpy(p, ext);
     }
+
+    return 0;
 }
 
-#define main_savestate_builder(type)                                                                                                                                                                   \
-    void main_##type##_savestate(FILE *savestate_file)                                                                                                                                                 \
-    {                                                                                                                                                                                                  \
-        file_##type##_variable(savestate_file, cpu_ticks);                                                                                                                                             \
-        file_##type##_variable(savestate_file, execute_cycles);                                                                                                                                        \
-        file_##type##_variable(savestate_file, video_count);                                                                                                                                           \
-        file_##type##_array(savestate_file, timer);                                                                                                                                                    \
-    }
-
-main_savestate_builder(read);
-main_savestate_builder(write_mem);

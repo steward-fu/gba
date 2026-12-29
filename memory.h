@@ -99,6 +99,13 @@ typedef enum {
 
 typedef enum { FLASH_MANUFACTURER_MACRONIX = 0xC2, FLASH_MANUFACTURER_AMTEL = 0x1F, FLASH_MANUFACTURER_PANASONIC = 0x32, FLASH_MANUFACTURER_SST = 0xBF } flash_manufacturer_id_type;
 
+typedef struct {
+    struct {
+        int x[2];
+        int y[2];
+    } affine;
+} mymem_t;
+
 uint8_t read_memory8(uint32_t address);
 uint32_t read_memory16(uint32_t address);
 uint16_t read_memory16_signed(uint32_t address);
@@ -161,5 +168,8 @@ extern uint32_t *reg;
 extern uint8_t *memory_map_write[8 * 1024];
 
 extern flash_device_id_type flash_device_id;
+
+int quit_dma(void);
+int init_dma(void);
 
 #endif

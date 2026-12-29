@@ -19,21 +19,34 @@
 #include "cpu.h"
 #include "main.h"
 #include "menu.h"
+#include "timer.h"
 #include "video.h"
 #include "input.h"
 #include "sound.h"
 #include "cheat.h"
 #include "memory.h"
 
+extern uint32_t cpu_ticks;
+extern uint32_t frame_ticks;
+extern uint32_t execute_cycles;
+//extern frameskip_type current_frameskip_type;
+extern uint32_t frameskip_value;
+extern uint32_t random_skip;
+extern uint32_t global_cycles_per_instruction;
+extern uint32_t skip_next_frame;
+extern uint64_t base_timestamp;
+extern char main_path[255];
+extern uint32_t clock_speed;
+
 extern dma_transfer_type dma[4];
 extern int32_t affine_reference_x[2];
 extern int32_t affine_reference_y[2];
+extern timer_type timer[4];
 
-timer_type timer[4] = { 0 };
 uint32_t breakpoint_value = 0x7c5000;
 uint32_t global_cycles_per_instruction = 1;
 
-frameskip_type current_frameskip_type = auto_frameskip;
+//frameskip_type current_frameskip_type = auto_frameskip;
 uint32_t frameskip_value = 2;
 uint32_t frameskip_counter = 0;
 
@@ -191,7 +204,7 @@ int main(int argc, char *argv[])
 
     init_video();
 
-    sprintf(bios_filename, "%s" PATH_SEPARATOR "%s", main_path, "gba_bios.bin");
+    sprintf(bios_filename, "%s/%s", main_path, "gba_bios.bin");
     ret = load_bios(bios_filename);
     if (ret != 0) {
         printf("failed to load bios\n");
@@ -447,7 +460,7 @@ void make_rpath(char *buff, size_t size, const char *ext)
 {
     char *p = NULL;
 
-    p = strrchr(gamepak_filename, PATH_SEPARATOR_CHAR);
+    p = strrchr(gamepak_filename, '/');
     if (p == NULL) {
         p = gamepak_filename;
     }

@@ -12,11 +12,33 @@
 #include <sys/types.h>
 #include <sys/syscall.h>
 
+#include "timer.h"
 #include "sound.h"
 #include "common.h"
 
 extern mysnd_t mysnd;
 
+extern uint32_t cpu_ticks;
+extern uint32_t frame_ticks;
+extern uint32_t execute_cycles;
+//extern frameskip_type current_frameskip_type;
+extern uint32_t frameskip_value;
+extern uint32_t random_skip;
+extern uint32_t global_cycles_per_instruction;
+extern uint32_t skip_next_frame;
+extern uint64_t base_timestamp;
+extern char main_path[255];
+extern uint32_t clock_speed;
+
+extern uint32_t cycle_memory_access;
+extern uint32_t cycle_pc_relative_access;
+extern uint32_t cycle_sp_relative_access;
+extern uint32_t cycle_block_memory_access;
+extern uint32_t cycle_block_memory_sp_access;
+extern uint32_t cycle_block_memory_words;
+extern uint32_t cycle_dma16_words;
+extern uint32_t cycle_dma32_words;
+extern uint32_t flush_ram_count;
 extern int32_t affine_reference_x[2];
 extern int32_t affine_reference_y[2];
 extern int8_t square_pattern_duty[4][8];
@@ -790,63 +812,63 @@ cpu_alert_type write_io_register8(uint32_t address, uint32_t value)
     // Timer counts
     case 0x100:
         access_register8_low(0x100);
-        count_timer(0);
+        count_timer(0, value);
         break;
 
     case 0x101:
         access_register8_high(0x100);
-        count_timer(0);
+        count_timer(0, value);
         break;
 
     case 0x104:
         access_register8_low(0x104);
-        count_timer(1);
+        count_timer(1, value);
         break;
 
     case 0x105:
         access_register8_high(0x104);
-        count_timer(1);
+        count_timer(1, value);
         break;
 
     case 0x108:
         access_register8_low(0x108);
-        count_timer(2);
+        count_timer(2, value);
         break;
 
     case 0x109:
         access_register8_high(0x108);
-        count_timer(2);
+        count_timer(2, value);
         break;
 
     case 0x10C:
         access_register8_low(0x10C);
-        count_timer(3);
+        count_timer(3, value);
         break;
 
     case 0x10D:
         access_register8_high(0x10C);
-        count_timer(3);
+        count_timer(3, value);
         break;
 
     // Timer control (trigger byte)
     case 0x103:
         access_register8_low(0x102);
-        trigger_timer(0);
+        trigger_timer(0, value);
         break;
 
     case 0x107:
         access_register8_low(0x106);
-        trigger_timer(1);
+        trigger_timer(1, value);
         break;
 
     case 0x10B:
         access_register8_low(0x10A);
-        trigger_timer(2);
+        trigger_timer(2, value);
         break;
 
     case 0x10F:
         access_register8_low(0x10E);
-        trigger_timer(3);
+        trigger_timer(3, value);
         break;
 
     // IF
@@ -1050,36 +1072,36 @@ cpu_alert_type write_io_register16(uint32_t address, uint32_t value)
 
     // Timer counts
     case 0x100:
-        count_timer(0);
+        count_timer(0, value);
         break;
 
     case 0x104:
-        count_timer(1);
+        count_timer(1, value);
         break;
 
     case 0x108:
-        count_timer(2);
+        count_timer(2, value);
         break;
 
     case 0x10C:
-        count_timer(3);
+        count_timer(3, value);
         break;
 
     // Timer control
     case 0x102:
-        trigger_timer(0);
+        trigger_timer(0, value);
         break;
 
     case 0x106:
-        trigger_timer(1);
+        trigger_timer(1, value);
         break;
 
     case 0x10A:
-        trigger_timer(2);
+        trigger_timer(2, value);
         break;
 
     case 0x10E:
-        trigger_timer(3);
+        trigger_timer(3, value);
         break;
 
     // P1
@@ -1824,7 +1846,7 @@ int32_t load_game_config(char *gamepak_title, char *gamepak_code, char *gamepak_
     translation_gate_targets = 0;
     flash_device_id = FLASH_DEVICE_MACRONIX_64KB;
 
-    sprintf(config_path, "%s" PATH_SEPARATOR "%s", main_path, CONFIG_FILENAME);
+    sprintf(config_path, "%s/%s", main_path, CONFIG_FILENAME);
 
     config_file = fopen(config_path, "rb");
 
@@ -2811,7 +2833,7 @@ void load_state(char *savestate_filename)
 
         // Oops, these contain raw pointers
         for (i = 0; i < 4; i++) {
-            mysnd.gs.ch[i].sample_data = square_pattern_duty[2];
+            mysnd.gbc_sound.ch[i].sample_data = square_pattern_duty[2];
         }
         // current_debug_state = STEP;
         instruction_count = 0;

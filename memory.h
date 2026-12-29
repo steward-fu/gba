@@ -3,6 +3,8 @@
 #ifndef __MEMORY_H__
 #define __MEMORY_H__
 
+#define convert_palette(value) value = ((value & 0x1f) << 11) | ((value & 0x03e0) << 1) | (value >> 10)
+
 typedef enum { DMA_START_IMMEDIATELY, DMA_START_VBLANK, DMA_START_HBLANK, DMA_START_SPECIAL, DMA_INACTIVE } dma_start_type;
 
 typedef enum { DMA_16BIT, DMA_32BIT } dma_length_type;

@@ -2,6 +2,15 @@
 
 #include "common.h"
 
+extern uint32_t cycle_memory_access;
+extern uint32_t cycle_pc_relative_access;
+extern uint32_t cycle_sp_relative_access;
+extern uint32_t cycle_block_memory_access;
+extern uint32_t cycle_block_memory_sp_access;
+extern uint32_t cycle_block_memory_words;
+extern uint32_t cycle_dma16_words;
+extern uint32_t cycle_dma32_words;
+extern uint32_t flush_ram_count;
 uint8_t rom_translation_cache[ROM_TRANSLATION_CACHE_SIZE];
 uint8_t *rom_translation_ptr = rom_translation_cache;
 

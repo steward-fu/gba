@@ -22,6 +22,7 @@ OBJS    = main.o \
 		 zip.o \
 		 cpu.o \
 		 menu.o \
+		 timer.o \
 		 input.o \
 		 video.o \
 		 blend.o \

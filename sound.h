@@ -10,17 +10,28 @@
 #define SND_BUF_SIZE 65536
 #define GBA_XTAL 16777216.0f
 
+enum {
+    GBC_NOISE_WRAP_FULL = 32767,
+    GBC_NOISE_WRAP_HALF = 126
+};
+
+typedef enum {
+    GBC_RENDER_SAMPLES,
+    GBC_RENDER_NOISE_FULL,
+    GBC_RENDER_NOISE_HALF
+} gbc_render_type;
+
 typedef enum {
     DIRECT_SOUND_INACTIVE,
     DIRECT_SOUND_RIGHT,
     DIRECT_SOUND_LEFT,
     DIRECT_SOUND_LEFTRIGHT
-} direct_sound_status_type;
+} direct_sound_status;
 
 typedef enum {
     DIRECT_SOUND_VOLUME_50,
     DIRECT_SOUND_VOLUME_100
-} direct_sound_volume_type;
+} direct_sound_volume;
 
 typedef struct {
     int8_t fifo[32];
@@ -28,8 +39,8 @@ typedef struct {
     uint32_t fifo_top;
     uint32_t fifo_fractional;
     uint32_t buffer_index;
-    direct_sound_status_type status;
-    direct_sound_volume_type volume;
+    direct_sound_status status;
+    direct_sound_volume volume;
     uint32_t last_cpu_ticks;
 } direct_sound_struct;
 
@@ -38,11 +49,11 @@ typedef enum {
     GBC_SOUND_RIGHT,
     GBC_SOUND_LEFT,
     GBC_SOUND_LEFTRIGHT
-} gbc_sound_status_type;
+} gbc_sound_status;
 
 typedef struct {
     uint32_t rate;
-    uint32_t frequency_step;
+    uint32_t freq_step;
     uint32_t sample_index;
     uint32_t tick_counter;
     uint32_t total_volume;
@@ -64,7 +75,7 @@ typedef struct {
     uint32_t wave_type;
     uint32_t wave_bank;
     uint32_t wave_volume;
-    gbc_sound_status_type status;
+    gbc_sound_status status;
     uint32_t active_flag;
     uint32_t master_enable;
     int8_t *sample_data;
@@ -80,7 +91,7 @@ typedef struct {
     struct {
         uint32_t off;
         direct_sound_struct ch[2];
-    } ds;
+    } direct_sound;
 
     struct {
         uint32_t off;
@@ -90,7 +101,7 @@ typedef struct {
         uint32_t vol_master;
         uint32_t buf_index;
         gbc_sound_struct ch[4];
-    } gs;
+    } gbc_sound;
 } mysnd_t;
 
 int init_sound(void);
@@ -100,7 +111,7 @@ int enable_sound(uint32_t value);
 int trigger_gbc_sound(uint32_t value);
 int trigger_direct_sound(uint32_t value);
 
-void sound_timer(uint32_t frequency_step, uint32_t channel);
+void sound_timer(uint32_t freq_step, uint32_t channel);
 int sound_timer_queue8(uint32_t channel, uint8_t value);
 int sound_timer_queue16(uint32_t channel, uint16_t value);
 int sound_timer_queue32(uint32_t channel, uint32_t value);

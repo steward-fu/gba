@@ -1,6 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include "common.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <stdint.h>
+#include <wchar.h>
+#include <libgen.h>
+#include <string.h>
+#include <dlfcn.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <dirent.h>
+#include <pthread.h>
+#include <sys/time.h>
+#include <linux/input.h>
+
+#include "cpu.h"
+#include "memory.h"
+#include "video.h"
+#include "input.h"
+#include "sound.h"
+#include "main.h"
+#include "menu.h"
+#include "zip.h"
+#include "cheat.h"
+
 
 extern uint32_t cycle_memory_access;
 extern uint32_t cycle_pc_relative_access;
@@ -2542,7 +2565,7 @@ uint32_t translation_recursion_level = 0;
 uint32_t translation_flush_count = 0;
 
 #define block_lookup_address_builder(type)                                                                                                                                                             \
-    uint8_t function_cc *block_lookup_address_##type(uint32_t pc)                                                                                                                                      \
+    uint8_t  *block_lookup_address_##type(uint32_t pc)                                                                                                                                      \
     {                                                                                                                                                                                                  \
         uint16_t *location;                                                                                                                                                                            \
         uint32_t block_tag;                                                                                                                                                                            \

@@ -1,7 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
 
-#include "common.h"
+#include <time.h>
 #include <zlib.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdarg.h>
+#include <unistd.h>
+#include <pthread.h>
+
+#include "cpu.h"
+#include "memory.h"
+#include "video.h"
+#include "input.h"
+#include "sound.h"
+#include "main.h"
+#include "menu.h"
+#include "zip.h"
+#include "cheat.h"
+
 
 #define ZIP_BUFFER_SIZE (128 * 1024)
 
@@ -22,6 +39,9 @@ struct SZIPFileHeader {
     int16_t FilenameLength;
     int16_t ExtraFieldLength;
 } __attribute__((packed));
+
+extern uint8_t *gamepak_rom;
+extern uint32_t gamepak_ram_buffer_size;
 
 uint32_t load_file_zip(char *filename)
 {

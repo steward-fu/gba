@@ -12,9 +12,16 @@
 #include <sys/types.h>
 #include <sys/syscall.h>
 
-#include "timer.h"
+#include "cpu.h"
+#include "memory.h"
+#include "video.h"
+#include "input.h"
 #include "sound.h"
-#include "common.h"
+#include "main.h"
+#include "menu.h"
+#include "zip.h"
+#include "timer.h"
+#include "cheat.h"
 
 extern mysnd_t mysnd;
 

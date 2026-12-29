@@ -43,7 +43,7 @@ uint32_t execute_spsr_restore(uint32_t address);
 void execute_swi_arm(uint32_t pc);
 void execute_swi_thumb(uint32_t pc);
 
-void function_cc execute_store_u32_safe(uint32_t address, uint32_t source);
+void  execute_store_u32_safe(uint32_t address, uint32_t source);
 
 void step_debug_arm(uint32_t pc);
 
@@ -603,7 +603,7 @@ uint8_t *last_bios_translation_ptr = bios_translation_cache;
         generate_indirect_branch_arm();                                                                                                                                                                \
     }
 
-uint32_t function_cc execute_spsr_restore_body(uint32_t pc)
+uint32_t  execute_spsr_restore_body(uint32_t pc)
 {
     set_cpu_mode(cpu_modes[reg[REG_CPSR] & 0x1F]);
     check_for_interrupts();

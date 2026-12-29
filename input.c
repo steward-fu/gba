@@ -2,13 +2,28 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <poll.h>
+#include <stdint.h>
+#include <wchar.h>
+#include <libgen.h>
+#include <string.h>
+#include <dlfcn.h>
 #include <fcntl.h>
 #include <unistd.h>
+#include <dirent.h>
 #include <pthread.h>
+#include <sys/time.h>
 #include <linux/input.h>
 
-#include "common.h"
+#include "cpu.h"
+#include "memory.h"
+#include "video.h"
+#include "input.h"
+#include "sound.h"
+#include "main.h"
+#include "menu.h"
+#include "zip.h"
+#include "cheat.h"
+
 
 extern int show_qsave_info;
 extern int show_qload_info;

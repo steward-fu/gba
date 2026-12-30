@@ -1,7 +1,4 @@
 // SPDX-License-Identifier: GPL-2.0-or-later
-//
-// Graphics layer for mygba on xt897 (see gfx.h). The Wayland/EGL part is
-// ported from the SDL 1.2 sfos video driver (src/video/sfos/xt897_video.c).
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -25,12 +22,11 @@
 #include FT_FREETYPE_H
 
 #include "gfx.h"
+#include "main.h"
 
-#define LCD_W       540
-#define LCD_H       960
-#define GL_BGRA     0x80E1
-
-#define gfx_error(...) fprintf(stderr, "[gfx] " __VA_ARGS__)
+#define LCD_W 540
+#define LCD_H 960
+#define GL_BGRA 0x80E1
 
 typedef enum {
     FILTER_PIXEL = 0,
@@ -86,7 +82,7 @@ static struct {
     unsigned int submit_seq;
     unsigned int done_seq;
 
-    int aspect;
+    int fullscreen;
     int wait_vsync;
     gfx_filter_t filter;
 
@@ -135,7 +131,6 @@ static const GLushort indices[] = {
     0, 1, 2, 0, 2, 3
 };
 
-// the panel is portrait: rotate the picture by 90 degrees
 static const char *vert_src =
     "attribute vec4 vert_tex_pos;\n"
     "attribute vec2 vert_tex_coord;\n"
@@ -157,27 +152,6 @@ static const char *frag_src =
     "   gl_FragColor = vec4(tex, 1.0);\n"
     "}\n";
 
-static const char *frag_lcd1x_src =
-    "precision highp float;\n"
-    "uniform vec4 frag_screen;\n"
-    "varying vec2 frag_tex_coord;\n"
-    "uniform sampler2D frag_tex_sampler;\n"
-    "#define BRIGHTEN_SCANLINES 16.0\n"
-    "#define BRIGHTEN_LCD 4.0\n"
-    "#define PI 3.141592654\n"
-    "const float NDS_SCREEN_HEIGHT = 240.0;\n"
-    "const float INV_BRIGHTEN_SCANLINES_INC = 1.0 / (BRIGHTEN_SCANLINES + 1.0);\n"
-    "const float INV_BRIGHTEN_LCD_INC = 1.0 / (BRIGHTEN_LCD + 1.0);\n"
-    "void main()\n"
-    "{\n"
-    "   vec2 angle = 2.0 * PI * (((frag_tex_coord.xy * frag_screen.zw) * NDS_SCREEN_HEIGHT * frag_screen.y) - 0.25);\n"
-    "   float yfactor = (BRIGHTEN_SCANLINES + sin(angle.y)) * INV_BRIGHTEN_SCANLINES_INC;\n"
-    "   float xfactor = (BRIGHTEN_LCD + sin(angle.x)) * INV_BRIGHTEN_LCD_INC;\n"
-    "   vec3 colour = texture2D(frag_tex_sampler, frag_tex_coord.xy).rgb;\n"
-    "   colour.rgb = yfactor * xfactor * colour.rgb;\n"
-    "   gl_FragColor = vec4(colour.rgb, 1.0);\n"
-    "}";
-
 static const char *frag_lcd3x_src =
     "precision highp float;\n"
     "uniform vec4 frag_screen;\n"
@@ -197,10 +171,6 @@ static const char *frag_lcd3x_src =
     "   vec3 color = yfactor * xfactors * res;\n"
     "   gl_FragColor = vec4(color.x, color.y, color.z, 1.0);\n"
     "}\n";
-
-/* ------------------------------------------------------------------------ */
-/* Wayland / EGL                                                            */
-/* ------------------------------------------------------------------------ */
 
 static void cb_handle(void *dat, struct wl_registry *reg, uint32_t id, const char *intf, uint32_t ver)
 {
@@ -270,11 +240,11 @@ static void *disp_handler(void *arg)
     return NULL;
 }
 
-static int wl_init(void)
+static int init_wl(void)
 {
     wl.display = wl_display_connect(NULL);
     if (wl.display == NULL) {
-        gfx_error("failed to connect to wayland (WAYLAND_DISPLAY, XDG_RUNTIME_DIR)\n");
+        error("failed to connect to wayland (WAYLAND_DISPLAY, XDG_RUNTIME_DIR)\n");
         return -1;
     }
 
@@ -283,7 +253,7 @@ static int wl_init(void)
     wl_display_dispatch(wl.display);
     wl_display_roundtrip(wl.display);
     if ((wl.compositor == NULL) || (wl.shell == NULL)) {
-        gfx_error("wl_compositor or wl_shell not available\n");
+        error("wl_compositor or wl_shell not available\n");
         return -1;
     }
 
@@ -299,7 +269,7 @@ static int wl_init(void)
     return 0;
 }
 
-static void wl_quit(void)
+static void quit_wl(void)
 {
     if (wl.egl.window) {
         wl_egl_window_destroy(wl.egl.window);
@@ -338,7 +308,7 @@ static void shader_log(const char *type, GLuint sh)
     const char *ver = (const char *)glGetString(GL_VERSION);
 
     glGetShaderInfoLog(sh, sizeof(log) - 1, NULL, log);
-    gfx_error("failed to compile %s shader (id %u, glError 0x%x, GL %s, EGL error 0x%x, tid %ld, ctx %p/%p): %s\n",
+    error("failed to compile %s shader (id %u, glError 0x%x, GL %s, EGL error 0x%x, tid %ld, ctx %p/%p): %s\n",
         type, sh, glGetError(), ver ? ver : "none", eglGetError(), (long)syscall(SYS_gettid),
         (void *)eglGetCurrentContext(), (void *)wl.egl.context, log);
 }
@@ -350,10 +320,7 @@ static int load_shader(const char *name)
     GLuint fs = 0;
     const char *fsrc = frag_src;
 
-    if (name && !strcmp(name, "LCD1X")) {
-        fsrc = frag_lcd1x_src;
-    }
-    else if (name && !strcmp(name, "LCD3X")) {
+    if (name && !strcmp(name, "LCD3X")) {
         fsrc = frag_lcd3x_src;
     }
 
@@ -392,7 +359,7 @@ static int load_shader(const char *name)
 
     glGetProgramiv(wl.egl.program, GL_LINK_STATUS, &ok);
     if (!ok) {
-        gfx_error("failed to link shader program\n");
+        error("failed to link shader program\n");
         glDeleteProgram(wl.egl.program);
         wl.egl.program = 0;
         return -1;
@@ -406,7 +373,7 @@ static int load_shader(const char *name)
     return 0;
 }
 
-static int egl_init(void)
+static int init_egl(void)
 {
     EGLint cnt = 0;
     EGLint major = 0;
@@ -416,34 +383,34 @@ static int egl_init(void)
 
     wl.egl.display = eglGetDisplay((EGLNativeDisplayType)wl.display);
     if (!eglInitialize(wl.egl.display, &major, &minor)) {
-        gfx_error("eglInitialize failed (EGL_PLATFORM=wayland ?)\n");
+        error("eglInitialize failed (EGL_PLATFORM=wayland ?)\n");
         return -1;
     }
     if (!eglChooseConfig(wl.egl.display, surf_cfg, &cfg, 1, &cnt) || (cnt < 1)) {
-        gfx_error("eglChooseConfig failed (0x%x)\n", eglGetError());
+        error("eglChooseConfig failed (0x%x)\n", eglGetError());
         return -1;
     }
     wl.egl.surface = eglCreateWindowSurface(wl.egl.display, cfg, (EGLNativeWindowType)wl.egl.window, NULL);
     if (wl.egl.surface == EGL_NO_SURFACE) {
-        gfx_error("eglCreateWindowSurface failed (0x%x)\n", eglGetError());
+        error("eglCreateWindowSurface failed (0x%x)\n", eglGetError());
         return -1;
     }
     wl.egl.context = eglCreateContext(wl.egl.display, cfg, EGL_NO_CONTEXT, ctx_cfg);
     if (wl.egl.context == EGL_NO_CONTEXT) {
-        gfx_error("eglCreateContext failed (0x%x)\n", eglGetError());
+        error("eglCreateContext failed (0x%x)\n", eglGetError());
         return -1;
     }
     if (!eglMakeCurrent(wl.egl.display, wl.egl.surface, wl.egl.surface, wl.egl.context)) {
-        gfx_error("eglMakeCurrent failed (0x%x)\n", eglGetError());
+        error("eglMakeCurrent failed (0x%x)\n", eglGetError());
         return -1;
     }
     if (glGetString(GL_VERSION) == NULL) {
-        gfx_error("GLES not ready yet: EGL %d.%d \"%s\", configs %d, current ctx %p\n",
+        error("GLES not ready yet: EGL %d.%d \"%s\", configs %d, current ctx %p\n",
             major, minor, eglQueryString(wl.egl.display, EGL_VENDOR), cnt, (void *)eglGetCurrentContext());
     }
 
     if (getenv("GFX_DEBUG")) {
-        gfx_error("egl_init tid %ld ctx %p GL %s\n", (long)syscall(SYS_gettid), (void *)wl.egl.context, glGetString(GL_VERSION));
+        error("init_egl tid %ld ctx %p GL %s\n", (long)syscall(SYS_gettid), (void *)wl.egl.context, glGetString(GL_VERSION));
     }
     load_shader(wl.shader_name[0] ? wl.shader_name : NULL);
 
@@ -467,7 +434,7 @@ static int egl_init(void)
     return 0;
 }
 
-static void egl_quit(void)
+static void quit_egl(void)
 {
     glUseProgram(0);
     if (wl.egl.program) {
@@ -485,7 +452,6 @@ static void egl_quit(void)
     eglTerminate(wl.egl.display);
 }
 
-// owns the EGL context: uploads the front buffer and swaps
 static void *draw_handler(void *arg)
 {
     int tex_w = 0;
@@ -495,7 +461,7 @@ static void *draw_handler(void *arg)
     char shader[sizeof(wl.shader_name)] = { 0 };
     GLfloat vert[20] = { 0 };
 
-    if ((wl_init() < 0) || (egl_init() < 0)) {
+    if ((init_wl() < 0) || (init_egl() < 0)) {
         wl.thread.running = 0;
         wl.draw_ready = -1;
         return NULL;
@@ -541,7 +507,7 @@ static void *draw_handler(void *arg)
         pthread_mutex_unlock(&wl.lock);
 
         if (!wl.egl.program) {
-            shader_changed = 1;     // the first load failed: retry
+            shader_changed = 1;
             pthread_mutex_lock(&wl.lock);
             memcpy(shader, wl.shader_name, sizeof(shader));
             pthread_mutex_unlock(&wl.lock);
@@ -561,10 +527,10 @@ static void *draw_handler(void *arg)
             frames++;
             if (!lost && (glGetString(GL_VERSION) == NULL)) {
                 lost = 1;
-                gfx_error("GL context lost at draw %u (tid %ld)\n", frames, (long)syscall(SYS_gettid));
+                error("GL context lost at draw %u (tid %ld)\n", frames, (long)syscall(SYS_gettid));
             }
             if ((frames % 300) == 0) {
-                gfx_error("draw %u, GL %s\n", frames, glGetString(GL_VERSION) ? "ok" : "none");
+                error("draw %u, GL %s\n", frames, glGetString(GL_VERSION) ? "ok" : "none");
             }
         }
 
@@ -605,8 +571,8 @@ static void *draw_handler(void *arg)
         usleep(1000);
     }
 
-    egl_quit();
-    wl_quit();
+    quit_egl();
+    quit_wl();
     wl.draw_ready = 0;
     return NULL;
 }
@@ -659,19 +625,19 @@ int gfx_init(void)
 
     var = getenv("SFOS_BLUR");
     wl.filter = (var && !strcmp(var, "1")) ? FILTER_BLUR : FILTER_PIXEL;
-    var = getenv("SFOS_STRETCH");
-    wl.aspect = (var && !strcmp(var, "1")) ? 1 : 0;
     var = getenv("SFOS_VSYNC");
     wl.wait_vsync = (var && !strcmp(var, "0")) ? 0 : 1;
+    var = getenv("SFOS_FULLSCREEN");
+    wl.fullscreen = (var && !strcmp(var, "1")) ? 1 : 0;
 
     pthread_mutex_init(&wl.lock, NULL);
-    pthread_cond_init(&wl.frame_cond, NULL);
     pthread_cond_init(&wl.done_cond, NULL);
+    pthread_cond_init(&wl.frame_cond, NULL);
 
     for (i = 0; i < 3; i++) {
         wl.pixels[i] = calloc(1, LCD_W * LCD_H * 4);
         if (wl.pixels[i] == NULL) {
-            gfx_error("out of memory\n");
+            error("failed to allocate memory\n");
             return -1;
         }
     }
@@ -681,7 +647,7 @@ int gfx_init(void)
     memcpy(wl.vertices, fb_vertices, sizeof(wl.vertices));
 
     if (FT_Init_FreeType(&ft_lib)) {
-        gfx_error("failed to init freetype\n");
+        error("failed to init freetype\n");
         ft_lib = NULL;
     }
 
@@ -731,7 +697,7 @@ gfx_surface_t *gfx_set_mode(int w, int h)
     float c0 = 0, c1 = 0, scale = 0, x0 = 0, y0 = 0;
 
     if ((w <= 0) || (h <= 0) || (w > LCD_H) || (h > LCD_W)) {
-        gfx_error("invalid mode %dx%d\n", w, h);
+        error("invalid mode %dx%d\n", w, h);
         return NULL;
     }
 
@@ -743,7 +709,7 @@ gfx_surface_t *gfx_set_mode(int w, int h)
     c0 = (float)LCD_H / w;
     c1 = (float)LCD_W / h;
     scale = (c0 > c1) ? c1 : c0;
-    if (wl.aspect == 0) {
+    if (wl.fullscreen == 0) {
         scale = (int)scale;
     }
     if (scale <= 0) {
@@ -777,7 +743,6 @@ gfx_surface_t *gfx_set_mode(int w, int h)
     return &wl.screen;
 }
 
-// submit the back buffer; the new back buffer starts as a copy of it
 void gfx_flip(gfx_surface_t *screen)
 {
     int prev = -1;
@@ -831,10 +796,6 @@ int gfx_set_shader(const char *name)
     return r;
 }
 
-/* ------------------------------------------------------------------------ */
-/* Software surfaces                                                        */
-/* ------------------------------------------------------------------------ */
-
 gfx_surface_t *gfx_create_surface(int w, int h, int bpp)
 {
     gfx_surface_t *s = NULL;
@@ -880,7 +841,6 @@ uint32_t gfx_map_rgb(const gfx_surface_t *s, uint8_t r, uint8_t g, uint8_t b)
     return ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
 }
 
-// clip a rectangle of size w x h at (x, y) against 0..max_w x 0..max_h
 static int clip(int *x, int *y, int *w, int *h, int *sx, int *sy, int max_w, int max_h)
 {
     if (*x < 0) {
@@ -947,7 +907,6 @@ static inline void rgb565_to_888(uint16_t c, int *r, int *g, int *b)
     *b |= *b >> 5;
 }
 
-// only srt's size and drt's position are used, like SDL_BlitSurface
 void gfx_blit(const gfx_surface_t *src, const gfx_rect_t *srt, gfx_surface_t *dst, const gfx_rect_t *drt)
 {
     int sx = 0, sy = 0, w = 0, h = 0, x = 0, y = 0;
@@ -1037,7 +996,6 @@ void gfx_blit(const gfx_surface_t *src, const gfx_rect_t *srt, gfx_surface_t *ds
     }
 }
 
-// nearest-neighbour scale of the whole src into the whole dst (same bpp)
 void gfx_stretch(const gfx_surface_t *src, gfx_surface_t *dst)
 {
     int x = 0, y = 0;
@@ -1075,17 +1033,13 @@ gfx_surface_t *gfx_load_png(const char *path)
         return NULL;
     }
     if (!png_image_finish_read(&img, NULL, s->pixels, s->pitch, NULL)) {
-        gfx_error("failed to read %s (%s)\n", path, img.message);
+        error("failed to read %s (%s)\n", path, img.message);
         gfx_free_surface(s);
         return NULL;
     }
     s->has_alpha = 1;
     return s;
 }
-
-/* ------------------------------------------------------------------------ */
-/* Text                                                                     */
-/* ------------------------------------------------------------------------ */
 
 gfx_font_t *gfx_open_font(const char *path, int size)
 {
@@ -1100,7 +1054,7 @@ gfx_font_t *gfx_open_font(const char *path, int size)
         return NULL;
     }
     if (FT_New_Face(ft_lib, path, 0, &f->face)) {
-        gfx_error("failed to open font %s\n", path);
+        error("failed to open font %s\n", path);
         free(f);
         return NULL;
     }
@@ -1154,7 +1108,6 @@ static uint32_t utf8_next(const char **p)
     return c;
 }
 
-// width and height (ascent - descent) of a line of text
 int gfx_text_size(gfx_font_t *font, const char *utf8, int *w, int *h)
 {
     const char *p = utf8;
@@ -1186,7 +1139,6 @@ int gfx_text_size(gfx_font_t *font, const char *utf8, int *w, int *h)
     return 0;
 }
 
-// anti-aliased text on a transparent 32bpp surface
 gfx_surface_t *gfx_render_text(gfx_font_t *font, const char *utf8, uint8_t r, uint8_t g, uint8_t b)
 {
     int w = 0, h = 0, pen = 0;
@@ -1249,3 +1201,4 @@ gfx_surface_t *gfx_render_text(gfx_font_t *font, const char *utf8, uint8_t r, ui
     }
     return s;
 }
+

@@ -14,7 +14,7 @@
 #define SHOT_PATH "shot"
 #define SAVE_PATH "save"
 #define CFG_FILE "mygba.cfg"
-#define error(...) printf(__VA_ARGS__);
+#define error(fmt, ...) printf("[ERROR] %s, " fmt, __func__, ##__VA_ARGS__)
 
 #define address8(base, offset) *((uint8_t *)((uint8_t *)base + (offset)))
 #define address16(base, offset) *((uint16_t *)((uint8_t *)base + (offset)))

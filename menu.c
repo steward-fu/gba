@@ -38,6 +38,9 @@ static int skip_file(const struct dirent *entry)
     if ((len > 4) && !strcasecmp(n + len - 4, ".sav")) {
         return 0;
     }
+    if ((len > 4) && !strcasecmp(n + len - 4, ".cht")) {
+        return 0;
+    }
     return 1;
 }
 
@@ -51,13 +54,13 @@ static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
     struct dirent **namelist = NULL;
 
     if (!folder || !buf) {
-        error("Invalid args\n");
+        error("invalid args\n");
         return r;
     }
 
     cnt = scandir(folder, &namelist, skip_file, alphasort);
     if (cnt == -1) {
-        error("Failed to scan dir \"%s\"\n", folder);
+        error("failed to scan dir \"%s\"\n", folder);
         return r;
     }
 
@@ -76,7 +79,6 @@ static int get_file_path(const char *folder, int idx, char *buf, int fullpath)
         free(namelist[i]);
     }
     free(namelist);
-
     return r;
 }
 
@@ -89,13 +91,13 @@ static int get_file_cnt(const char *path, int type)
     struct dirent **namelist = NULL;
 
     if (!path) {
-        error("Invalid arg\n");
+        error("invalid arg, path is null\n");
         return -1;
     }
 
     cnt = scandir(path, &namelist, skip_file, alphasort);
     if (cnt == -1) {
-        error("Failed to scan dir \"%s\"\n", path);
+        error("failed to scan dir \"%s\"\n", path);
         return -1;
     }
 
@@ -117,11 +119,10 @@ static int get_file_cnt(const char *path, int type)
         free(namelist[i]);
     }
     free(namelist);
-
     return ret;
 }
 
-void draw_file(const char *text, int hl, int x, int y)
+static void draw_file(const char *text, int hl, int x, int y)
 {
     int w = 0, h = 0;
     gfx_rect_t rt = { 0 };
@@ -155,25 +156,22 @@ int get_shot_file(char *buf)
     int len = strlen(mycfg.rom_file);
 
     strcpy(name, mycfg.rom_file);
-
     for (i = len - 1; i > 0; i--) {
         if (name[i] == '/') {
             strcat(buf, SHOT_PATH);
             strcat(buf, "/");
             strcat(buf, &name[i + 1]);
             strcat(buf, ".png");
-            break;
+            return 1;
         }
     }
-
-    return 0;
+    return -1;
 }
 
-// screenshot of the selected rom, bottom right, 480 px wide, 96/255 alpha
 static void draw_shot(const gfx_surface_t *png)
 {
-    gfx_rect_t rt = { 0 };
     gfx_rect_t b = { 0 };
+    gfx_rect_t rt = { 0 };
     float mul = 480.0 / png->w;
     uint32_t red = gfx_map_rgb(myvideo.screen, 255, 0, 0);
     gfx_surface_t *t0 = NULL;
@@ -229,8 +227,9 @@ static int draw_history_list(void)
             strcpy(mycfg.rom_file, mycfg.history[i]);
 
             memset(buf, 0, sizeof(buf));
-            get_shot_file(buf);
-            png = gfx_load_png(buf);
+            if (get_shot_file(buf) > 0) {
+                png = gfx_load_png(buf);
+            }
         }
     }
 
@@ -289,8 +288,9 @@ static int draw_file_list(const char *path, int start)
             get_file_path(mycfg.rom_dir, i, mycfg.rom_file, 1);
 
             memset(buf, 0, sizeof(buf));
-            get_shot_file(buf);
-            png = gfx_load_png(buf);
+            if (get_shot_file(buf) > 0) {
+                png = gfx_load_png(buf);
+            }
         }
     }
 
@@ -321,7 +321,7 @@ int load_file(char *result)
     gfx_set_shader(NULL);
     myvideo.screen = gfx_set_mode(960, 540);
     if (!myvideo.screen) {
-        error("Failed to set video mode to 960x540\n");
+        error("failed to set video mode to 960x540\n");
         quit_main();
         return -1;
     }
@@ -347,14 +347,6 @@ int load_file(char *result)
         if (read_key(&key_code, &key_pressed)) {
             if (!key_pressed) {
                 last_keysym = 0;
-                if ((show_history == 0) && (key_code == MYKEY_DEL)) {
-                    sprintf(buf, "rm -rf \"%s\"", mycfg.rom_file);
-                    system(buf);
-
-                    update = 1;
-                    mycfg.cur_sel = 0;
-                    mycfg.total_file = get_file_cnt(mycfg.rom_dir, 2);
-                }
             }
             else {
                 last_keysym = key_code;
@@ -542,7 +534,7 @@ int load_file(char *result)
     gfx_set_shader("LCD3X");
     myvideo.screen = gfx_set_mode(240, 160);
     if (!myvideo.screen) {
-        error("Failed to set video mode to 240x160\n");
+        error("failed to set video mode to 240x160\n");
         quit_main();
         return -1;
     }

@@ -148,7 +148,7 @@ uint32_t update_input(void)
                 reset_gba();
                 reg[CHANGED_PC_STATUS] = 1;
             }
-            else if (code == MYKEY_QSAVE) {
+            else if (code == MYKEY_SAVE) {
                 char f[255] = { 0 };
                 uint16_t *s = copy_screen();
 
@@ -161,7 +161,7 @@ uint32_t update_input(void)
                 get_shot_file(f);
                 save_png(f);
             }
-            else if (code == MYKEY_QLOAD) {
+            else if (code == MYKEY_LOAD) {
                 char f[255] = { 0 };
 
                 myvideo.show_load_info = 100;

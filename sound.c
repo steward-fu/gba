@@ -11,6 +11,9 @@
 #include <sys/stat.h>
 #include <sys/types.h>
 #include <sys/syscall.h>
+#include <sys/ioctl.h>
+#include <fcntl.h>
+#include <sound/asound.h>
 
 #include <SDL.h>
 
@@ -465,6 +468,138 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
     SDL_UnlockMutex(mutex);
 }
 
+/*
+ * Output volume (xt897): adjust the codec's digital gain directly.
+ * 0..124 where 84 = 0 dB, 1 dB per step.
+ *   speaker   -> "RX3 Digital Volume"
+ *   headphone -> "RX1 Digital Volume" + "RX2 Digital Volume"
+ * The output is chosen by MYGBA_AUDIO_OUT (set by run.sh), falling back to
+ * the headphone jack state in /sys/class/switch/h2w/state.
+ */
+#define SND_VOL_CTL_DEV  "/dev/snd/controlC0"
+#define SND_VOL_H2W      "/sys/class/switch/h2w/state"
+#define SND_VOL_MIN      0
+#define SND_VOL_MAX      84
+#define SND_VOL_STEP     4
+
+static int is_headphone(void)
+{
+    const char *out = getenv("MYGBA_AUDIO_OUT");
+    char buf[8] = { 0 };
+    int fd = -1;
+
+    if (out) {
+        return !strcmp(out, "headphone");
+    }
+
+    fd = open(SND_VOL_H2W, O_RDONLY);
+    if (fd < 0) {
+        return 0;
+    }
+    if (read(fd, buf, sizeof(buf) - 1) <= 0) {
+        buf[0] = '0';
+    }
+    close(fd);
+    return buf[0] != '0';
+}
+
+static unsigned int find_vol_numid(int fd, const char *name)
+{
+    struct snd_ctl_elem_list list = { 0 };
+    struct snd_ctl_elem_id *ids = NULL;
+    unsigned int i, numid = 0;
+
+    if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_LIST, &list) < 0 || list.count == 0) {
+        return 0;
+    }
+
+    ids = calloc(list.count, sizeof(*ids));
+    if (!ids) {
+        return 0;
+    }
+
+    list.space = list.count;
+    list.pids = ids;
+    if (ioctl(fd, SNDRV_CTL_IOCTL_ELEM_LIST, &list) == 0) {
+        for (i = 0; i < list.used; i++) {
+            if (!strcmp((char *)ids[i].name, name)) {
+                numid = ids[i].numid;
+                break;
+            }
+        }
+    }
+    free(ids);
+    return numid;
+}
+
+static int write_vol(int fd, unsigned int numid, long v)
+{
+    struct snd_ctl_elem_value val = { 0 };
+
+    val.id.numid = numid;
+    val.value.integer.value[0] = v;
+    return ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &val);
+}
+
+static int change_volume(int delta)
+{
+    static int inited = 0;
+    static int headphone = 0;
+    static unsigned int numid[2] = { 0 };
+    struct snd_ctl_elem_value val = { 0 };
+    long v = 0;
+    int fd = open(SND_VOL_CTL_DEV, O_RDWR);
+
+    if (fd < 0) {
+        return -1;
+    }
+
+    if (!inited) {
+        headphone = is_headphone();
+        if (headphone) {
+            numid[0] = find_vol_numid(fd, "RX1 Digital Volume");
+            numid[1] = find_vol_numid(fd, "RX2 Digital Volume");
+        }
+        else {
+            numid[0] = find_vol_numid(fd, "RX3 Digital Volume");
+        }
+        inited = 1;
+    }
+
+    val.id.numid = numid[0];
+    if (!numid[0] || ioctl(fd, SNDRV_CTL_IOCTL_ELEM_READ, &val) < 0) {
+        close(fd);
+        return -1;
+    }
+
+    v = val.value.integer.value[0] + delta;
+    if (v < SND_VOL_MIN) {
+        v = SND_VOL_MIN;
+    }
+    if (v > SND_VOL_MAX) {
+        v = SND_VOL_MAX;
+    }
+
+    if (write_vol(fd, numid[0], v) < 0 || (headphone && numid[1] && write_vol(fd, numid[1], v) < 0)) {
+        close(fd);
+        return -1;
+    }
+
+    close(fd);
+    printf("%s volume %ld (%+ld dB)\n", headphone ? "headphone" : "speaker", v, v - 84);
+    return (int)v;
+}
+
+int sound_volume_up(void)
+{
+    return change_volume(SND_VOL_STEP);
+}
+
+int sound_volume_down(void)
+{
+    return change_volume(-SND_VOL_STEP);
+}
+
 void init_noise_table(uint32_t *table, uint32_t period, uint32_t bit_length)
 {
     uint32_t shift_register = 0xff;
@@ -557,7 +692,7 @@ int init_sound(void)
         AUDIO_S16,
         2,
         0,
-        1024,
+        512,
         0,
         0,
         sound_callback,
@@ -573,8 +708,6 @@ int init_sound(void)
     }
 
     buf_size = desired_spec.size;
-    printf("audio freq=%d, size=%d\n", desired_spec.freq, desired_spec.size);
-
     init_noise_table(noise_table15, 32767, 14);
     init_noise_table(noise_table7, 127, 6);
 

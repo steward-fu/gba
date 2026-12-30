@@ -134,6 +134,12 @@ uint32_t update_input(void)
                 SDL_ChangeShaderCode(filter ? "LCD3X" : NULL);
                 return 1;
             }
+            else if (e.key.keysym.sym == MYKEY_VOL_ADD) {
+                sound_volume_up();
+            }
+            else if (e.key.keysym.sym == MYKEY_VOL_DEC) {
+                sound_volume_down();
+            }
             else {
                 mygba.key.cur_keys |= map_key(e.key.keysym.sym);
                 trigger_key(mygba.key.cur_keys);

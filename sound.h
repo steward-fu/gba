@@ -107,6 +107,8 @@ typedef struct {
 int init_sound(void);
 int reset_sound(void);
 int quit_sound(void);
+int sound_volume_up(void);
+int sound_volume_down(void);
 int enable_sound(uint32_t value);
 int trigger_gbc_sound(uint32_t value);
 int trigger_direct_sound(uint32_t value);

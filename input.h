@@ -36,6 +36,8 @@ typedef enum {
 #define MYKEY_QSAVE 49
 #define MYKEY_QLOAD 48
 #define MYKEY_FILTER 96
+#define MYKEY_VOL_ADD 273
+#define MYKEY_VOL_DEC 274
 
 typedef struct {
     uint32_t cur_keys;

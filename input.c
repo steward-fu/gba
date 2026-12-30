@@ -81,18 +81,60 @@ static uint32_t map_key(uint32_t k)
     }
 }
 
+static int input_fd = -1;
+
+/*
+ * Read one key event from the keyboard (non-blocking).
+ * Returns 1 with *code (KEY_xxx) and *pressed (1 = down, 0 = up), or 0 if
+ * there is no event. Auto-repeat events are skipped.
+ */
+int read_key(int *code, int *pressed)
+{
+    struct input_event ev;
+
+    if (input_fd < 0) {
+        input_fd = open(INPUT_DEV, O_RDONLY | O_NONBLOCK);
+        if (input_fd < 0) {
+            static int warned = 0;
+
+            if (!warned) {
+                warned = 1;
+                error("failed to open %s\n", INPUT_DEV);
+            }
+            return 0;
+        }
+    }
+
+    while (read(input_fd, &ev, sizeof(ev)) == sizeof(ev)) {
+        if ((ev.type == EV_KEY) && (ev.value <= 1)) {
+            *code = ev.code;
+            *pressed = ev.value;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void quit_input(void)
+{
+    if (input_fd >= 0) {
+        close(input_fd);
+        input_fd = -1;
+    }
+}
+
 uint32_t update_input(void)
 {
-    SDL_Event e = { 0 };
+    int code = 0;
+    int pressed = 0;
     char buf[255] = { 0 };
 
-    while (SDL_PollEvent(&e)) {
-        switch (e.type) {
-        case SDL_KEYDOWN:
-            if (e.key.keysym.sym == MYKEY_EXIT) {
+    while (read_key(&code, &pressed)) {
+        if (pressed) {
+            if (code == MYKEY_EXIT) {
                 quit_main();
             }
-            else if (e.key.keysym.sym == MYKEY_MENU) {
+            else if (code == MYKEY_MENU) {
                 if (load_file(buf) != -1) {
                     if (load_gamepak(buf) == -1) {
                         quit_main();
@@ -102,11 +144,11 @@ uint32_t update_input(void)
                     return 1;
                 }
             }
-            else if (e.key.keysym.sym == MYKEY_RESET) {
+            else if (code == MYKEY_RESET) {
                 reset_gba();
                 reg[CHANGED_PC_STATUS] = 1;
             }
-            else if (e.key.keysym.sym == MYKEY_QSAVE) {
+            else if (code == MYKEY_QSAVE) {
                 char f[255] = { 0 };
                 uint16_t *s = copy_screen();
 
@@ -119,7 +161,7 @@ uint32_t update_input(void)
                 get_shot_file(f);
                 save_png(f);
             }
-            else if (e.key.keysym.sym == MYKEY_QLOAD) {
+            else if (code == MYKEY_QLOAD) {
                 char f[255] = { 0 };
 
                 myvideo.show_load_info = 100;
@@ -127,27 +169,26 @@ uint32_t update_input(void)
                 load_state(f);
                 return 1;
             }
-            else if (e.key.keysym.sym == MYKEY_FILTER) {
+            else if (code == MYKEY_FILTER) {
                 static int filter = 1;
 
                 filter ^= 1;
-                SDL_ChangeShaderCode(filter ? "LCD3X" : NULL);
+                gfx_set_shader(filter ? "LCD3X" : NULL);
                 return 1;
             }
-            else if (e.key.keysym.sym == MYKEY_VOL_ADD) {
+            else if (code == MYKEY_VOL_ADD) {
                 sound_volume_up();
             }
-            else if (e.key.keysym.sym == MYKEY_VOL_DEC) {
+            else if (code == MYKEY_VOL_DEC) {
                 sound_volume_down();
             }
             else {
-                mygba.key.cur_keys |= map_key(e.key.keysym.sym);
+                mygba.key.cur_keys |= map_key(code);
                 trigger_key(mygba.key.cur_keys);
             }
-            break;
-        case SDL_KEYUP:
-            mygba.key.cur_keys &= ~map_key(e.key.keysym.sym);
-            break;
+        }
+        else {
+            mygba.key.cur_keys &= ~map_key(code);
         }
     }
     io_registers[REG_P1] = (~mygba.key.cur_keys) & 0x3ff;

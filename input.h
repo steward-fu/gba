@@ -3,6 +3,9 @@
 #ifndef __INPUT_H__
 #define __INPUT_H__
 
+#include <stdint.h>
+#include <linux/input.h>
+
 typedef enum {
     BUTTON_A = 0x01,
     BUTTON_B = 0x02,
@@ -17,32 +20,37 @@ typedef enum {
     BUTTON_NONE = 0x00
 } input_buttons_type;
 
-#define MYKEY_UP 119
-#define MYKEY_DOWN 115
-#define MYKEY_LEFT 97
-#define MYKEY_RIGHT 100
-#define MYKEY_A 108
-#define MYKEY_B 107
-#define MYKEY_X 111
-#define MYKEY_Y 105
-#define MYKEY_SELECT 44
-#define MYKEY_START 46
-#define MYKEY_DEL 8
-#define MYKEY_EXIT 306
-#define MYKEY_L 113
-#define MYKEY_R 101
-#define MYKEY_RESET 8
-#define MYKEY_MENU 32
-#define MYKEY_QSAVE 49
-#define MYKEY_QLOAD 48
-#define MYKEY_FILTER 96
-#define MYKEY_VOL_ADD 273
-#define MYKEY_VOL_DEC 274
+// evdev key codes (linux/input.h) of the xt897 keyboard, read from INPUT_DEV
+#define INPUT_DEV       "/dev/input/event1"
+
+#define MYKEY_UP        KEY_W
+#define MYKEY_DOWN      KEY_S
+#define MYKEY_LEFT      KEY_A
+#define MYKEY_RIGHT     KEY_D
+#define MYKEY_A         KEY_L
+#define MYKEY_B         KEY_K
+#define MYKEY_X         KEY_O
+#define MYKEY_Y         KEY_I
+#define MYKEY_SELECT    KEY_COMMA
+#define MYKEY_START     KEY_DOT
+#define MYKEY_DEL       KEY_BACKSPACE
+#define MYKEY_EXIT      KEY_LEFTCTRL
+#define MYKEY_L         KEY_Q
+#define MYKEY_R         KEY_E
+#define MYKEY_RESET     KEY_BACKSPACE
+#define MYKEY_MENU      KEY_SPACE
+#define MYKEY_QSAVE     KEY_1
+#define MYKEY_QLOAD     KEY_0
+#define MYKEY_FILTER    KEY_GRAVE
+#define MYKEY_VOL_ADD   KEY_UP
+#define MYKEY_VOL_DEC   KEY_DOWN
 
 typedef struct {
     uint32_t cur_keys;
 } mykey_t;
 
 uint32_t update_input(void);
+int read_key(int *code, int *pressed);
+void quit_input(void);
 
 #endif

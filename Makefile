@@ -12,14 +12,20 @@ CFLAGS += -ggdb
 CFLAGS += -pipe
 CFLAGS += -DXT897
 CFLAGS += -D_GNU_SOURCE
-CFLAGS += -I/usr/include/SDL
+CFLAGS += -I/usr/include/freetype2
 
+# libc must be the first library with TLS: on hybris the Android GLES
+# driver keeps its context in a TLS slot that is only safe while libc's TLS
+# block comes first (libEGL first -> the context is clobbered after a frame)
+LIBS   += -lc
 LIBS   += -lz
 LIBS   += -lpng
 LIBS   += -lpthread
-LIBS   += -lSDL
-LIBS   += -lSDL_ttf
-LIBS   += -lSDL_image
+LIBS   += -lfreetype
+LIBS   += -lwayland-client
+LIBS   += -lwayland-egl
+LIBS   += -lEGL
+LIBS   += -lGLESv2
 
 VPATH   = .
 OBJS    = main.o \
@@ -30,6 +36,7 @@ OBJS    = main.o \
 		 timer.o \
 		 input.o \
 		 video.o \
+		 gfx.o \
 		 blend.o \
 		 sound.o \
          cheat.o \

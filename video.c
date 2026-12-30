@@ -13,9 +13,6 @@
 #include <sys/time.h>
 #include <sys/ioctl.h>
 
-#include <SDL.h>
-#include <SDL_ttf.h>
-#include <SDL_image.h>
 
 #include "cpu.h"
 #include "main.h"
@@ -2510,30 +2507,27 @@ static int draw_string(int x, int y, const char *s, uint8_t r, uint8_t g, uint8_
 {
     int w = 0;
     int h = 0;
-    SDL_Color col = { 0 };
+    gfx_surface_t *t = NULL;
 
-    col.r = r;
-    col.g = g;
-    col.b = b;
-    TTF_SizeUTF8(myvideo.font_info, s, &w, &h);
-    SDL_Surface *t = TTF_RenderUTF8_Solid(myvideo.font_info, s, col);
-
+    gfx_text_size(myvideo.font_info, s, &w, &h);
+    t = gfx_render_text(myvideo.font_info, s, r, g, b);
     if (t) {
-        SDL_Rect rt = { 0 };
+        gfx_rect_t rt = { 0 };
 
         rt.x = x;
         rt.y = y;
         rt.w = w + 3;
         rt.h = h + 2;
-        SDL_FillRect(myvideo.screen, &rt, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
+        gfx_fill_rect(myvideo.screen, &rt, gfx_map_rgb(myvideo.screen, 0, 0, 0));
 
         rt.x = x + 2;
         rt.y = y - 1;
         rt.w = w;
         rt.h = h;
-        SDL_BlitSurface(t, NULL, myvideo.screen, &rt);
-        SDL_FreeSurface(t);
+        gfx_blit(t, NULL, myvideo.screen, &rt);
+        gfx_free_surface(t);
     }
+    return 0;
 }
 
 static int flip_screen(void)
@@ -2549,7 +2543,8 @@ static int flip_screen(void)
         }
     }
 
-    SDL_Flip(myvideo.screen);
+    gfx_flip(myvideo.screen);
+    return 0;
 }
 
 int update_screen(void)
@@ -2560,55 +2555,50 @@ int update_screen(void)
 
 int init_video(void)
 {
-    SDL_Init(SDL_INIT_VIDEO);
+    if (gfx_init() < 0) {
+        error("failed to init video\n");
+        exit(-1);
+    }
 
-    myvideo.screen = SDL_SetVideoMode(240, 160, 16, SDL_SWSURFACE | SDL_DOUBLEBUF);
+    myvideo.screen = gfx_set_mode(240, 160);
     if (!myvideo.screen) {
         error("failed to set video mode");
         quit_main();
         return -1;
     }
 
-    SDL_FillRect(myvideo.screen, &myvideo.screen->clip_rect, SDL_MapRGB(myvideo.screen->format, 0, 0, 0));
-    SDL_ShowCursor(0);
-
-    TTF_Init();
-    myvideo.font_file = TTF_OpenFont(RES_PATH "/font.ttf", FONT_FILE_SIZE);
+    myvideo.font_file = gfx_open_font(RES_PATH "/font.ttf", FONT_FILE_SIZE);
     if (myvideo.font_file == NULL) {
         error("failed to open font for file\n");
         quit_main();
         return -1;
     }
 
-    myvideo.font_info = TTF_OpenFont(RES_PATH "/font.ttf", FONT_INFO_SIZE);
+    myvideo.font_info = gfx_open_font(RES_PATH "/font.ttf", FONT_INFO_SIZE);
     if (myvideo.font_info == NULL) {
         error("failed to open font for info\n");
         quit_main();
         return -1;
     }
 
-    myvideo.dir_icon = IMG_Load(RES_PATH "/dir.png");
-    myvideo.rom_icon = IMG_Load(RES_PATH "/rom.png");
+    myvideo.dir_icon = gfx_load_png(RES_PATH "/dir.png");
+    myvideo.rom_icon = gfx_load_png(RES_PATH "/rom.png");
 
     return 0;
 }
 
 int quit_video(void)
 {
-    if (myvideo.dir_icon) {
-        SDL_FreeSurface(myvideo.dir_icon);
-    }
-    if (myvideo.rom_icon) {
-        SDL_FreeSurface(myvideo.rom_icon);
-    }
-    if (myvideo.font_file) {
-        TTF_CloseFont(myvideo.font_file);
-    }
-    if (myvideo.font_info) {
-        TTF_CloseFont(myvideo.font_info);
-    }
-    TTF_Quit();
-    SDL_Quit();
+    gfx_free_surface(myvideo.dir_icon);
+    myvideo.dir_icon = NULL;
+    gfx_free_surface(myvideo.rom_icon);
+    myvideo.rom_icon = NULL;
+    gfx_close_font(myvideo.font_file);
+    myvideo.font_file = NULL;
+    gfx_close_font(myvideo.font_info);
+    myvideo.font_info = NULL;
+    gfx_quit();
+    return 0;
 }
 
 uint16_t *copy_screen(void)
@@ -2632,31 +2622,21 @@ int save_png(const char *fpath)
         return -1;
     }
 
-    SDL_Surface *rgba = NULL;
-    uint32_t rmask = 0;
-    uint32_t gmask = 0;
-    uint32_t bmask = 0;
-    uint32_t amask = 0;
-    int ret = 0;
+    gfx_surface_t *rgba = NULL;
 
-    rmask = 0x000000ff;
-    gmask = 0x0000ff00;
-    bmask = 0x00ff0000;
-    amask = 0xff000000;
-
-    rgba = SDL_CreateRGBSurface(SDL_SWSURFACE, myvideo.screen->w, myvideo.screen->h, 32, rmask, gmask, bmask, amask);
+    rgba = gfx_create_surface(myvideo.screen->w, myvideo.screen->h, 32);
     if (!rgba) {
         fclose(fp);
         error("failed to careate surface\n");
         return -1;
     }
-    SDL_BlitSurface(myvideo.screen, NULL, rgba, NULL);
+    gfx_blit(myvideo.screen, NULL, rgba, NULL);
 
     png  = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
     info = png_create_info_struct(png);
     if (setjmp(png_jmpbuf(png))) {
         fclose(fp);
-        SDL_FreeSurface(rgba);
+        gfx_free_surface(rgba);
         png_destroy_write_struct(&png, &info);
         return -1;
     }
@@ -2669,7 +2649,7 @@ int save_png(const char *fpath)
         png_write_row(png, (png_bytep)rgba->pixels + y * rgba->pitch);
     }
 
-    SDL_FreeSurface(rgba);
+    gfx_free_surface(rgba);
     png_write_end(png, NULL);
     png_destroy_write_struct(&png, &info);
     fclose(fp);

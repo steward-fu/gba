@@ -12,9 +12,6 @@
 #include <sys/types.h>
 #include <sys/syscall.h>
 
-#include <SDL.h>
-#include <SDL_ttf.h>
-#include <SDL_image.h>
 
 #include "cpu.h"
 #include "main.h"
@@ -219,6 +216,7 @@ uint32_t update_gba(void)
 int quit_main(void)
 {
     quit_sound();
+    quit_input();
     quit_video();
     system("sync");
     exit(0);

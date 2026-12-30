@@ -3,9 +3,9 @@
 #ifndef __VIDEO_H__
 #define __VIDEO_H__
 
-#include <SDL.h>
-#include <SDL_ttf.h>
-#include <SDL_image.h>
+#include <stdint.h>
+
+#include "gfx.h"
 
 #define FONT_FILE_SIZE 20
 #define FONT_INFO_SIZE 10
@@ -29,11 +29,11 @@ typedef struct {
 } bitmap_layer_render_struct;
 
 typedef struct {
-    TTF_Font *font_file;
-    TTF_Font *font_info;
-    SDL_Surface *screen;
-    SDL_Surface *dir_icon;
-    SDL_Surface *rom_icon;
+    gfx_font_t *font_file;
+    gfx_font_t *font_info;
+    gfx_surface_t *screen;
+    gfx_surface_t *dir_icon;
+    gfx_surface_t *rom_icon;
     int show_save_info;
     int show_load_info;
 } myvideo_t;

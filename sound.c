@@ -14,8 +14,11 @@
 #include <sys/ioctl.h>
 #include <fcntl.h>
 #include <sound/asound.h>
+#include <signal.h>
+#include <errno.h>
 
-#include <SDL.h>
+#include <pthread.h>
+#include <sys/soundcard.h>
 
 #include "cpu.h"
 #include "main.h"
@@ -32,8 +35,13 @@ int8_t square_pattern_duty[4][8] = {
     { 0x07, 0x07, 0x07, 0x07, 0xF8, 0xF8, 0x07, 0x07 },
 };
 
-static SDL_cond *cond = NULL;
-static SDL_mutex *mutex = NULL;
+static pthread_cond_t cond = PTHREAD_COND_INITIALIZER;
+static pthread_mutex_t mutex = PTHREAD_MUTEX_INITIALIZER;
+static pthread_t snd_thread;
+static int snd_thread_started = 0;
+// thread lifetime: mygba.snd.running is cleared by init_main() on every reset
+static volatile int snd_thread_run = 0;
+static int dsp_fd = -1;
 static int16_t *buf_addr = NULL;
 static uint32_t buf_size = 0;
 static uint32_t noise_table7[4] = { 0 };
@@ -357,10 +365,10 @@ void update_gbc_sound(uint32_t cpu_ticks)
         mygba.snd.gbc_sound.ticks &= 0xFFFF;
     }
 
-    SDL_LockMutex(mutex);
+    pthread_mutex_lock(&mutex);
     if (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) >= (buf_size * 2)) {
         while (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) > (buf_size * 3 / 2)) {
-            SDL_CondWait(cond, mutex);
+            pthread_cond_wait(&cond, &mutex);
         }
     }
 
@@ -412,8 +420,8 @@ void update_gbc_sound(uint32_t cpu_ticks)
     mygba.snd.cpu_ticks = cpu_ticks;
     mygba.snd.gbc_sound.buf_index = (mygba.snd.gbc_sound.buf_index + (buffer_ticks * 2)) % SND_BUF_SIZE;
 
-    SDL_UnlockMutex(mutex);
-    SDL_CondSignal(cond);
+    pthread_mutex_unlock(&mutex);
+    pthread_cond_signal(&cond);
 }
 
 static void sound_copy(int16_t *dest, uint32_t source_offset, uint32_t samples, int copy)
@@ -441,15 +449,15 @@ static void sound_copy(int16_t *dest, uint32_t source_offset, uint32_t samples, 
     }
 }
 
-void sound_callback(void *userdata, Uint8 *stream, int length)
+void sound_callback(void *userdata, uint8_t *stream, int length)
 {
     uint32_t sample_length = length / 2;
     int16_t *stream_base = (int16_t *)stream;
 
-    SDL_LockMutex(mutex);
+    pthread_mutex_lock(&mutex);
 
     while (((mygba.snd.gbc_sound.buf_index - mygba.snd.direct_sound.off) % SND_BUF_SIZE) < sample_length && mygba.snd.running) {
-        SDL_CondWait(cond, mutex);
+        pthread_cond_wait(&cond, &mutex);
     }
 
     if ((mygba.snd.direct_sound.off + sample_length) >= SND_BUF_SIZE) {
@@ -464,8 +472,8 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
         mygba.snd.direct_sound.off += sample_length;
     }
 
-    SDL_CondSignal(cond);
-    SDL_UnlockMutex(mutex);
+    pthread_cond_signal(&cond);
+    pthread_mutex_unlock(&mutex);
 }
 
 /*
@@ -473,8 +481,8 @@ void sound_callback(void *userdata, Uint8 *stream, int length)
  * 0..124 where 84 = 0 dB, 1 dB per step.
  *   speaker   -> "RX3 Digital Volume"
  *   headphone -> "RX1 Digital Volume" + "RX2 Digital Volume"
- * The output is chosen by MYGBA_AUDIO_OUT (set by run.sh), falling back to
- * the headphone jack state in /sys/class/switch/h2w/state.
+ * The output is the headphone jack state in /sys/class/switch/h2w/state,
+ * unless MYGBA_AUDIO_OUT=speaker|headphone forces one.
  */
 #define SND_VOL_CTL_DEV  "/dev/snd/controlC0"
 #define SND_VOL_H2W      "/sys/class/switch/h2w/state"
@@ -590,6 +598,175 @@ static int change_volume(int delta)
     return (int)v;
 }
 
+/*
+ * Audio route (xt897): connect the MultiMedia5 front-end (/dev/adsp, low
+ * latency) to the speaker or headphone before /dev/adsp is opened,
+ * and put the codec back to its idle values on exit.
+ */
+#define SND_SPK_GAIN     9      // LINEOUT1/3, 0..12
+#define SND_SPK_DIG      60     // RX3 digital, 0..124 (84 = 0 dB)
+#define SND_HP_GAIN      10     // HPHL/HPHR, 0..12
+#define SND_HP_DIG       60     // RX1/RX2 digital, 0..124 (84 = 0 dB)
+#define SND_ROUTE_MAX    16
+
+typedef struct {
+    const char *name;
+    const char *on;
+    const char *off;
+} route_item;
+
+typedef struct {
+    unsigned int numid;
+    unsigned int count;
+    int enumerated;
+    long off;
+} route_restore;
+
+static route_restore route_saved[SND_ROUTE_MAX];
+static int route_saved_cnt = 0;
+
+/* value string -> number; enum item names are looked up */
+static int ctl_value(int fd, struct snd_ctl_elem_info *info, const char *str, long *out)
+{
+    unsigned int i = 0;
+
+    if (info->type == SNDRV_CTL_ELEM_TYPE_ENUMERATED) {
+        for (i = 0; i < info->value.enumerated.items; i++) {
+            struct snd_ctl_elem_info ei = *info;
+
+            ei.value.enumerated.item = i;
+            if ((ioctl(fd, SNDRV_CTL_IOCTL_ELEM_INFO, &ei) == 0) && !strcmp(ei.value.enumerated.name, str)) {
+                *out = i;
+                return 0;
+            }
+        }
+        return -1;
+    }
+
+    *out = strtol(str, NULL, 0);
+    return 0;
+}
+
+/* async-signal-safe: no allocation, only open/ioctl/close */
+static void ctl_write(int fd, unsigned int numid, unsigned int count, int enumerated, long v)
+{
+    struct snd_ctl_elem_value val;
+    unsigned int i = 0;
+
+    memset(&val, 0, sizeof(val));
+    val.id.numid = numid;
+    for (i = 0; i < count && i < 128; i++) {
+        if (enumerated) {
+            val.value.enumerated.item[i] = (unsigned int)v;
+        }
+        else {
+            val.value.integer.value[i] = v;
+        }
+    }
+    ioctl(fd, SNDRV_CTL_IOCTL_ELEM_WRITE, &val);
+}
+
+static void route_off(void)
+{
+    int i = 0;
+    int fd = -1;
+
+    if (route_saved_cnt == 0) {
+        return;
+    }
+
+    fd = open(SND_VOL_CTL_DEV, O_RDWR);
+    if (fd >= 0) {
+        for (i = route_saved_cnt - 1; i >= 0; i--) {
+            ctl_write(fd, route_saved[i].numid, route_saved[i].count, route_saved[i].enumerated, route_saved[i].off);
+        }
+        close(fd);
+    }
+    route_saved_cnt = 0;
+}
+
+static void route_signal(int sig)
+{
+    route_off();
+    signal(sig, SIG_DFL);
+    raise(sig);
+}
+
+static int route_on(void)
+{
+    char spk_gain[8], spk_dig[8], hp_gain[8], hp_dig[8];
+    const route_item spk[] = {
+        { "SLIMBUS_0_RX Audio Mixer MultiMedia5", "1", "0" },
+        { "RX3 MIX1 INP1", "RX1", "ZERO" },
+        { "RX4 DSM MUX", "DSM_INV", "CIC_OUT" },
+        { "LINEOUT1 Volume", spk_gain, "0" },
+        { "LINEOUT3 Volume", spk_gain, "0" },
+        { "RX3 Digital Volume", spk_dig, "82" },
+    };
+    const route_item hp[] = {
+        { "SLIM_0_RX Channels", "Two", "One" },
+        { "SLIMBUS_0_RX Audio Mixer MultiMedia5", "1", "0" },
+        { "RX1 MIX1 INP1", "RX1", "ZERO" },
+        { "RX2 MIX1 INP1", "RX2", "ZERO" },
+        { "HPHL DAC Switch", "1", "0" },
+        { "HPHL Volume", hp_gain, "12" },
+        { "HPHR Volume", hp_gain, "12" },
+        { "RX1 Digital Volume", hp_dig, "84" },
+        { "RX2 Digital Volume", hp_dig, "84" },
+    };
+    int headphone = is_headphone();
+    const route_item *items = headphone ? hp : spk;
+    int cnt = headphone ? (int)(sizeof(hp) / sizeof(hp[0])) : (int)(sizeof(spk) / sizeof(spk[0]));
+    int i = 0;
+    int fd = -1;
+
+    snprintf(spk_gain, sizeof(spk_gain), "%d", SND_SPK_GAIN);
+    snprintf(spk_dig, sizeof(spk_dig), "%d", SND_SPK_DIG);
+    snprintf(hp_gain, sizeof(hp_gain), "%d", SND_HP_GAIN);
+    snprintf(hp_dig, sizeof(hp_dig), "%d", SND_HP_DIG);
+
+    fd = open(SND_VOL_CTL_DEV, O_RDWR);
+    if (fd < 0) {
+        error("failed to open %s\n", SND_VOL_CTL_DEV);
+        return -1;
+    }
+
+    route_saved_cnt = 0;
+    for (i = 0; i < cnt; i++) {
+        struct snd_ctl_elem_info info = { 0 };
+        long on = 0, off = 0;
+
+        info.id.numid = find_vol_numid(fd, items[i].name);
+        if (!info.id.numid || ioctl(fd, SNDRV_CTL_IOCTL_ELEM_INFO, &info) < 0 ||
+            ctl_value(fd, &info, items[i].on, &on) < 0 || ctl_value(fd, &info, items[i].off, &off) < 0)
+        {
+            error("mixer control \"%s\" not usable\n", items[i].name);
+            continue;
+        }
+
+        ctl_write(fd, info.id.numid, info.count, info.type == SNDRV_CTL_ELEM_TYPE_ENUMERATED, on);
+        route_saved[route_saved_cnt].numid = info.id.numid;
+        route_saved[route_saved_cnt].count = info.count;
+        route_saved[route_saved_cnt].enumerated = (info.type == SNDRV_CTL_ELEM_TYPE_ENUMERATED);
+        route_saved[route_saved_cnt].off = off;
+        route_saved_cnt++;
+    }
+    close(fd);
+
+    atexit(route_off);
+    signal(SIGSEGV, route_signal);
+    signal(SIGBUS, route_signal);
+    signal(SIGILL, route_signal);
+    signal(SIGFPE, route_signal);
+    signal(SIGABRT, route_signal);
+    signal(SIGINT, route_signal);
+    signal(SIGTERM, route_signal);
+    signal(SIGHUP, route_signal);
+
+    printf("audio output: %s\n", headphone ? "headphone" : "speaker");
+    return 0;
+}
+
 int sound_volume_up(void)
 {
     return change_volume(SND_VOL_STEP);
@@ -626,7 +803,7 @@ int reset_sound(void)
     gbc_sound_struct *gs = mygba.snd.gbc_sound.ch;
     direct_sound_struct *ds = mygba.snd.direct_sound.ch;
 
-    SDL_LockMutex(mutex);
+    pthread_mutex_lock(&mutex);
 
     mygba.snd.direct_sound.off = 0;
     mygba.snd.cpu_ticks = 0;
@@ -656,24 +833,30 @@ int reset_sound(void)
         gs->active = 0;
     }
 
-    SDL_UnlockMutex(mutex);
+    pthread_mutex_unlock(&mutex);
 
     return 0;
 }
 
 int quit_sound(void)
 {
-    SDL_PauseAudio(1);
-
-    SDL_LockMutex(mutex);
+    pthread_mutex_lock(&mutex);
     mygba.snd.gbc_sound.buf_index = (mygba.snd.direct_sound.off + buf_size) % SND_BUF_SIZE;
     mygba.snd.running = 0;
-    SDL_CondBroadcast(cond);
-    SDL_UnlockMutex(mutex);
-    SDL_CloseAudio();
-    SDL_DestroyMutex(mutex);
-    mutex = NULL;
-    SDL_DestroyCond(cond);
+    snd_thread_run = 0;
+    pthread_cond_broadcast(&cond);
+    pthread_mutex_unlock(&mutex);
+
+    if (snd_thread_started) {
+        pthread_join(snd_thread, NULL);
+        snd_thread_started = 0;
+    }
+    if (dsp_fd >= 0) {
+        close(dsp_fd);
+        dsp_fd = -1;
+    }
+    route_off();
+
     if (buf_addr) {
         free(buf_addr);
         buf_addr = NULL;
@@ -682,37 +865,108 @@ int quit_sound(void)
     return 0;
 }
 
+/*
+ * OSS output on /dev/adsp (MultiMedia5): 4 fragments x 1024 bytes = 21.3 ms.
+ * The thread pulls SND_CHUNK bytes from the emulator buffer (sound_callback)
+ * and the blocking write() paces it to the hardware rate.
+ */
+#define SND_DSP_DEV      "/dev/adsp"
+#define SND_DSP_FRAGMENT 0x0004000A
+#define SND_CHUNK        (512 * 2 * sizeof(int16_t))   // 512 stereo frames
+
+static int open_dsp(void)
+{
+    const char *dev = getenv("AUDIODEV");
+    int v = 0;
+
+    if (dev == NULL) {
+        dev = SND_DSP_DEV;
+    }
+
+    dsp_fd = open(dev, O_WRONLY);
+    if (dsp_fd < 0) {
+        error("failed to open %s\n", dev);
+        return -1;
+    }
+
+    v = SND_DSP_FRAGMENT;
+    ioctl(dsp_fd, SNDCTL_DSP_SETFRAGMENT, &v);
+    v = AFMT_S16_LE;
+    if (ioctl(dsp_fd, SNDCTL_DSP_SETFMT, &v) < 0 || v != AFMT_S16_LE) {
+        error("%s: S16_LE not supported\n", dev);
+    }
+    v = 2;
+    ioctl(dsp_fd, SNDCTL_DSP_CHANNELS, &v);
+    v = SND_FREQ;
+    ioctl(dsp_fd, SNDCTL_DSP_SPEED, &v);
+    if (v != SND_FREQ) {
+        error("%s: rate %d instead of %d\n", dev, v, SND_FREQ);
+    }
+    return 0;
+}
+
+static void *sound_thread(void *arg)
+{
+    uint8_t buf[SND_CHUNK];
+
+    while (snd_thread_run) {
+        int len = sizeof(buf);
+        uint8_t *p = buf;
+
+        sound_callback(NULL, buf, len);
+        while (len > 0 && snd_thread_run) {
+            int r = write(dsp_fd, p, len);
+
+            if (r < 0) {
+                if (errno == EINTR) {
+                    continue;
+                }
+
+                /*
+                 * The emulator produced nothing for a while (menu, loading):
+                 * the PCM underran and the OSS write fails. Reopen it.
+                 */
+                error("write to %s failed (%s), reopening\n", SND_DSP_DEV, strerror(errno));
+                close(dsp_fd);
+                dsp_fd = -1;
+                while (snd_thread_run && (open_dsp() < 0)) {
+                    usleep(100000);
+                }
+                break;
+            }
+            p += r;
+            len -= r;
+        }
+    }
+    return NULL;
+}
+
+
 int init_sound(void)
 {
     mygba.snd.enable = 0;
     mygba.snd.running = 1;
     buf_addr = malloc(SND_BUF_SIZE * 2);
-    SDL_AudioSpec desired_spec = {
-        SND_FREQ,
-        AUDIO_S16,
-        2,
-        0,
-        512,
-        0,
-        0,
-        sound_callback,
-        NULL
-    };
+    buf_size = SND_CHUNK;
 
-    cond = SDL_CreateCond();
-    mutex = SDL_CreateMutex();
+    init_noise_table(noise_table15, 32767, 14);
+    init_noise_table(noise_table7, 127, 6);
+    reset_sound();
 
-    if (SDL_OpenAudio(&desired_spec, NULL) < 0) {
-        error("failed to open audio (%s)\n", SDL_GetError());
+    route_on();
+    if (open_dsp() < 0) {
+        mygba.snd.running = 0;
+        route_off();
         return -1;
     }
 
-    buf_size = desired_spec.size;
-    init_noise_table(noise_table15, 32767, 14);
-    init_noise_table(noise_table7, 127, 6);
-
-    reset_sound();
-    SDL_PauseAudio(0);
+    snd_thread_run = 1;
+    if (pthread_create(&snd_thread, NULL, sound_thread, NULL) != 0) {
+        error("failed to create sound thread\n");
+        mygba.snd.running = 0;
+        return -1;
+    }
+    snd_thread_started = 1;
 
     return 0;
 }

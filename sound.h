@@ -3,8 +3,6 @@
 #ifndef __SOUND_H__
 #define __SOUND_H__
 
-#include <SDL.h>
-#include <SDL_mutex.h>
 
 #define SND_FREQ 48000
 #define SND_BUF_SIZE 65536
